@@ -3,6 +3,10 @@
 name: Try the website on an iPhone
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Which Mac at GitHub (macos-15-intel is sometimes free sooner)
+        default: macos-latest
   push:
     paths:
       - client/**
@@ -12,13 +16,13 @@ permissions:
   contents: read
 # Macs are rare. A newer version takes the place of an older one that is still waiting.
 concurrency:
-  group: try-iphone
+  group: try-iphone-${{ inputs.mac || 'macos-latest' }}
   cancel-in-progress: true
 
 jobs:
   try:
     name: Simulated iPhone
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac || 'macos-latest' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
