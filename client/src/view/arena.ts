@@ -243,10 +243,19 @@ export class Arena {
     for (let i = 0; i < grid.tiles.length; i++) {
       const tile = grid.tiles[i];
       if (tile === Tile.Floor || tile === Tile.Water) continue;
-      const inset = tile === Tile.Bush ? 0.12 : 0.03;
-      pen.fillRect((i % width) + inset, Math.floor(i / width) + inset + 0.04, 1 - inset * 2, 1 - inset * 2);
+      if (tile !== Tile.Bush) pen.fillRect((i % width) + 0.03, Math.floor(i / width) + 0.07, 0.94, 0.94);
     }
     pen.restore();
+    // You can see the floor through a bush, so there it is only a soft round spot.
+    for (const tile of this.tilesOf(Tile.Bush)) {
+      const [x, y] = [(tile % width) + 0.5, Math.floor(tile / width) + 0.52];
+      const shade = pen.createRadialGradient(x, y, 0, x, y, 0.62);
+      shade.addColorStop(0, 'rgba(40, 20, 50, 0.34)');
+      shade.addColorStop(0.55, 'rgba(40, 20, 50, 0.24)');
+      shade.addColorStop(1, 'rgba(40, 20, 50, 0)');
+      pen.fillStyle = shade;
+      pen.fillRect(x - 0.62, y - 0.62, 1.24, 1.24);
+    }
   }
 
   private paintGoals(pen: CanvasRenderingContext2D): void {
