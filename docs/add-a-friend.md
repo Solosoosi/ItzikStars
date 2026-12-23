@@ -85,6 +85,8 @@ Every attack and super can have a `shout`, like `shout: 'This is for democracy!'
 
 A bullet with `farDamage` hurts more the farther it flies: `damage: 900, farDamage: 2300`.
 
+A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on the way, hangs in the air and hurts everyone inside again and again. `burn` with `poison: true` bubbles green instead of burning.
+
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
 
 ## Numbers that feel right

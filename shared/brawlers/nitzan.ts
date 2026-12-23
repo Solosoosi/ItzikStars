@@ -15,7 +15,7 @@ export const nitzan: BrawlerDef = {
     name: 'Waves of Democracy',
     description: 'Three loud waves out of the megaphone. They go through everyone.',
     shout: 'De-mo-cra-cy!',
-    damage: 400,
+    damage: 385,
     bursts: 3,
     burstDelay: 0.14,
     range: 7.2,

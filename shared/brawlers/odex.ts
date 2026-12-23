@@ -9,7 +9,7 @@ export const odex: BrawlerDef = {
   color: '#3f7fd6',
   hp: 5000,
   speed: 'very fast',
-  reload: 1.45,
+  reload: 1.9,
   attack: {
     kind: 'dash',
     name: 'Backflip',

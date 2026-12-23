@@ -8,7 +8,7 @@ import { toRad } from '../../../shared/math.ts';
 import { abilityOf } from '../../../shared/sim/fighter.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce } from '../../../shared/sim/world.ts';
+import { bounce, paceOf, sizeOf } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
 import { DRINKING } from '../view/character.ts';
 import { flyingThing } from '../view/flying.ts';
@@ -31,6 +31,8 @@ interface FlyingBullet {
   age: number;
   /** Waiting at a wall for the server to say it is over. */
   stuck: number;
+  /** Seconds that a cloud still hangs in the air after it stopped. */
+  stays: number;
 }
 
 interface FlyingLob {
@@ -123,6 +125,7 @@ export class Flights {
       tint,
       age: 0,
       stuck: 0,
+      stays: spec.cloud?.stays ?? 0,
     });
   }
 
@@ -166,6 +169,12 @@ export class Flights {
     for (const batch of this.batches.values()) batch.begin();
     for (const [id, b] of this.bullets) {
       this.move(b, dt);
+      if (b.spec.cloud) {
+        if (b.left < 0.001 || b.stuck > 0) b.stays -= dt;
+        if (b.stays > 0) this.drawCloud(b);
+        else this.bullets.delete(id);
+        continue;
+      }
       // Not exactly 0: adding up many small steps leaves a tiny rest.
       if (b.left < 0.001 || b.stuck > 0.4) {
         this.bullets.delete(id);
@@ -206,7 +215,8 @@ export class Flights {
 
   private move(b: FlyingBullet, dt: number): void {
     b.age += dt;
-    let travel = Math.min(b.left, b.spec.speed * dt);
+    if (b.spec.cloud && b.stuck > 0) return;
+    let travel = Math.min(b.left, paceOf(b.spec, b.left) * dt);
     while (travel > 1e-6) {
       const hop = Math.min(travel, 0.2);
       travel -= hop;
@@ -276,6 +286,16 @@ export class Flights {
     }
     // A soft spot on the floor shows where it really is.
     this.particles.draw({ shape: Shape.Puff, flat: true, x: b.x, y: b.y, z: 0.03, size: size * 0.9, color: '#1b1430', alpha: 0.22 });
+  }
+
+  /** You can see who is inside. */
+  private drawCloud(b: FlyingBullet): void {
+    const { look, x, y, age } = b;
+    const size = sizeOf(b.spec, b.left) * Math.min(1, 0.4 + age * 6);
+    const fade = Math.min(1, b.stays / 0.35);
+    const param = Math.abs(b.dx * 7 + b.dy * 3) % 1;
+    this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: 0.034, size, color: look.color, alpha: 0.6 * fade });
+    this.particles.draw({ shape: Shape.Fume, param, x, y, z: 0.35 + size * 0.35, size: size * 1.05, color: look.color, alpha: 0.85 * fade });
   }
 
   private drawLob(l: FlyingLob): void {

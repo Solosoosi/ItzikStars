@@ -15,7 +15,7 @@ export const rotem: BrawlerDef = {
     name: 'Carrot Storm',
     description: 'Four burning carrots in a straight line. Aim well!',
     cooldown: 0.65,
-    damage: 340,
+    damage: 370,
     bursts: 4,
     burstDelay: 0.11,
     range: 8,
@@ -27,10 +27,10 @@ export const rotem: BrawlerDef = {
   super: {
     kind: 'buff',
     name: 'System Hacked',
-    description: 'Types code for a second. Then no enemy can use a super for 3 seconds.',
+    description: 'Types code for a second. Then no enemy can use a super for 7.5 seconds.',
     charge: 5000,
     cooldown: 1,
-    hack: { typing: 1, seconds: 3, look: { shape: 'laptop', color: '#9aa6b8' } },
+    hack: { typing: 1, seconds: 7.5, look: { shape: 'laptop', color: '#9aa6b8' } },
     color: '#4dff9a',
   },
   look: {
@@ -62,6 +62,6 @@ export const rotem: BrawlerDef = {
     name: 'רתם',
     title: "מלך הג'ינג'ים",
     attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים בקו ישר. כדאי לכוון טוב!' },
-    super: { name: 'פריצה למערכת', description: 'מתכנת שנייה, ואז 3 שניות אף יריב לא יכול להשתמש באולטי.' },
+    super: { name: 'פריצה למערכת', description: 'מתכנת שנייה, ואז 7.5 שניות אף יריב לא יכול להשתמש באולטי.' },
   },
 };

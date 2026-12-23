@@ -42,6 +42,8 @@ export const Shape = {
   Code: 12,
   /** A ring that fills up. `param` is how full it is, 0 to 1. */
   Loading: 13,
+  /** A see-through ball of smoke with a bumpy edge that keeps moving. `param` makes each one different. */
+  Fume: 14,
 } as const;
 
 export interface Grain {
@@ -304,6 +306,21 @@ const FRAGMENT = /* glsl */ `
       color = mix(color, vec3(1.0), rim * 0.35);
     } else if (kind < 9.5) {
       alpha = inside(d - 0.98) * 0.32 + inside(d - 0.98) * inside(0.98 - param - d) * 0.6;
+    } else if (kind > 13.5) {
+      float blob = d - 0.62;
+      float lit = length(vAt - vec2(-0.1, 0.16)) - 0.5;
+      for (int i = 0; i < 7; i++) {
+        float n = float(i);
+        float luck = fract(sin(n * 12.9898 + param * 78.233) * 43758.5453);
+        float turn = (n + luck * 0.6) * 0.8976 + param * 6.2831853 + uTime * 0.35;
+        float ball = 0.27 + luck * 0.15 + 0.035 * sin(uTime * 3.2 + n * 2.3);
+        vec2 at = vec2(cos(turn), sin(turn)) * (0.97 - ball);
+        blob = min(blob, length(vAt - at) - ball);
+        lit = min(lit, length(vAt - at - vec2(-0.05, 0.08)) - ball * 0.72);
+      }
+      float body = inside(blob + 0.04);
+      alpha = inside(blob) * mix(1.0, 0.68, body);
+      color = mix(color * 0.2, mix(color * 0.62, color, inside(lit)), body);
     } else if (kind > 12.5) {
       float round = inside(d - 0.97) * inside(0.86 - d);
       float full = step(fract(angle / 6.2831853 + 0.25), param);

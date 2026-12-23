@@ -81,7 +81,11 @@ interface FlyingBullet {
   dy: number;
   left: number;
   bounces: number;
-  hit: Set<number>;
+  /** Who it touched, and the step from which it can hurt them again. */
+  hit: Map<number, number>;
+  /** Steps that a cloud still hangs in the air after it stopped. */
+  stays: number;
+  stopped: boolean;
 }
 
 interface Lob {
@@ -510,7 +514,7 @@ export class World {
     if (effects.stun) this.stun(target, effects.stun);
     if (effects.burn) {
       const hits = Math.max(1, Math.round(ticks(effects.burn.seconds) / PULSE));
-      target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by };
+      target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by, poison: effects.burn.poison };
     }
     if (effects.knockback) this.push(target, dx, dy, effects.knockback);
   }
@@ -610,7 +614,8 @@ export class World {
 
   // ------------------------------------------------------ bullets and throws
 
-  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number): void {
+  /** Clouds that leave together share `hit`, so nobody is hurt by all of them at once. */
+  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number, hit: FlyingBullet['hit'] = new Map()): void {
     const heading = toRad(angle);
     const bullet: FlyingBullet = {
       id: this.newId(),
@@ -623,7 +628,9 @@ export class World {
       dy: Math.sin(heading),
       left: spec.range,
       bounces: spec.bounces ?? 0,
-      hit: new Set(),
+      hit,
+      stays: ticks(spec.cloud?.stays ?? 0),
+      stopped: false,
     };
     this.bullets.push(bullet);
     this.events.push({
@@ -643,9 +650,10 @@ export class World {
 
   /** Returns false when the bullet is done. */
   private stepBullet(b: FlyingBullet): boolean {
-    const size = b.spec.size ?? 0.18;
-    let travel = Math.min(b.left, b.spec.speed * DT);
+    let travel = b.stopped ? 0 : Math.min(b.left, paceOf(b.spec, b.left) * DT);
     b.left -= travel;
+    const size = sizeOf(b.spec, b.left);
+    if (travel <= 1e-6) this.touch(b, b.x, b.y, size, 0);
     // Short hops, so a fast bullet cannot skip a thin wall or a body.
     while (travel > 1e-6) {
       const hop = Math.min(travel, 0.2);
@@ -657,6 +665,10 @@ export class World {
 
       if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1);
       if (blocksShots(this.grid.tileAt(b.x, b.y))) {
+        if (b.spec.cloud) {
+          [b.x, b.y, b.stopped] = [fromX, fromY, true];
+          break;
+        }
         if (b.bounces <= 0) {
           this.events.push({ t: 'gone', id: b.id, x: round(fromX), y: round(fromY) });
           return false;
@@ -672,25 +684,35 @@ export class World {
         for (const mate of this.fighters) {
           if (!mate.alive || mate.team !== b.owner.team || mate === b.owner || b.hit.has(mate.id)) continue;
           if (distanceToSegment(mate.x, mate.y, fromX, fromY, b.x, b.y) > mate.radius + size) continue;
-          b.hit.add(mate.id);
+          b.hit.set(mate.id, Infinity);
           this.heal(mate, b.spec.heal * (1 + b.owner.power * POWER_DAMAGE), b.owner);
         }
       }
 
-      for (const enemy of [...this.enemiesOf(b.owner.team)]) {
-        if (b.hit.has(enemy.id)) continue;
-        if (distanceToSegment(enemy.x, enemy.y, fromX, fromY, b.x, b.y) > enemy.radius + size) continue;
-        b.hit.add(enemy.id);
-        const { range, damage, farDamage = damage } = b.spec;
-        const flown = Math.min(1, 1 - (b.left + travel) / range);
-        this.strike(b.owner, b.src, enemy, damage + (farDamage - damage) * flown, b.spec.effects, b.dx, b.dy);
-        if (!b.spec.pierce) {
-          this.events.push({ t: 'gone', id: b.id, x: round(b.x), y: round(b.y) });
-          return false;
-        }
+      if (this.touch(b, fromX, fromY, size, travel) && !b.spec.pierce) {
+        this.events.push({ t: 'gone', id: b.id, x: round(b.x), y: round(b.y) });
+        return false;
       }
     }
-    return b.left > 1e-6;
+    return (!b.stopped && b.left > 1e-6) || b.stays-- > 0;
+  }
+
+  /** Hurts the enemies on the last little piece of the way. Only the first one, unless it flies through everybody. */
+  private touch(b: FlyingBullet, fromX: number, fromY: number, size: number, travel: number): boolean {
+    let touched = false;
+    for (const enemy of [...this.enemiesOf(b.owner.team)]) {
+      if ((b.hit.get(enemy.id) ?? 0) > this.tick) continue;
+      if (distanceToSegment(enemy.x, enemy.y, fromX, fromY, b.x, b.y) > enemy.radius + size) continue;
+      const { range, damage, farDamage = damage, cloud } = b.spec;
+      // A big cloud on one side of a wall does not reach through to the other side.
+      if (cloud && !this.grid.clearShot(b.x, b.y, enemy.x, enemy.y)) continue;
+      b.hit.set(enemy.id, cloud ? this.tick + ticks(cloud.every) : Infinity);
+      const flown = Math.min(1, 1 - (b.left + travel) / range);
+      this.strike(b.owner, b.src, enemy, damage + (farDamage - damage) * flown, b.spec.effects, b.dx, b.dy);
+      touched = true;
+      if (!b.spec.pierce) break;
+    }
+    return touched;
   }
 
   throwAt(owner: Fighter, src: Source, spec: ThrowAbility, x: number, y: number): void {
@@ -971,6 +993,15 @@ function spreadOut(spots: Point[], count: number): Point[] {
     picked.push(spots.reduce((best, spot) => (room(spot) > room(best) ? spot : best)));
   }
   return picked;
+}
+
+/** Tiles per second with `left` tiles to go. Clouds run out of breath. Shared with the player's screen. */
+export const paceOf = (spec: BulletSpec, left: number): number => spec.speed * (spec.cloud ? 0.3 + 0.7 * (left / spec.range) : 1);
+
+/** Radius with `left` tiles to go. Clouds grow. Shared with the player's screen. */
+export function sizeOf(spec: BulletSpec, left: number): number {
+  const { size = 0.18, cloud } = spec;
+  return cloud ? cloud.size + (size - cloud.size) * (left / spec.range) : size;
 }
 
 /** Turns a bullet around on the side of the wall it touched. Shared with the player's screen. */

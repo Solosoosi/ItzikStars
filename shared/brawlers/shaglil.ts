@@ -7,19 +7,19 @@ export const shaglil: BrawlerDef = {
   title: 'Admiral General of climbing',
   role: 'Sniper',
   color: '#d62839',
-  hp: 4100,
+  hp: 4300,
   speed: 'normal',
   reload: 1.9,
   attack: {
     kind: 'shoot',
     name: 'The Big Brown One',
-    description: 'A huge brown boulder. It hurts more the farther it flies.',
+    description: 'A hard brown boulder. It hurts more the farther it flies.',
     cooldown: 0.6,
     damage: 900,
     farDamage: 2300,
     range: 10,
     speed: 13,
-    size: 0.42,
+    size: 0.26,
     look: { shape: 'boulder', color: '#7d4e2a' },
   },
   super: {
@@ -52,7 +52,7 @@ export const shaglil: BrawlerDef = {
   hebrew: {
     name: 'שגליל',
     title: 'גנרל אדמירל מלל הטיפוס',
-    attack: { name: 'החום הגדול', description: 'סלע חום ענק. ככל שהוא עף רחוק יותר הוא גדל, וככה גם הנזק.' },
+    attack: { name: 'החום הגדול', description: 'סלע חום וקשה. ככל שהוא עף רחוק יותר הוא גדל, וככה גם הנזק.' },
     super: { name: 'מטפס על הכול', description: 'מטפס מעל כל קיר, לאט ובכיף, ונוחת על היריב כמו גנרל.' },
   },
 };

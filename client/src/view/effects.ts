@@ -361,6 +361,11 @@ export class Effects {
     });
   }
 
+  /** Green bubbles that come out of somebody who feels sick. */
+  fizz(x: number, y: number): void {
+    this.particles.emit({ shape: Shape.Bubble, x: x + between(-0.32, 0.32), y: y + between(-0.15, 0.15), z: between(0.3, 0.9), size: between(0.07, 0.15), color: any(['#8fe03a', '#c4f06a', '#5fb82a']), life: between(0.4, 0.7), dz: between(0.8, 1.6), dx: between(-0.3, 0.3) });
+  }
+
   confetti(x: number, y: number, count = 46): void {
     for (let i = 0; i < count; i++) {
       const turn = Math.random() * Math.PI * 2;

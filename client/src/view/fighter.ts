@@ -249,6 +249,7 @@ export class FighterView {
     if (this.glitch > 0) character.setTint('#4dff9a', 0.65 * Math.min(1, this.glitch * 2.5));
     else if (this.raging) character.setTint('#ff1f14', 0.34 + Math.sin(this.time * 14) * 0.1);
     else if (this.has(Flag.Burning)) character.setTint('#ff7a1a', 0.22 + Math.sin(this.time * 20) * 0.08);
+    else if (this.has(Flag.Poisoned)) character.setTint('#8fe03a', 0.3 + Math.sin(this.time * 9) * 0.1);
     else if (this.has(Flag.Slowed)) character.setTint('#4aa8ff', 0.34);
     else character.setTint(null);
 
@@ -302,6 +303,10 @@ export class FighterView {
     if (this.has(Flag.Burning) && this.time > this.nextFlame) {
       this.nextFlame = this.time + 0.07;
       this.effects.flame(x, y);
+    }
+    if (this.has(Flag.Poisoned) && this.time > this.nextFlame) {
+      this.nextFlame = this.time + 0.1;
+      this.effects.fizz(x, y);
     }
     if (this.has(Flag.Hasted) && speed > 1.2 && !this.hop && !hidden) {
       // Streaks behind the feet and the shoulders.

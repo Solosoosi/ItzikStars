@@ -13,9 +13,9 @@ export const regevinho: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Avner Launcher',
-    description: 'Loads three little Avners and fires them one after the other. They are not happy about it.',
+    description: 'Loads two little Avners and fires them one after the other. They are not happy about it.',
     damage: 520,
-    bursts: 3,
+    bursts: 2,
     burstDelay: 0.17,
     range: 8,
     speed: 10.5,
@@ -35,7 +35,7 @@ export const regevinho: BrawlerDef = {
     size: 0.62,
     pierce: true,
     breaksWalls: true,
-    effects: { knockback: 1.4, burn: { damage: 600, seconds: 2 } },
+    effects: { knockback: 1.4, burn: { damage: 600, seconds: 2, poison: true } },
     look: { shape: 'friend', friend: 'halias', color: '#9fcf4a' },
   },
   look: {
@@ -55,7 +55,7 @@ export const regevinho: BrawlerDef = {
   hebrew: {
     name: 'רגביניו',
     title: 'המעמיס',
-    attack: { name: 'משגר אבנרים', description: 'טוען שלושה אבנרים קטנים ויורה אותם אחד אחרי השני. הם לא מרוצים מזה.' },
+    attack: { name: 'משגר אבנרים', description: 'טוען שני אבנרים קטנים ויורה אותם אחד אחרי השני. הם לא מרוצים מזה.' },
     super: { name: 'תותח חליאס', description: 'יורה את חליאס בעצמו. הוא עובר דרך כולם ושובר קירות, והריח ממשיך לכאוב.' },
   },
 };

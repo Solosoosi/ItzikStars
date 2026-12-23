@@ -7,7 +7,7 @@ export const nine: BrawlerDef = {
   title: 'The bodybuilder',
   role: 'Tank',
   color: '#f25f5c',
-  hp: 6200,
+  hp: 6000,
   speed: 'normal',
   reload: 1.6,
   attack: {
@@ -15,7 +15,7 @@ export const nine: BrawlerDef = {
     name: 'Heavy Delivery',
     description: 'Throws two heavy dumbbells, one with each arm.',
     cooldown: 0.6,
-    damage: 660,
+    damage: 600,
     bursts: 2,
     burstDelay: 0.24,
     range: 6.8,

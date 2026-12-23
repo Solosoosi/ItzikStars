@@ -14,7 +14,7 @@ export const yam: BrawlerDef = {
     kind: 'shoot',
     name: 'Snowballs',
     description: 'Three snowballs in a row. They are cold, so enemies walk slower.',
-    damage: 440,
+    damage: 425,
     bursts: 3,
     burstDelay: 0.13,
     range: 8,

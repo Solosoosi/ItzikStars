@@ -14,8 +14,8 @@ export interface HitEffects {
   slow?: { percent: number; seconds: number };
   /** They cannot move or attack for this many seconds. */
   stun?: number;
-  /** Extra damage spread over a few seconds (fire, poison...). `damage` is the total. */
-  burn?: { damage: number; seconds: number };
+  /** Extra damage spread over a few seconds. `damage` is the total. With `poison` it bubbles green instead of burning. */
+  burn?: { damage: number; seconds: number; poison?: boolean };
   /** Pushes them away by this many tiles. A minus number pulls them in. */
   knockback?: number;
   /** Heals you by this share of the damage. `0.5` is half. */
@@ -114,6 +114,12 @@ export interface Bullet {
   size?: number;
   /** Flies through enemies and hits all of them. */
   pierce?: boolean;
+  /**
+   * A cloud. It slows down and grows to this `size` on the way, hangs in the air for `stays` seconds
+   * at the end, and hurts whoever is inside again `every` so many seconds. The clouds of one attack
+   * count as one: standing in two of them is not worse.
+   */
+  cloud?: { size: number; stays: number; every: number };
   /** How many times it bounces off walls. */
   bounces?: number;
   /** Destroys walls and bushes on its way. */

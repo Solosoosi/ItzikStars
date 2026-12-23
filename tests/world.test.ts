@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { BODY_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
-import type { Ability, SuperAbility } from '../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, SuperAbility } from '../shared/brawlers/types.ts';
 import { Grid, slide, Tile } from '../shared/sim/grid.ts';
 import { attack, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
 
@@ -336,6 +336,60 @@ test('a super can hop many times, from enemy to enemy', () => {
   expect(jumps).toBe(3);
   expect(foe.maxHp - foe.hp).toBe(900);
   expect(me.motion).toBeNull();
+});
+
+describe('a cloud', () => {
+  const smoke: BrawlerDef['attack'] = {
+    kind: 'shoot', name: '', description: '', damage: 300, bullets: 3, spread: 20, range: 5, speed: 8, size: 0.4, pierce: true,
+    cloud: { size: 1.1, stays: 0.8, every: 0.4 }, look: { shape: 'cloud', color: '#ffffff' },
+  };
+
+  test('hurts again and again, but three of them at once are not worse than one', () => {
+    const { world, me, foe } = duel(OPEN, { attack: smoke }, { hp: 9000 });
+    foe.x = me.x + 4.6;
+    foe.y = me.y;
+    world.command(me, attack(0));
+    const lost: number[] = [];
+    run(world, 2.9, () => {
+      if (foe.maxHp - foe.hp !== (lost.at(-1) ?? 0)) lost.push(foe.maxHp - foe.hp);
+    });
+    expect(lost.length).toBeGreaterThanOrEqual(3);
+    expect(lost.length).toBeLessThanOrEqual(5);
+    expect(lost).toEqual(lost.map((_, i) => 300 * (i + 1)));
+  });
+
+  test('is gone after a while', () => {
+    const { world, me, foe } = duel(OPEN, { attack: smoke }, { hp: 9000 });
+    foe.y = me.y - 3;
+    world.command(me, attack(0));
+    run(world, 2.9);
+    foe.x = me.x + 5;
+    foe.y = me.y;
+    run(world, 1);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  test('stops at a wall and does not reach through it', () => {
+    const { world, me, foe } = duel(['..........', '..1.X2....', '..........'], { attack: { ...smoke, bullets: 1, range: 2, cloud: { size: 2, stays: 0.8, every: 0.4 } } }, { hp: 9000 });
+    world.command(me, attack(0));
+    run(world, 3);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  test('can leave poison behind', () => {
+    const poison = { damage: 300, seconds: 1.5, poison: true };
+    const { world, me, foe } = duel(OPEN, { attack: { ...smoke, effects: { burn: poison } } }, { hp: 9000 });
+    foe.x = me.x + 1.5;
+    foe.y = me.y;
+    world.command(me, attack(0));
+    run(world, 0.5);
+    expect(foe.burn?.poison).toBe(true);
+    const inside = foe.maxHp - foe.hp;
+    foe.y = me.y + 3;
+    run(world, 2);
+    expect(foe.burn).toBeNull();
+    expect(foe.maxHp - foe.hp).toBe(inside + 300);
+  });
 });
 
 test('a scooter runs over enemies, but not again right away', () => {

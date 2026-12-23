@@ -98,7 +98,7 @@ export interface Fighter {
   guard: { share: number; until: number } | null;
   /** Hits harder and attacks faster. Both are shares: 0.3 is 30% more. */
   pump: { damage: number; rate: number; until: number } | null;
-  burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
+  burn: { perHit: number; next: number; hits: number; by: Fighter | null; poison?: boolean } | null;
   /** The attack that comes next, for those who have two. */
   next: 0 | 3;
   /** No super until then. */

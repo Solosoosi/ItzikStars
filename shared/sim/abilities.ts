@@ -66,6 +66,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       // Two next to each other stay so close that both can hit.
       const spread = Math.max(ability.spread ?? 0, twice ? 8 : 0);
       const volley = () => {
+        const hit = ability.cloud && new Map<number, number>();
         for (let i = 0; i < count; i++) {
           const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
           const missed = ability.misses && world.random() * 100 < ability.misses;
@@ -75,7 +76,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
           const x = f.x + Math.cos(heading) * 0.45;
           const y = f.y + Math.sin(heading) * 0.45;
           const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
-          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim);
+          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, hit);
         }
       };
       volley();

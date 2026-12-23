@@ -7,7 +7,7 @@ export const iftach: BrawlerDef = {
   title: 'The cart',
   role: 'Tank',
   color: '#3bb3a4',
-  hp: 6500,
+  hp: 6200,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -15,7 +15,7 @@ export const iftach: BrawlerDef = {
     name: 'Roll Out the Barrel',
     description: 'Rolls a big barrel over everyone in the way.',
     cooldown: 0.5,
-    damage: 1280,
+    damage: 1020,
     range: 7.6,
     speed: 8.5,
     size: 0.44,
@@ -26,10 +26,10 @@ export const iftach: BrawlerDef = {
   super: {
     kind: 'buff',
     name: 'Carriage',
-    description: 'Turns into a carriage with a wooden horse, and runs over everyone in the way.',
+    description: 'Turns into a carriage. Running somebody over hurts and throws them out of the way.',
     charge: 6000,
     speed: { percent: 65, seconds: 4.5 },
-    ride: { damage: 950, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
+    ride: { damage: 1100, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
     color: '#8fe3d8',
   },
   look: {
@@ -50,6 +50,6 @@ export const iftach: BrawlerDef = {
     name: 'יפתח',
     title: 'העגלה',
     attack: { name: 'חבית מתגלגלת', description: 'מגלגל חבית גדולה על כל מי שבדרך.' },
-    super: { name: 'כרכרה', description: 'הופך לכרכרה עם סוס מעץ, ודורס את כל מי שבדרך.' },
+    super: { name: 'כרכרה', description: 'הופך לכרכרה. מי שנדרס חוטף נזק ועף הצידה.' },
   },
 };

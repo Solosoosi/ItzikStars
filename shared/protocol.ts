@@ -103,6 +103,8 @@ export const Flag = {
   Hacked: 8192,
   /** The next attack is the second one. */
   Second: 16384,
+  /** Green and bubbling, instead of burning. */
+  Poisoned: 32768,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */

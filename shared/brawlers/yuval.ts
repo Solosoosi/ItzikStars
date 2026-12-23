@@ -14,7 +14,7 @@ export const yuval: BrawlerDef = {
     kind: 'throw',
     name: 'Root Beer',
     description: 'Throws a shaken bottle. Whoever gets the foam is slow for a moment.',
-    damage: 1000,
+    damage: 940,
     range: 7.2,
     radius: 1.7,
     effects: { slow: { percent: 30, seconds: 1.5 } },

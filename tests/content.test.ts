@@ -16,6 +16,7 @@ function fullDamage(ability: Ability): number {
   const burn = 'effects' in ability ? (ability.effects?.burn?.damage ?? 0) : 0;
   switch (ability.kind) {
     case 'shoot':
+      if (ability.cloud) return ability.damage * (1 + Math.ceil(ability.cloud.stays / ability.cloud.every)) + burn;
       return (ability.farDamage ?? ability.damage) * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
     case 'throw':
       return ability.damage + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);

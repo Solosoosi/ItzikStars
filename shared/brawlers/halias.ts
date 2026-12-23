@@ -36,7 +36,7 @@ export const halias: BrawlerDef = {
     size: 0.42,
     pierce: true,
     from: 'behind',
-    effects: { burn: { damage: 350, seconds: 2 } },
+    effects: { burn: { damage: 350, seconds: 2, poison: true } },
     look: { shape: 'cloud', color: '#9fcf4a' },
   },
   super: {
