@@ -81,6 +81,14 @@ effects: {
 }
 ```
 
+A bullet with `farDamage` hurts more the farther it flies: `damage: 900, farDamage: 2300`.
+
+A brawler can also have a gadget. That is a small green button that works a few times in a match. There is one kind so far, for walking on top of walls:
+
+```ts
+gadget: { kind: 'climb', name: 'Wall Walker', description: 'Walks on top of walls and crates for three seconds.', seconds: 3, uses: 3 },
+```
+
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
 
 ## Numbers that feel right

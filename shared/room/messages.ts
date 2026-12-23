@@ -36,8 +36,8 @@ function readCommand(raw: unknown): WireCommand | null {
   const [seq, move, slot, angle, distance] = raw;
   if (!isInt(seq, 1, 1e9) || !isInt(move, -1, 359)) return null;
   if (raw.length === 2) return [seq, move];
-  if (raw.length !== 5 || !isInt(slot, 0, 1) || !isInt(angle, 0, 3600) || !isInt(distance, 0, 5000)) return null;
-  return [seq, move, slot as 0 | 1, angle, distance];
+  if (raw.length !== 5 || !isInt(slot, 0, 2) || !isInt(angle, 0, 3600) || !isInt(distance, 0, 5000)) return null;
+  return [seq, move, slot as 0 | 1 | 2, angle, distance];
 }
 
 /** The message, or null when it is not one we understand. */

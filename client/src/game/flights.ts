@@ -24,6 +24,8 @@ interface FlyingBullet {
   dy: number;
   left: number;
   bounces: number;
+  /** Shot from the top of a wall and not past its edge yet. */
+  high: boolean;
   tint: string;
   age: number;
   /** Waiting at a wall for the server to say it is over. */
@@ -62,6 +64,9 @@ export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
 /** The jump in a brawler's super or attack. */
 export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
   [def.super, def.attack].find((ability): ability is SuperAbility & DashAbility => ability.kind === 'dash' && !!ability.jump);
+
+/** Bullets that hurt more from far away start small and end big. */
+const growth = ({ spec, left }: FlyingBullet): number => (spec.farDamage ? 1.3 - 0.6 * (left / spec.range) : 1);
 
 /** Finds the hands of somebody, or null when they had to let go. */
 type Hands = () => { x: number; y: number; z: number } | null;
@@ -102,6 +107,7 @@ export class Flights {
       left: spec.range,
       bounces: spec.bounces ?? 0,
       tint,
+      high: blocksShots(this.grid.tileAt(event.x, event.y)),
       age: 0,
       stuck: 0,
     });
@@ -175,7 +181,8 @@ export class Flights {
       b.x += b.dx * hop;
       b.y += b.dy * hop;
       const tile = this.grid.tileAt(b.x, b.y);
-      if (blocksShots(tile) && !(b.spec.breaksWalls && isBreakable(tile))) {
+      if (!blocksShots(tile)) b.high = false;
+      if (blocksShots(tile) && !b.high && !(b.spec.breaksWalls && isBreakable(tile))) {
         if (b.bounces <= 0) {
           b.x = fromX;
           b.y = fromY;
@@ -204,7 +211,7 @@ export class Flights {
   private draw(b: FlyingBullet): void {
     const { spec } = b;
     const { friend } = spec.look;
-    const size = (spec.size ?? 0.18) * (friend ? 1.25 : 1.05);
+    const size = (spec.size ?? 0.18) * (friend ? 1.25 : 1.05) * growth(b);
     const heading = Math.atan2(b.dy, b.dx);
     // It grows out of the muzzle instead of popping up.
     const scale = size * Math.min(1, 0.45 + b.age * 9);

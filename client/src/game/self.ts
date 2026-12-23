@@ -1,10 +1,10 @@
 // Your own brawler moves the moment you push the stick, without waiting for the
 // server. When the server's answer arrives, small differences are smoothed out.
 
-import { BODY_RADIUS, DT, MAX_AMMO } from '../../../shared/config.ts';
+import { BODY_RADIUS, DT, MAX_AMMO, ticks } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
-import { type Grid, slide } from '../../../shared/sim/grid.ts';
+import { blocksClimbing, blocksWalking, type Grid, slide } from '../../../shared/sim/grid.ts';
 import { Track } from './track.ts';
 
 /** Differences smaller than this come from rounding and do not matter. */
@@ -24,14 +24,17 @@ export class Self {
   /** False while knocked back, stunned, dashing or out: then the server decides where you are. */
   free = false;
   speed = 0;
+  /** How many times the gadget still works, and for how many more steps you walk on walls. */
+  gadgets = 0;
+  climbing = 0;
 
   private readonly grid: Grid;
   private readonly track = new Track();
   /** Where the last command took you. */
   private atX = 0;
   private atY = 0;
-  /** Commands the server has not answered yet. */
-  private waiting: { seq: number; move: number }[] = [];
+  /** Commands the server has not answered yet. `climb`: the gadget was used, for that many steps. */
+  private waiting: { seq: number; move: number; climb: number }[] = [];
   private seq = 0;
   private gapX = 0;
   private gapY = 0;
@@ -48,31 +51,40 @@ export class Self {
     this.placed = false;
   }
 
-  /** Takes one step. Returns the number of the command, for the server. */
-  walk(move: number): number {
+  /** Takes one step. Returns the number of the command, for the server. `climb`: seconds on the walls, when the gadget is used. */
+  walk(move: number, climb = 0): number {
     this.seq++;
-    this.waiting.push({ seq: this.seq, move });
+    const command = { seq: this.seq, move, climb: ticks(climb) };
+    this.waiting.push(command);
     if (this.waiting.length > 90) this.waiting.shift();
-    if (this.free) this.apply(move);
+    this.apply(command);
     return this.seq;
   }
 
-  private apply(move: number, seconds = DT): void {
-    const next = this.ahead(move, seconds);
-    this.atX = next.x;
-    this.atY = next.y;
+  private apply({ move, climb }: { move: number; climb: number }): void {
+    if (this.free) ({ x: this.atX, y: this.atY } = this.ahead(move, DT));
+    if (this.climbing > 0) {
+      this.climbing--;
+      // Time is over: down to the closest free spot.
+      if (this.climbing === 0 && this.free) ({ x: this.atX, y: this.atY } = this.grid.nearestFit(this.atX, this.atY, BODY_RADIUS));
+    } else if (climb > 0 && this.gadgets > 0 && this.free) {
+      this.gadgets--;
+      this.climbing = climb;
+    }
   }
 
   private ahead(move: number, seconds: number): { x: number; y: number } {
     if (move < 0) return { x: this.atX, y: this.atY };
     const reach = this.speed * seconds;
     const heading = toRad(move);
-    return slide(this.grid, this.atX, this.atY, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS);
+    return slide(this.grid, this.atX, this.atY, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS, this.climbing > 0 ? blocksClimbing : blocksWalking);
   }
 
   /** The server says where you were after command number `ack`. */
   update(step: number, x: number, y: number, facing: number, ack: number, facts: WireSelf): void {
-    const [ammo, charge, speed, free, returnsAt] = facts;
+    const [ammo, charge, speed, free, returnsAt, gadgets, climbing] = facts;
+    this.gadgets = gadgets;
+    this.climbing = climbing;
     this.ammo = ammo / 100;
     this.charge = charge / 100;
     this.speed = speed / 1000;
@@ -82,13 +94,16 @@ export class Self {
 
     const wasFree = this.free;
     this.free = free === 1;
-    if (!this.free) return;
+    if (!this.free) {
+      this.climbing = Math.max(0, climbing - this.waiting.length);
+      return;
+    }
 
     // Go back to what the server knows, and walk the newer commands again from there.
     const { atX, atY } = this;
     this.atX = x;
     this.atY = y;
-    for (const c of this.waiting) this.apply(c.move);
+    for (const c of this.waiting) this.apply(c);
     if (!this.placed || !wasFree) return;
     const offX = atX - this.atX;
     const offY = atY - this.atY;

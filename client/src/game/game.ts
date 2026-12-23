@@ -6,7 +6,7 @@ import { Group } from 'three';
 import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
-import { DT, TICK_RATE } from '../../../shared/config.ts';
+import { DT, TICK_RATE, ticks } from '../../../shared/config.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
@@ -25,7 +25,7 @@ import {
 } from '../../../shared/protocol.ts';
 import type { GameEvent } from '../../../shared/sim/events.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
-import { Tile } from '../../../shared/sim/grid.ts';
+import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
 import { modeGoal, modeName, ordinal, playerName, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el } from '../ui/dom.ts';
@@ -49,6 +49,9 @@ import { Controls, type Request } from './controls.ts';
 import { bulletOf, Flights, jumpOf, throwOf } from './flights.ts';
 import { Self } from './self.ts';
 import { Track } from './track.ts';
+
+/** How high somebody stands on top of a wall. */
+const WALL_TOP = 0.95;
 
 /** A box or helper on screen. */
 interface ThingView {
@@ -114,6 +117,7 @@ export class Game {
   private counted = 4;
   private results: MatchResults | null = null;
   private wanted: { slot: Slot; angle: number; distance: number } | null = null;
+  private wantsGadget = false;
   /** After attacking you keep looking at the target for a moment. */
   private look = { degrees: 0, until: 0 };
   /** Attacks shown right away, before the server said they happened. */
@@ -172,6 +176,8 @@ export class Game {
       me: () => this.me,
       superReady: () => this.self.charge >= 1 && this.me.alive,
       onAttack: (request) => this.attack(request),
+      gadget: this.me.def.gadget?.kind,
+      onGadget: () => this.useGadget(),
     });
     this.flights.prepare(this.fighters.map((view) => view.def));
     this.hud = new Hud({
@@ -183,7 +189,7 @@ export class Game {
     });
     this.node.append(this.plates.layer, this.controls.node, this.hud.node);
     if (!this.controls.touch) {
-      const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')]];
+      const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')], ...(this.me.def.gadget ? [['F', t('gadget')]] : [])];
       const hint = el('div', { class: 'keys' }, ...keys.map(([key, what]) => el('span', {}, el('kbd', { text: key }), what)));
       this.node.append(hint);
       setTimeout(() => hint.remove(), 11000);
@@ -313,6 +319,12 @@ export class Game {
     if (slot === 0 && this.self.ammo < 1 && !this.hasBall) this.options.sound.play('empty');
   }
 
+  private useGadget(): void {
+    if (!this.me.alive || !this.started || this.results || this.self.climbing > 0) return;
+    if (this.self.gadgets > 0 && this.self.free) this.wantsGadget = true;
+    else this.options.sound.play('empty');
+  }
+
   private pickTarget(ability: Ability): { angle: number; distance: number } {
     const facing = toDeg(this.me.heading);
     if (this.hasBall) {
@@ -346,9 +358,17 @@ export class Game {
     const move = this.started && !this.results ? this.controls.move : -1;
     if (!this.me.alive || this.results) {
       this.wanted = null;
+      this.wantsGadget = false;
       return;
     }
-    const seq = this.self.walk(move);
+    // One thing at a time: an attack goes first, the gadget a step later.
+    const gadget = this.wantsGadget && !this.wanted;
+    const seq = this.self.walk(move, gadget ? (this.me.def.gadget?.seconds ?? 0) : 0);
+    if (gadget) {
+      this.wantsGadget = false;
+      this.options.send({ t: 'in', c: [[seq, move, 2, 0, 0]] });
+      return;
+    }
     const command: WireCommand = [seq, move];
     if (this.wanted) {
       const { slot, angle, distance: away } = this.wanted;
@@ -496,6 +516,13 @@ export class Game {
         if (spot && ability.kind === 'buff') effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
         return;
       }
+      case 'gadget': {
+        const spot = this.spotOf(event.id);
+        if (!spot) return;
+        effects.wave(spot.x, spot.y, 0.9, '#5fe07a');
+        this.noise('jump', spot.x, spot.y);
+        return;
+      }
       case 'hit':
         this.onHit(event);
         return;
@@ -634,6 +661,8 @@ export class Game {
     for (const view of this.fighters) if (view !== me) view.follow(step);
     this.placeMe(dt, step);
     for (const view of this.fighters) {
+      const up = view === me ? self.climbing > 0 : view.has(Flag.Climbing);
+      view.floor = up && blocksShots(this.arena.grid.tileAt(view.x, view.y)) ? WALL_TOP : 0;
       view.update(dt);
       view.plate.show(view.present);
       if (!view.present) continue;
@@ -653,6 +682,7 @@ export class Game {
     this.plates.update(dt);
 
     this.controls.setCharge(self.charge);
+    this.controls.setGadget(self.gadgets, me.alive ? self.climbing / ticks(me.def.gadget?.seconds ?? 1) : 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
     this.wasReady = ready;

@@ -2,12 +2,14 @@
 //
 //   Phone      left thumb walks, right thumb drags to aim and lets go to attack.
 //              A quick tap aims by itself. Dragging back to the middle cancels.
+//              Some brawlers have a small green button too: their gadget.
 //   Computer   WASD or arrows walk, the mouse aims, left click attacks,
-//              right click or E is the super, Space attacks the closest enemy.
+//              right click or E is the super, Space attacks the closest enemy,
+//              F is the gadget.
 
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
-import { el, icon } from '../ui/dom.ts';
+import { el, icon, type IconName } from '../ui/dom.ts';
 
 /** How far a stick can be pulled, compared to its size. */
 const PULL = 0.44;
@@ -37,6 +39,9 @@ interface Options {
   me(): { x: number; y: number };
   superReady(): boolean;
   onAttack(request: Request): void;
+  /** The picture on the gadget button. Brawlers without a gadget have no button. */
+  gadget?: IconName;
+  onGadget(): void;
 }
 
 class Stick {
@@ -111,11 +116,15 @@ export class Controls {
   private readonly keys = new Set<string>();
   private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
   private superKey = false;
+  private readonly uses = el('b');
+  private readonly gadget: HTMLElement | null;
   private readonly off = new AbortController();
 
   constructor(options: Options) {
     this.options = options;
+    this.gadget = options.gadget ? el('div', { class: 'gadget' }, icon(options.gadget), this.uses) : null;
     this.node.append(this.walk.node, this.attack.node, this.special.node);
+    if (this.gadget) this.node.append(this.gadget);
     this.node.classList.toggle('touch', this.touch);
 
     const { node } = this;
@@ -165,6 +174,18 @@ export class Controls {
     node.dataset.charge = String(percent);
     node.style.setProperty('--charge', `${percent}%`);
     node.classList.toggle('ready', share >= 1);
+  }
+
+  /** Shows how often the gadget still works. `left` is how much of its time is left, 0 to 1. */
+  setGadget(uses: number, left: number): void {
+    if (!this.gadget) return;
+    const state = `${uses} ${Math.ceil(left * 50)}`;
+    if (this.gadget.dataset.state === state) return;
+    this.gadget.dataset.state = state;
+    this.uses.textContent = String(uses);
+    this.gadget.style.setProperty('--left', `${Math.ceil(left * 50) * 2}%`);
+    this.gadget.classList.toggle('on', left > 0);
+    this.gadget.classList.toggle('empty', uses < 1 && left <= 0);
   }
 
   /** Call once per game step: keeps attacking while the mouse button is held. */
@@ -228,6 +249,13 @@ export class Controls {
       this.node.classList.add('touch');
     }
     this.node.setPointerCapture(e.pointerId);
+    if (this.gadget) {
+      const box = this.gadget.getBoundingClientRect();
+      if (Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2) < box.width / 2 + 7) {
+        this.options.onGadget();
+        return;
+      }
+    }
     const special = this.special.home;
     if (this.special.pointer < 0 && Math.hypot(e.clientX - special.x, e.clientY - special.y) < this.special.node.offsetWidth / 2 + 9) {
       if (this.options.superReady()) this.special.grab(e, false);
@@ -272,11 +300,13 @@ export class Controls {
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^(Key[WASDEQ]|Arrow.*|Space)$/.test(e.code)) e.preventDefault();
+    if (/^(Key[WASDEQF]|Arrow.*|Space)$/.test(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'KeyE' || e.code === 'KeyQ') {
       if (down) this.superKey = true;
       else this.releaseSuper();
+    } else if (e.code === 'KeyF') {
+      if (down) this.options.onGadget();
     } else if (e.code === 'Space') {
       if (down) this.options.onAttack({ slot: 0, aim: null });
     } else if (down) this.keys.add(e.code);

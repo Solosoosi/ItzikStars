@@ -125,7 +125,7 @@ export const football: ModeDef = {
           let closest = GRAB;
           let taker: Fighter | null = null;
           for (const f of world.fighters) {
-            if (!f.alive || f.motion || f.stunUntil > world.tick) continue;
+            if (!f.alive || f.motion || f.climbUntil || f.stunUntil > world.tick) continue;
             if (last && last.fighter === f && world.tick < last.until) continue;
             const d = distance(f.x, f.y, ball.x, ball.y);
             if (d < closest) {

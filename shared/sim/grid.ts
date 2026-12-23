@@ -21,6 +21,8 @@ export const Tile = {
 type BlockTest = (tile: number) => boolean;
 
 export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bush;
+/** For somebody with a gadget who walks on top of walls. */
+export const blocksClimbing: BlockTest = (t) => t === Tile.Solid || t === Tile.Water || t === Tile.Box;
 export const blocksShots: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Solid;
 export const isBreakable: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Bush;
 
@@ -123,9 +125,22 @@ export class Grid {
     }
   }
 
-  /** Nothing between the two points stops a shot. */
+  /** Nothing between the two points stops a shot. Walls that somebody stands on top of do not count. */
   clearShot(ax: number, ay: number, bx: number, by: number): boolean {
-    return this.cast(ax, ay, bx, by, blocksShots) === null;
+    const from = this.offWall(ax, ay, bx, by);
+    const to = this.offWall(bx, by, ax, ay);
+    return this.cast(from.x, from.y, to.x, to.y, blocksShots) === null;
+  }
+
+  /** On top of a wall: the first spot next to it on the way from a to b. Otherwise just a. */
+  offWall(ax: number, ay: number, bx: number, by: number): { x: number; y: number } {
+    if (!blocksShots(this.tileAt(ax, ay))) return { x: ax, y: ay };
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.1);
+    for (let i = 1; i < steps; i++) {
+      const [x, y] = [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps];
+      if (!blocksShots(this.tileAt(x, y))) return { x, y };
+    }
+    return { x: bx, y: by };
   }
 
   /** A body of this radius can walk the straight line. */
@@ -145,7 +160,7 @@ export class Grid {
 /** Longest move checked at once. Smaller than a body, so nothing jumps through a wall. */
 const STEP = 0.2;
 
-/** Moves a circle and slides it along whatever is in the way. */
+/** Moves a circle and slides it along whatever `blocks` it. */
 export function slide(
   grid: Grid,
   x: number,
@@ -153,6 +168,7 @@ export function slide(
   dx: number,
   dy: number,
   radius: number,
+  blocks: BlockTest = blocksWalking,
 ): { x: number; y: number } {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP));
   for (let i = 0; i < steps; i++) {
@@ -166,7 +182,7 @@ export function slide(
       let pushY = 0;
       for (let row = Math.floor(y - radius); row <= Math.floor(y + radius); row++) {
         for (let column = Math.floor(x - radius); column <= Math.floor(x + radius); column++) {
-          if (!blocksWalking(grid.tile(column, row))) continue;
+          if (!blocks(grid.tile(column, row))) continue;
           const nearX = Math.max(column, Math.min(x, column + 1));
           const nearY = Math.max(row, Math.min(y, row + 1));
           const gapX = x - nearX;

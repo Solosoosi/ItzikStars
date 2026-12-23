@@ -19,6 +19,8 @@ export interface Command {
   /** Walking direction in whole degrees, or -1 to stand still. */
   move: number;
   fire?: Fire;
+  /** Uses the gadget. */
+  gadget?: boolean;
 }
 
 /** Movement that the player does not control. */
@@ -71,6 +73,8 @@ export interface Fighter {
   ammo: number;
   /** How full the super is, 0 to 1. */
   charge: number;
+  /** How many times the gadget still works. */
+  gadgets: number;
   /** Power-ups collected. Each one adds health and damage. */
   power: number;
   /** Stars carried. */
@@ -88,6 +92,8 @@ export interface Fighter {
   haste: { share: number; until: number } | null;
   guard: { share: number; until: number } | null;
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
+  /** Walks on top of walls until then. */
+  climbUntil: number;
   motion: Motion | null;
   lastHurt: number;
   lastAttack: number;
@@ -114,6 +120,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     respawnAt: -1,
     ammo: MAX_AMMO,
     charge: 0,
+    gadgets: def.gadget?.uses ?? 0,
     power: 0,
     carry: 0,
     hasBall: false,
@@ -126,6 +133,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     haste: null,
     guard: null,
     burn: null,
+    climbUntil: 0,
     motion: null,
     lastHurt: -9999,
     lastAttack: -9999,
@@ -143,6 +151,8 @@ export function walkingSpeed(f: Fighter, tick: number): number {
 }
 
 export const isStunned = (f: Fighter, tick: number): boolean => f.stunUntil > tick;
+
+export const isClimbing = (f: Fighter, tick: number): boolean => f.climbUntil > tick;
 
 /** False while something else is moving or holding the fighter. */
 export const canWalk = (f: Fighter, tick: number): boolean => f.alive && !f.motion && !isStunned(f, tick);

@@ -52,6 +52,8 @@ export type ProjectileShape =
   | 'jelly'
   /** A carton of milk. `color` is what the milk looks like by now. */
   | 'milk'
+  /** A big lump of rock and mud. */
+  | 'boulder'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -73,6 +75,8 @@ interface AbilityText {
 
 export interface Bullet {
   damage: number;
+  /** Damage at the very end of its range. It grows on the way there, starting with `damage`. */
+  farDamage?: number;
   /** Gives teammates it touches this much health. */
   heal?: number;
   /** How far it flies, in tiles. Short is 5, normal is 7-8, sniper is 10. */
@@ -216,6 +220,20 @@ export type SuperAbility = Ability & {
   /** Damage you must deal with normal attacks to fill it. About 5-8 good hits, e.g. 6000. */
   charge: number;
 };
+
+/**
+ * A trick with its own small button, next to the attack and the super. It is always ready, but
+ * only a few times in a match. Most brawlers have none.
+ */
+export interface Gadget {
+  /** `climb` walks on top of walls and crates. */
+  kind: 'climb';
+  name: string;
+  description: string;
+  seconds: number;
+  /** How many times in one match. */
+  uses: number;
+}
 
 // -------------------------------------------------------------------- looks
 
@@ -434,6 +452,7 @@ export interface BrawlerDef {
   reload: number;
   attack: Ability;
   super: SuperAbility;
+  gadget?: Gadget;
   look: Look;
   /**
    * The same words for players who use the game in Hebrew. Everything here can be left out,
@@ -444,5 +463,6 @@ export interface BrawlerDef {
     title?: string;
     attack?: { name: string; description: string };
     super?: { name: string; description: string };
+    gadget?: { name: string; description: string };
   };
 }

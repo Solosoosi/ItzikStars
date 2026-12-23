@@ -1,7 +1,7 @@
 // Pick your brawler and read what they can do.
 
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
-import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Gadget } from '../../../shared/brawlers/types.ts';
 import { SPEEDS } from '../../../shared/config.ts';
 import type { App } from '../app.ts';
 import { abilityWords, brawlerName, brawlerTitle, t, type Text } from '../lang/index.ts';
@@ -14,7 +14,7 @@ const SPEED_WORDS: Record<BrawlerDef['speed'], Text> = { slow: 'Slow', normal: '
 const fact = (name: IconName, label: string, value: string, share: number): HTMLElement =>
   el('div', { class: `fact is-${name}`, vars: { share: Math.max(0.08, Math.min(1, share)).toFixed(2) } }, icon(name), el('dt', { text: label }), el('dd', { text: value }), el('i'));
 
-const move = (def: BrawlerDef, ability: Ability, name: IconName, kind: string): HTMLElement => {
+const move = (def: BrawlerDef, ability: Ability | Gadget, name: IconName, kind: string): HTMLElement => {
   const words = abilityWords(def, ability);
   return el(
     'div',
@@ -37,6 +37,7 @@ function facts(def: BrawlerDef): HTMLElement[] {
     ),
     move(def, def.attack, 'target', 'attack-info'),
     move(def, def.super, 'bolt', 'super-info'),
+    ...(def.gadget ? [move(def, def.gadget, def.gadget.kind, 'gadget-info')] : []),
   ];
 }
 

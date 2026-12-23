@@ -308,3 +308,62 @@ test('power-ups make you stronger', () => {
   run(world, 0.7);
   expect(foe.hp).toBe(foe.maxHp - 1100);
 });
+
+test('some bullets hurt more from far away', () => {
+  const dealt = (away: number) => {
+    const { world, me, foe } = duel(OPEN, { attack: shot({ damage: 500, farDamage: 1500, range: 10 }) });
+    foe.x = me.x + away;
+    foe.y = me.y;
+    world.command(me, attack(0));
+    run(world, 1.5);
+    return foe.maxHp - foe.hp;
+  };
+  expect(dealt(1)).toBeLessThan(620);
+  expect(dealt(5)).toBeGreaterThan(850);
+  expect(dealt(7)).toBeGreaterThan(dealt(5) + 150);
+});
+
+describe('walking on walls', () => {
+  const rows = ['..............', '.1..###.....2.', '..............'];
+  const climb = { kind: 'climb', name: 'Climb', description: '', seconds: 3, uses: 1 } as const;
+  const use = () => press({ gadget: true });
+
+  test('goes over walls until the time is up', () => {
+    const { world, me } = duel(rows, { gadget: climb });
+    run(world, 1.5, () => world.command(me, press({ move: 0 })));
+    expect(me.x, 'a wall stops everybody else').toBeCloseTo(3.6);
+    world.command(me, use());
+    run(world, 1.2, () => world.command(me, press({ move: 0 })));
+    expect(world.grid.tileAt(me.x, me.y)).toBe(Tile.Wall);
+    run(world, 2);
+    expect(world.grid.fits(me.x, me.y, BODY_RADIUS), 'nobody stays inside a wall').toBe(true);
+
+    const { x, y } = me;
+    world.command(me, use());
+    expect(me.gadgets).toBe(0);
+    run(world, 0.1);
+    expect([me.x, me.y, me.climbUntil], 'it works only once here').toEqual([x, y, 0]);
+  });
+
+  test('never leaves the map', () => {
+    const { world, me } = duel(rows, { gadget: climb });
+    world.command(me, use());
+    run(world, 2.8, () => world.command(me, press({ move: 200 })));
+    expect(me.x).toBeGreaterThanOrEqual(BODY_RADIUS - 0.001);
+    expect(me.y).toBeGreaterThanOrEqual(BODY_RADIUS - 0.001);
+  });
+
+  test('up there you can shoot and be shot', () => {
+    const { world, me, foe } = duel(rows, { gadget: climb, attack: shot() }, { attack: shot() });
+    world.command(me, use());
+    me.x = 5.5;
+    me.y = 1.5;
+    foe.x = 9.5;
+    foe.y = 1.5;
+    world.command(me, attack(0));
+    world.command(foe, attack(180));
+    run(world, 1);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(me.hp).toBeLessThan(me.maxHp);
+  });
+});

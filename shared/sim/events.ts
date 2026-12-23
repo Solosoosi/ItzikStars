@@ -24,6 +24,7 @@ export type GameEvent =
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
   | { t: 'buff'; id: number; slot: Slot }
+  | { t: 'gadget'; id: number }
   | { t: 'hit'; id: number; n: number; by: number }
   | { t: 'heal'; id: number; n: number }
   | { t: 'ko'; id: number; by: number }

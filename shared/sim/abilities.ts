@@ -5,6 +5,7 @@ import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
 import { distance, toRad } from '../math.ts';
 import type { Fighter, Slot } from './fighter.ts';
+import { blocksShots } from './grid.ts';
 import type { World } from './world.ts';
 
 /** Seconds from the start of a jump until it lands this many tiles away. */
@@ -38,7 +39,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
           // Start at the edge of the body, but never on the far side of a wall.
           const x = f.x + Math.cos(heading) * 0.45;
           const y = f.y + Math.sin(heading) * 0.45;
-          const clear = world.grid.clearShot(f.x, f.y, x, y);
+          const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
           world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, angle + offset);
         }
       };

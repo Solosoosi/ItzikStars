@@ -32,7 +32,7 @@ export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 
 /** Raise this when an old app can no longer talk to a new server. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;

@@ -126,6 +126,7 @@ export class AimView {
     near: number,
     far: number,
   ): void {
+    let high = blocksShots(this.grid.tileAt(x, y));
     const b = { x, y, dx: Math.cos(heading), dy: Math.sin(heading) };
     let bounces = bullet.bounces ?? 0;
     let start = { x, y, at: 0 };
@@ -140,7 +141,8 @@ export class AimView {
       b.x += b.dx * 0.1;
       b.y += b.dy * 0.1;
       const tile = this.grid.tileAt(b.x, b.y);
-      if (!blocksShots(tile) || (bullet.breaksWalls && isBreakable(tile))) continue;
+      if (!blocksShots(tile)) high = false;
+      if (high || !blocksShots(tile) || (bullet.breaksWalls && isBreakable(tile))) continue;
       if (bounces-- <= 0) {
         [b.x, b.y] = [fromX, fromY];
         break;
@@ -155,7 +157,8 @@ export class AimView {
     const rays = Math.max(8, Math.min(48, Math.round(wide * 16)));
     const reach = (turn: number): [number, number, number] => {
       const [ex, ey] = [x + Math.cos(turn) * range, y + Math.sin(turn) * range];
-      const wall = this.grid.cast(x, y, ex, ey, (t) => blocksShots(t) && !(through && isBreakable(t)));
+      const edge = this.grid.offWall(x, y, ex, ey);
+      const wall = this.grid.cast(edge.x, edge.y, ex, ey, (t) => blocksShots(t) && !(through && isBreakable(t)));
       if (!wall) return [ex, ey, far];
       return [wall.x, wall.y, near + (far - near) * (Math.hypot(wall.x - x, wall.y - y) / range)];
     };

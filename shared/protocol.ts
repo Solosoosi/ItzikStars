@@ -8,8 +8,8 @@ import type { Slot } from './sim/fighter.ts';
 
 // ------------------------------------------------------------ player → server
 
-/** [seq, move] or [seq, move, slot, angle × 10, distance × 100] */
-export type WireCommand = [number, number] | [number, number, Slot, number, number];
+/** [seq, move], [seq, move, slot, angle × 10, distance × 100], or [seq, move, 2, 0, 0] for the gadget */
+export type WireCommand = [number, number] | [number, number, Slot | 2, number, number];
 
 export type BotSetting = BotLevel | 'off';
 
@@ -93,6 +93,8 @@ export const Flag = {
   Hidden: 128,
   SuperReady: 256,
   HasBall: 512,
+  /** On top of the walls, with a gadget. */
+  Climbing: 1024,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
@@ -103,8 +105,8 @@ export type WireStructure = [number, 0 | 1, number, number, number, number, numb
 export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */
 export type WirePool = [number, number, Source, number, number, number];
-/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1] */
-export type WireSelf = [number, number, number, 0 | 1, number];
+/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, gadgets left, steps left to climb] */
+export type WireSelf = [number, number, number, 0 | 1, number, number, number];
 
 export interface Snapshot {
   t: 's';

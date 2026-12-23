@@ -16,7 +16,7 @@ function fullDamage(ability: Ability): number {
   const burn = 'effects' in ability ? (ability.effects?.burn?.damage ?? 0) : 0;
   switch (ability.kind) {
     case 'shoot':
-      return ability.damage * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
+      return (ability.farDamage ?? ability.damage) * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
     case 'throw':
       return ability.damage + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);
     case 'punch':
@@ -46,17 +46,17 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     expect(b.name.length, 'the name is too long').toBeLessThanOrEqual(14);
     expect(b.name.trim()).not.toBe('');
     expect(b.title.length, 'the title is too long').toBeLessThanOrEqual(32);
-    for (const ability of [b.attack, b.super]) {
+    for (const ability of [b.attack, b.super, ...(b.gadget ? [b.gadget] : [])]) {
       expect(ability.name.trim()).not.toBe('');
       expect(ability.description.length, `"${ability.name}" needs a shorter description`).toBeLessThanOrEqual(90);
     }
   });
 
   test('has Hebrew texts that fit too', () => {
-    const { name, title, attack, super: special } = b.hebrew ?? {};
+    const { name, title, attack, super: special, gadget } = b.hebrew ?? {};
     expect((name ?? '').length, 'the Hebrew name is too long').toBeLessThanOrEqual(14);
     expect((title ?? '').length, 'the Hebrew title is too long').toBeLessThanOrEqual(32);
-    for (const words of [attack, special]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
+    for (const words of [attack, special, gadget]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
   });
 
   test('is not far too strong or weak', () => {

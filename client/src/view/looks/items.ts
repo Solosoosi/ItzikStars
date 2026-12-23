@@ -332,6 +332,19 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(ball(0.3, 10), '#ffffff', { at: [-0.35, 0.68, 0.55], size: [1.3, 0.5, 0.8], shine: 0, shade: 0, line: 0 });
       for (const [x, z, size] of [[0.85, -0.75, 0.24], [-0.8, -1.05, 0.2], [0.35, -1.7, 0.17]]) put(ball(size, 8), lighter(color, 0.3), { at: [x, 0.1, z], shine: 1 });
       break;
+    case 'boulder': {
+      // A lump that nobody made on purpose: every side bulges a bit differently.
+      const lumps = (p: Vector3) => {
+        const bulge = 1 + 0.1 * Math.sin(p.x * 4.2 + 1) * Math.cos(p.z * 3.7) + 0.08 * Math.sin(p.y * 5 + p.x * 2);
+        return p.multiplyScalar(bulge);
+      };
+      put(bend(ball(1, 18), lumps), color, { shine: 0.35 });
+      for (const [a, b, size] of [[0.4, 0.7, 0.42], [2.2, 0.95, 0.36], [3.9, 0.6, 0.4], [5.2, 1.2, 0.3], [1.3, 1.9, 0.38], [4.6, 2.2, 0.42], [3, 1.6, 0.34]]) {
+        const [x, y, z] = [Math.cos(a) * Math.sin(b), Math.cos(b), Math.sin(a) * Math.sin(b)];
+        put(ball(size, 9), size > 0.37 ? darker(color, 0.22) : lighter(color, 0.16), { at: [x * 0.78, y * 0.78, z * 0.78], shine: 0.3, line: 0.6 });
+      }
+      break;
+    }
     case 'milk':
       // It flies top first. The roof is pinched together like on every carton.
       put(block(1.3, 1.3, 1.7, 0.08), '#fbfbf7', { at: [0, 0, -0.35] });

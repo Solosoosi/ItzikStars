@@ -6,7 +6,7 @@ import type { Ability } from '../brawlers/types.ts';
 import { BODY_RADIUS, ticks } from '../config.ts';
 import { distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Command, Fighter, Fire } from './fighter.ts';
-import { canWalk, walkingSpeed } from './fighter.ts';
+import { canWalk, isClimbing, walkingSpeed } from './fighter.ts';
 import { blocksWalking, type Grid } from './grid.ts';
 import type { Unit, World } from './world.ts';
 
@@ -66,6 +66,7 @@ export class Bot {
       this.plan();
     }
     command.fire = this.attack();
+    command.gadget = this.wantsToClimb();
     if (canWalk(f, world.tick)) command.move = this.walk();
     return command;
   }
@@ -130,8 +131,17 @@ export class Bot {
 
   // ----------------------------------------------------------------- walking
 
+  /** Over the wall, straight to an enemy on the other side. */
+  private wantsToClimb(): boolean {
+    const { world, fighter: f, target } = this;
+    if (f.gadgets < 1 || isClimbing(f, world.tick) || target?.kind !== 'fighter') return false;
+    const away = distance(f.x, f.y, target.x, target.y);
+    return away > 2.5 && away < 6 && f.hp > f.maxHp * 0.5 && !world.grid.clearShot(f.x, f.y, target.x, target.y);
+  }
+
   private walk(): number {
     const { world, fighter: f } = this;
+    if (isClimbing(f, world.tick) && this.target) return Math.round(headingTo(f.x, f.y, this.target.x, this.target.y)) % 360;
     this.checkStuck();
     if (this.goal) {
       if (distance(f.x, f.y, this.goal.x, this.goal.y) < 0.35) return -1;
