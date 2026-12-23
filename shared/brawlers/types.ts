@@ -98,6 +98,8 @@ interface AbilityText {
   cooldown?: number;
   /** What they yell while doing it. Everybody sees it in a speech bubble. */
   shout?: string;
+  /** Only so many times out of 100. Leave out to yell every time. */
+  shoutsOften?: number;
 }
 
 export interface Bullet {
@@ -255,10 +257,13 @@ export interface BuffAbility extends AbilityText {
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
   /**
-   * Rides a scooter or a snowboard, or turns into a carriage, as long as `speed` lasts. With `damage`
-   * it runs over everybody in the way.
+   * Rides a scooter or a snowboard, turns into a carriage, or runs with a football at the feet, as long
+   * as `speed` lasts. With `damage` it runs over everybody in the way. `smoke` is the color of the
+   * smoke that comes along.
    */
-  ride?: { damage?: number; effects?: HitEffects; as?: 'carriage' | 'snowboard' };
+  ride?: { damage?: number; effects?: HitEffects; smoke?: Color; as?: 'carriage' | 'snowboard' | 'dribble' };
+  /** Dances, and hits everybody inside `radius` (in tiles) every so many seconds. Walking while dancing is fine. */
+  dance?: { seconds: number; every: number; damage: number; radius: number; effects?: HitEffects };
   /** Shoots twice as many bullets as usual. */
   double?: { seconds: number };
   color: Color;
@@ -301,8 +306,12 @@ export type HairStyle =
   | 'short'
   | 'messy'
   | 'fringe'
+  /** Short sides, and a wild heap on top that falls over the forehead. */
+  | 'tousled'
   | 'bowl'
   | 'crop'
+  /** Very short, combed to the front, in a clean line over the forehead. */
+  | 'trim'
   | 'shaggy'
   | 'curtain'
   | 'wavy'
@@ -338,10 +347,10 @@ export type HatStyle =
   | 'cowboy'
   | 'captain'
   | 'party';
-export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
+export type ShirtStyle = 'tshirt' | 'polo' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
 /** A small drawing on the shirt. */
-export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble' | 'poster';
-export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'skirt';
+export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble' | 'poster' | 'frame';
+export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'cargo shorts' | 'skirt';
 export type ItemStyle =
   | 'none'
   | 'blaster'
@@ -385,10 +394,17 @@ export type ExtraStyle =
   | 'cape'
   | 'scarf'
   | 'chain'
+  /** A thick one and a thin one. */
+  | 'silver chains'
   | 'beads'
+  /** A wide necklace with many rows of colorful beads. */
+  | 'bead collar'
   | 'belt'
   | 'strap'
+  /** A small bag on a strap, in front of the hip. */
+  | 'pouch'
   | 'watch'
+  | 'gold watch'
   | 'earrings'
   | 'freckles'
   | 'blush'
@@ -426,6 +442,8 @@ export interface BodyShape {
   shoulders?: number;
   /** 0 is flat, 1 is round. */
   belly?: number;
+  /** 1 is a six-pack that shows through a tight shirt. */
+  sixPack?: number;
 }
 
 /** What makes a face somebody's own. 0 is normal, -1 and 1 are as far as it should go. */
@@ -489,6 +507,8 @@ export interface Look {
   shoes?: Color;
   item?: { style: ItemStyle; color?: Color; accent?: Color };
   extras?: ExtraStyle[];
+  /** What the hands do while standing still. */
+  pose?: 'thinking';
   /** Color for the scarf, cape, backpack, strap, wraps, beads or flowers. */
   extrasColor?: Color;
 }

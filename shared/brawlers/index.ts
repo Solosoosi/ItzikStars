@@ -2,6 +2,7 @@
 // Made a new one? Import it here and add it to the list.
 
 import { amon } from './amon.ts';
+import { asif } from './asif.ts';
 import { avinoam } from './avinoam.ts';
 import { avner } from './avner.ts';
 import { goni } from './goni.ts';
@@ -16,6 +17,7 @@ import { odex } from './odex.ts';
 import { omrezi } from './omrezi.ts';
 import { regevinho } from './regevinho.ts';
 import { rotem } from './rotem.ts';
+import { shabota } from './shabota.ts';
 import { shaglil } from './shaglil.ts';
 import { tima } from './tima.ts';
 import type { BrawlerDef } from './types.ts';
@@ -43,6 +45,8 @@ export const BRAWLERS: BrawlerDef[] = [
   nine,
   ili,
   yam,
+  shabota,
+  asif,
   rotem,
 ];
 

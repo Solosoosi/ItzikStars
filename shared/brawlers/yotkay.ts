@@ -28,11 +28,11 @@ export const yotkay: BrawlerDef = {
   super: {
     kind: 'buff',
     name: 'Scooter Ride',
-    description: 'Rides a scooter, very fast, and runs over everyone in the way.',
+    description: 'Rides a scooter in a cloud of smoke, very fast, and runs over everyone in the way.',
     shout: 'Another one stolen!',
     charge: 5400,
     speed: { percent: 75, seconds: 4.5 },
-    ride: { damage: 1000, effects: { knockback: 1.8, stun: 0.4 } },
+    ride: { damage: 500, effects: { knockback: 1.8, stun: 0.4 }, smoke: '#d5d8dd' },
     color: '#ff9f1c',
   },
   look: {
@@ -55,6 +55,6 @@ export const yotkay: BrawlerDef = {
     name: 'יותקיי',
     title: 'רגע, מה עשיתי עכשיו?',
     attack: { name: 'עשן של מנגל', description: 'עשן רעיל שנשאר באוויר, ומוריד חיים שוב ושוב לכל מי שלא יוצא ממנו.' },
-    super: { name: 'קורקינט', description: 'נוסע בקורקינט, ממש מהר, ודורס את כל מי שבדרך.', shout: 'עוד אחד נגנב!' },
+    super: { name: 'קורקינט', description: 'נוסע בקורקינט בתוך ענן עשן, ממש מהר, ודורס את כל מי שבדרך.', shout: 'עוד אחד נגנב!' },
   },
 };

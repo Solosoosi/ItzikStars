@@ -73,6 +73,12 @@ export function drawPrint(pen: CanvasRenderingContext2D, print: PrintStyle): voi
       for (let y = 88; y < 146; y += 9) pen.fillRect(62, y, 118 + ((y * 7) % 23), 3.5);
       for (const [x, w] of [[54, 24], [84, 40], [130, 26], [162, 38]]) pen.fillRect(x, 154, w, 50);
       return;
+    case 'frame':
+      // Only the edge of a picture, in one thin line.
+      pen.fillStyle = 'rgba(20, 60, 70, 0.28)';
+      pen.fillRect(50, 66, 156, 140);
+      line(4.5, [50, 208], [50, 68], [128, 60], [206, 66], [206, 208]);
+      return;
     case 'dancers':
       // Three dancing stick people between two stripes, like a cave painting.
       pen.fillRect(34, 22, 188, 20);

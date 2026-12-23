@@ -361,6 +361,40 @@ export class Effects {
     });
   }
 
+  /** One beat of a dance: a ring that runs outwards, and notes that fly up. */
+  beat(x: number, y: number, radius: number): void {
+    const color = any(['#ff4f9a', '#ffd23f', '#3fd0ff', '#8f5bff']);
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.13, x, y, z: 0.06, size: 0.5, grow: radius, color, life: 0.32 });
+    for (let i = 0; i < 7; i++) {
+      const turn = (i / 7) * Math.PI * 2 + Math.random();
+      this.particles.emit({ shape: Shape.Twinkle, x: x + Math.cos(turn) * 0.5, y: y + Math.sin(turn) * 0.5, z: between(0.4, 1), size: between(0.12, 0.22), grow: 0.03, color: any(['#ffffff', color]), life: between(0.3, 0.5), dx: Math.cos(turn) * radius * 2, dy: Math.sin(turn) * radius * 2, dz: between(0.5, 1.6), drag: 2, spin: between(-5, 5) });
+    }
+  }
+
+  /** Thick smoke all around somebody, and a long trail of it behind them. `turn` is where they go. */
+  fumes(x: number, y: number, turn: number, moving: boolean, color: string, dt: number): void {
+    for (let n = dt * (moving ? 34 : 16); n > Math.random(); n--) {
+      const back = moving ? between(0.1, 0.75) : between(-0.5, 0.5);
+      const side = between(-0.42, 0.42);
+      this.particles.emit({
+        shape: Shape.Fume,
+        param: Math.random(),
+        x: x - Math.cos(turn) * back - Math.sin(turn) * side,
+        y: y - Math.sin(turn) * back + Math.cos(turn) * side,
+        z: between(0.16, 0.6),
+        size: between(0.16, 0.28),
+        grow: between(0.42, 0.72),
+        color,
+        alpha: 0.62,
+        life: between(0.6, 1.05),
+        dx: -Math.cos(turn) * 0.7,
+        dy: -Math.sin(turn) * 0.7,
+        dz: between(0.15, 0.6),
+        drag: 1.5,
+      });
+    }
+  }
+
   /** Green bubbles that come out of somebody who feels sick. */
   fizz(x: number, y: number): void {
     this.particles.emit({ shape: Shape.Bubble, x: x + between(-0.32, 0.32), y: y + between(-0.15, 0.15), z: between(0.3, 0.9), size: between(0.07, 0.15), color: any(['#8fe03a', '#c4f06a', '#5fb82a']), life: between(0.4, 0.7), dz: between(0.8, 1.6), dx: between(-0.3, 0.3) });

@@ -41,6 +41,7 @@ export const shaglil: BrawlerDef = {
     height: 1.05,
     width: 1.12,
     head: { long: 0.3, jaw: 0.6, chin: 0.2, cheeks: -0.2, nose: 0.4, brows: 0.8 },
+    body: { shoulders: 0.45, arms: 1.12, sixPack: 1 },
     hair: { style: 'curly', color: '#0f0c0d', tips: '#453c40' },
     face: 'cool',
     eyes: '#3a2415',

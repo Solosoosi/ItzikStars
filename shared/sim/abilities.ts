@@ -124,6 +124,8 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       world.events.push({ t: 'buff', id: f.id, slot });
       const { tick } = world;
       if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
+      const { dance } = ability;
+      if (dance) f.dance = { ...dance, slot, until: tick + ticks(dance.seconds), next: tick + ticks(0.3) };
       if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
       const { hack } = ability;
       if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds));

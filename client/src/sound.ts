@@ -101,6 +101,7 @@ const RECIPES = {
   scream: { beeps: [{ from: 300, to: 620, wave: 'sawtooth', seconds: 0.2, volume: 0.22 }, { from: 620, to: 330, wave: 'sawtooth', seconds: 0.5, volume: 0.24, delay: 0.18 }, { from: 605, to: 318, wave: 'square', seconds: 0.5, volume: 0.1, delay: 0.18 }], hisses: [{ from: 1100, to: 2200, filter: 'bandpass', sharp: 1.6, seconds: 0.7, volume: 0.6 }] },
   /** Two hands meet. */
   clap: { hisses: [{ from: 2600, to: 900, filter: 'bandpass', sharp: 0.8, seconds: 0.05, volume: 1 }, { from: 1700, to: 600, filter: 'bandpass', sharp: 0.9, seconds: 0.09, volume: 0.8, delay: 0.012 }], beeps: [{ from: 900, to: 300, wave: 'triangle', seconds: 0.05, volume: 0.35 }], vary: 0.1 },
+  beat: { beeps: [{ from: 190, to: 46, wave: 'sine', seconds: 0.13, volume: 0.9 }, { from: 523, wave: 'square', seconds: 0.07, volume: 0.07, delay: 0.02 }, { from: 784, wave: 'square', seconds: 0.09, volume: 0.07, delay: 0.25 }], hisses: [{ from: 7000, to: 5000, filter: 'highpass', seconds: 0.04, volume: 0.3, delay: 0.25 }] },
   dig: { hisses: Array.from({ length: 6 }, (_, i) => ({ from: 700 + (i % 2) * 300, to: 220, seconds: 0.09, volume: 0.5, delay: i * 0.13 })), beeps: [{ from: 70, to: 120, wave: 'triangle', seconds: 0.7, volume: 0.35 }] },
 
   hit: { beeps: [{ from: 420, to: 130, wave: 'triangle', seconds: 0.07, volume: 0.42 }], hisses: [{ from: 2400, to: 700, seconds: 0.05, volume: 0.32 }], vary: 0.14 },
@@ -141,6 +142,7 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'laser') return 'laser';
       if (shape === 'hand') return 'whoosh';
       if (shape === 'snowball') return 'throw';
+      if (shape === 'football') return 'kick';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';
       return ability.range >= 9 ? 'sniper' : 'shoot';
     }

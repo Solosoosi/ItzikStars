@@ -66,7 +66,7 @@ Every attack and every super has a `kind`. You can use any kind for both.
 | `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `avinoam.ts` (shakes it first), `yuval.ts` |
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place), `nitzan.ts` (screams everybody away) |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `odex.ts` (backflip, and a corkscrew), `ili.ts` (four jumps in a row) |
-| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage), `yam.ts` (snowboard, twice as many snowballs) |
+| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage), `yam.ts` (snowboard, twice as many snowballs), `shabota.ts` (runs with a ball), `asif.ts` (dances, and hits everybody close by) |
 | `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a whole house of helpers) |
 
 Add `effects` to make it special:
@@ -81,7 +81,7 @@ effects: {
 }
 ```
 
-Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble.
+Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble. `shoutsOften: 25` says it only 25 times out of 100.
 
 A bullet with `farDamage` hurts more the farther it flies: `damage: 900, farDamage: 2300`.
 
@@ -150,7 +150,7 @@ Copy the name under the picture. Colors are written like `'#ff8800'`: search for
 
 ![Shirts](looks/shirt.jpg)
 
-A drawing on the shirt, in the `accent` color: `print: 'hand'`. Too big: `baggy: 0.5`.
+A drawing on the shirt, in the `accent` color: `print: 'hand'`. Too big: `baggy: 0.5`. A six-pack that shows through: `body: { sixPack: 1 }` in the look.
 
 ![Drawings on shirts](looks/print.jpg)
 

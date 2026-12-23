@@ -427,7 +427,7 @@ export class Game {
       if (view === this.me) this.stage.bump(0.45);
     }
     const shout = shoutOf(view.def, ability);
-    if (!shout || !view.present) return;
+    if (!shout || !view.present || Math.random() * 100 >= (ability.shoutsOften ?? 100)) return;
     if (view.plate.shout(shout)) this.noise('shout', view.x, view.y, ability === view.def.super ? 1 : 0.5);
   }
 
@@ -580,6 +580,9 @@ export class Game {
         if (spot && ability.kind === 'punch' && ability.yell) {
           effects.scream(spot.x, spot.y, ability.range, ability.color);
           stage.bump(0.6 * clamp(1.3 - distance(spot.x, spot.y, this.me.x, this.me.y) / 9, 0, 1));
+        } else if (spot && ability.kind === 'buff' && ability.dance) {
+          effects.beat(spot.x, spot.y, ability.dance.radius);
+          this.noise('beat', spot.x, spot.y, view === this.me ? 1 : 0.7);
         } else if (spot && ability.kind === 'punch') effects.swing(spot.x, spot.y, toRad(event.a), ability.range, toRad(ability.angle), ability.color);
         return;
       }
@@ -1016,6 +1019,19 @@ export class Game {
         this.batch('snowboard', snowboardModel, 0.03).put({ x: view.x + cx * 0.02, y: view.y + cy * 0.02, z: 0, size: 1.15, heading: view.heading });
         continue;
       }
+      if (view.dribbling) {
+        // The ball runs from one foot to the other.
+        const [cx, cy] = [Math.cos(view.heading), Math.sin(view.heading)];
+        const speed = Math.hypot(view.dx, view.dy);
+        view.rolled += speed * dt;
+        const [far, side] = [0.46 + Math.abs(Math.sin(view.rolled * 2.2)) * 0.2 * Math.min(1, speed), Math.sin(view.rolled * 2.2) * 0.13];
+        const [bx, by] = [view.x + cx * far - cy * side, view.y + cy * far + cx * side];
+        this.batch('ball', () => projectileShape('football', '#ffffff'), 0.1).put({ x: bx, y: by, z: 0.24, size: 0.24, heading: view.heading, roll: view.rolled / 0.24 });
+        this.particles.draw({ shape: Shape.Puff, flat: true, x: bx, y: by, z: 0.03, size: 0.24, color: '#1b1430', alpha: 0.3 });
+        continue;
+      }
+      const smoke = view.def.super.kind === 'buff' && view.def.super.ride?.smoke;
+      if (smoke) this.effects.fumes(view.x, view.y, view.heading, Math.hypot(view.dx, view.dy) > 1, smoke, dt);
       this.batch('scooter', scooterModel, 0.03).put({ x: view.x, y: view.y, z: 0, size: 1, heading: view.heading });
     }
     this.drawBall(dt, step);

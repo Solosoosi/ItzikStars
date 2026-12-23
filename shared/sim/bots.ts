@@ -132,7 +132,7 @@ export class Bot {
 
   private walk(): number {
     const { world, fighter: f } = this;
-    if (f.ride?.damage && this.target) return this.headingAlongPath(this.target.x, this.target.y);
+    if ((f.ride?.damage || f.dance) && this.target) return this.headingAlongPath(this.target.x, this.target.y);
     this.checkStuck();
     if (this.goal) {
       if (distance(f.x, f.y, this.goal.x, this.goal.y) < 0.35) return -1;
@@ -233,6 +233,7 @@ export class Bot {
     const reach = usefulRange(ability);
     if (away > reach) return undefined;
     if (ability.kind === 'buff') {
+      if (ability.dance) return away < ability.dance.radius ? { slot, angle: f.facing, distance: 0 } : undefined;
       if (ability.ride) return away < (ability.ride.damage ? 6 : 8) ? { slot, angle: f.facing, distance: 0 } : undefined;
       // Save heals for when somebody needs them.
       const hurt = world.fighters.some(

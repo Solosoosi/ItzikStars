@@ -407,6 +407,30 @@ test('a scooter runs over enemies, but not again right away', () => {
   expect(me.ride).toBeNull();
 });
 
+test('a dance hits everybody close by on every beat, and nobody far away', () => {
+  const special = {
+    kind: 'buff', name: 'Dance', description: '', charge: 1000, color: '#ffffff',
+    speed: { percent: 20, seconds: 2 }, dance: { seconds: 2, every: 0.5, damage: 100, radius: 2.5 },
+  } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  me.charge = 1;
+  me.x = 5;
+  foe.x = 3;
+  world.command(me, superAttack(0));
+  run(world, 1);
+  // Behind the back is close by, too.
+  expect(foe.maxHp - foe.hp).toBe(200);
+  foe.x = me.x + 4;
+  run(world, 0.6);
+  expect(foe.maxHp - foe.hp).toBe(200);
+  foe.x = me.x + 1;
+  me.stunUntil = world.tick + 15;
+  run(world, 0.45);
+  expect(foe.maxHp - foe.hp).toBe(200);
+  run(world, 1);
+  expect(me.dance).toBeNull();
+});
+
 test('a snowboard makes faster and throws twice as much, but runs over nobody', () => {
   const super_ = {
     kind: 'buff', name: '', description: '', color: '#ffffff', charge: 1000,

@@ -63,7 +63,7 @@ const PARTS: Part[] = [
     code: 'look.hair',
     view: 'head',
     shots: all<HairStyle>({
-      short: HAIR, messy: HAIR, fringe: '#3b2417', bowl: HAIR, crop: '#1f1715', shaggy: '#a87c3e', curtain: '#241a16', wavy: '#8a5a2c',
+      short: HAIR, messy: HAIR, fringe: '#3b2417', bowl: HAIR, tousled: '#4e3220', crop: '#1f1715', trim: '#1f1715', shaggy: '#a87c3e', curtain: '#241a16', wavy: '#8a5a2c',
       curly: '#3b2417', 'curly top': HAIR, 'short curls': '#241a16', mop: '#3b2417', mullet: HAIR, buzz: HAIR, spiky: '#e8b53a', afro: '#2b1a12', side: HAIR,
       long: '#8a4a25', ponytail: '#e8b53a', bun: '#3b2417', mohawk: '#e5484d', 'bald on top': HAIR,
     }).map(([style, color]) => ({ name: style, look: { ...plain, hair: { style, color } } })),
@@ -114,7 +114,7 @@ const PARTS: Part[] = [
     code: 'look.shirt',
     view: 'person',
     shots: all<ShirtStyle>({
-      tshirt: '#e5484d', 'long sleeves': '#2fa36b', 'tank top': '#ff8a3d', hoodie: '#7a42ea',
+      tshirt: '#e5484d', polo: '#ffffff', 'long sleeves': '#2fa36b', 'tank top': '#ff8a3d', hoodie: '#7a42ea',
       jacket: '#33405e', jersey: '#2f7bff', suit: '#2b2b38', apron: '#ffffff', sweater: '#23232d',
     }).map(([style, color]) => ({
       name: style,
@@ -126,9 +126,9 @@ const PARTS: Part[] = [
     title: 'Drawings on shirts',
     code: 'look.shirt.print',
     view: 'person',
-    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8', poster: '#ffffff' }).map(([print, color]) => ({
+    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8', poster: '#ffffff', frame: '#4a4852' }).map(([print, color]) => ({
       name: print,
-      look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'dancers' || print === 'badge' ? '#ffffff' : '#1d1a24', print } },
+      look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'frame' ? '#5fc3cf' : print === 'dancers' || print === 'badge' ? '#ffffff' : '#1d1a24', print } },
     })),
   },
   {
@@ -136,7 +136,7 @@ const PARTS: Part[] = [
     title: 'Pants',
     code: 'look.pants',
     view: 'person',
-    shots: all<PantsStyle>({ long: '#3a4260', cargo: '#5a5d4a', shorts: '#ffffff', skirt: '#ff5fa2' }).map(([style, color]) => ({
+    shots: all<PantsStyle>({ long: '#3a4260', cargo: '#5a5d4a', shorts: '#ffffff', 'cargo shorts': '#c9b48a', skirt: '#ff5fa2' }).map(([style, color]) => ({
       name: style,
       look: { ...plain, item: DOWN, pants: { style, color } },
     })),
@@ -158,12 +158,12 @@ const PARTS: Part[] = [
     code: 'look.extras',
     view: 'person',
     shots: all<ExtraStyle>({
-      backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', beads: '#1d1a24', belt: '#ffc93c', strap: '#1f1f27', watch: '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c', 'face paint': '#ffc93c',
+      backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', 'silver chains': '#ffc93c', beads: '#1d1a24', 'bead collar': '#ffc93c', belt: '#ffc93c', strap: '#1f1f27', pouch: '#d8432f', watch: '#ffc93c', 'gold watch': '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c', 'face paint': '#ffc93c',
       braces: '#ffc93c', barefoot: '#ffc93c', boots: '#ffc93c', wraps: '#ffc93c', sidelocks: '#ffc93c', flowers: '#ff5f9e',
     }).map(([extra, extrasColor]) => ({
       name: extra,
       look: { ...plain, item: DOWN, extras: [extra], extrasColor, ...(extra === 'braces' && { face: 'grin' }) },
-      view: ['backpack', 'cape', 'belt', 'beads', 'strap', 'watch', 'barefoot', 'flowers'].includes(extra) ? 'person' : 'head',
+      view: ['backpack', 'cape', 'belt', 'beads', 'strap', 'pouch', 'watch', 'barefoot', 'flowers'].includes(extra) ? 'person' : 'head',
     })),
   },
   {

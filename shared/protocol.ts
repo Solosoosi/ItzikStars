@@ -105,6 +105,7 @@ export const Flag = {
   Second: 16384,
   /** Green and bubbling, instead of burning. */
   Poisoned: 32768,
+  Dancing: 65536,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */

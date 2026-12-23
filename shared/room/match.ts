@@ -249,6 +249,7 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.charge >= 1) flags |= Flag.SuperReady;
   if (f.hasBall) flags |= Flag.HasBall;
   if (f.ride) flags |= Flag.Riding;
+  if (f.dance) flags |= Flag.Dancing;
   if (f.pump && f.pump.until > tick) flags |= Flag.Pumped;
   if (f.motion?.kind === 'hug') flags |= Flag.Hugging;
   if (f.hackedUntil > tick) flags |= Flag.Hacked;

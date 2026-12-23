@@ -279,6 +279,7 @@ export class World {
     if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f)) / f.def.reload);
     if (f.motion) this.stepMotion(f);
     if (f.ride) this.stepRide(f, f.ride);
+    if (f.dance) this.stepDance(f, f.dance);
     if (f.burn && tick >= f.burn.next) {
       const burn = f.burn;
       burn.next = tick + PULSE;
@@ -308,6 +309,15 @@ export class World {
     }
   }
 
+  /** Hits everybody around on every beat. Whoever is stunned misses the beat. */
+  private stepDance(f: Fighter, dance: NonNullable<Fighter['dance']>): void {
+    if (this.tick >= dance.until) f.dance = null;
+    else if (this.tick >= dance.next) {
+      dance.next = this.tick + ticks(dance.every);
+      if (f.stunUntil <= this.tick) this.swing(f, dance.slot, f.facing, dance.radius, 360, dance.damage, dance.effects);
+    }
+  }
+
   private hug(f: Fighter, target: Fighter, ability: DashAbility, slot: Part): void {
     const { seconds, squeezes } = ability.hugs ?? { seconds: 1, squeezes: 1 };
     f.facing = toDeg(Math.atan2(target.y - f.y, target.x - f.x));
@@ -326,6 +336,7 @@ export class World {
     const [dx, dy] = [Math.cos(heading), Math.sin(heading)];
     target.motion = null;
     target.ride = null;
+    target.dance = null;
     target.facing = wrapDeg(f.facing + 180);
     this.stun(target, 0.1);
     // Arm in arm, as far as walls allow.
@@ -439,6 +450,7 @@ export class World {
     f.alive = true;
     f.hackedUntil = 0;
     f.ride = null;
+    f.dance = null;
     f.doubleUntil = 0;
     f.respawnAt = -1;
     f.hp = f.maxHp;

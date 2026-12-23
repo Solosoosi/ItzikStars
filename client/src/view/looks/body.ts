@@ -66,20 +66,34 @@ function buildShirt(body: Body, { torso, up }: Forms): void {
   ]);
   if (baggy) folds.push({ a: 0.5, y: hem + 0.07, long: 0.11, turn: 70, deep: 1 }, { a: -0.7, y: hem + 0.06, long: 0.1, turn: 105, deep: 1 }, { a: -0.15, y: up(0.3), long: 0.12, turn: 18, deep: 0.8 }, { a: 2.4, y: hem + 0.07, long: 0.12, turn: 80, deep: 1 });
 
+  const { sixPack = 0 } = shape;
+  /** Three pairs of muscles on the belly: 1 on top of each, and 0 in the lines between them. */
+  const muscle = (a: number, y: number): number => {
+    const [side, row] = [abs(a) / 0.46, ((y - up(0.03)) / (up(0.51) - up(0.03))) * 3];
+    if (side > 1 || row < 0 || row > 3) return 0;
+    return (1 - abs(side * 2 - 1) ** 3.4) * (1 - abs((row % 1) * 2 - 1) ** 3.4);
+  };
+  /** The lines around them, and the one below the chest. */
+  const cuts = (a: number, y: number): number => {
+    const edge = (1 - ease(0.42, 0.62, abs(a))) * ease(up(0.0), up(0.06), y) * (1 - ease(up(0.5), up(0.56), y));
+    const chest = exp(-(((y - up(0.545 + 0.05 * min(1, abs(a) / 0.7) ** 2)) / 0.011) ** 2)) * (1 - ease(0.75, 1.0, abs(a)));
+    return sixPack * max(edge * (1 - min(1, muscle(a, y) * 1.7)) * 1.25, chest);
+  };
+
   /** How far the cloth is off the body. Loose shirts swing out below. */
   const drape = (base: number) => (a: number, t: number): number => {
     const y = hem + (up(0.97) - hem) * t;
     const low = 1 - ease(hem, up(0.42), y);
-    const strong = max(0, (shape.shoulders ?? 0) - 0.3);
+    const strong = max(0, (shape.shoulders ?? 0) - 0.3, sixPack * 0.6);
     // Two flat chest muscles, with a line between them.
     const side = abs(a) / 0.62;
     const plate = strong * (0.03 * exp(-((side - 0.95) ** 4) * 1.4) * ease(up(0.46), up(0.56), y) * (1 - ease(up(0.8), up(0.93), y)) - 0.016 * exp(-((side / 0.16) ** 2)) * ease(up(0.4), up(0.62), y) * (1 - ease(up(0.8), up(0.9), y)));
-    return base + low * (0.012 + baggy * 0.036) + (y < hips ? baggy * 0.012 * (1 + sin(a * 5 + 1) * 0.5) : 0) + plate;
+    return base + muscle(a, y) * sixPack * 0.02 + low * (0.012 * (1 - sixPack) + baggy * 0.036) + (y < hips ? baggy * 0.012 * (1 + sin(a * 5 + 1) * 0.5) : 0) + plate;
   };
   const wavy = (a: number): number => hem + sin(a * 2 + 0.6) * 0.006 + (baggy ? sin(a * 3) * 0.006 : 0);
   /** The main piece of a shirt. */
   const main = (base: number, neckline: (a: number) => number, tint: ColorRepresentation = color, knit = 0) =>
-    wear(model, torso, { color: tint, from: wavy, to: neckline, out: drape(base), thick: base + 0.012 + baggy * 0.03, creases: knit ? [] : folds, dark: chin, fade: 0.26, shine: CLOTH, fine: baggy || (shape.shoulders ?? 0) > 0.4 ? 1.35 : 1.15, knit });
+    wear(model, torso, { color: tint, from: wavy, to: neckline, out: drape(base), thick: base + 0.012 + baggy * 0.03, creases: knit || sixPack ? [] : folds, dark: sixPack ? (a, y) => max(chin(a, y), cuts(a, y)) : chin, fade: 0.26, shine: sixPack ? 0.14 : CLOTH, fine: sixPack ? 2 : baggy || (shape.shoulders ?? 0) > 0.4 ? 1.35 : 1.15, knit });
   /** A band along the lower edge. */
   const band = (tint: ColorRepresentation, tall: number, base: number, knit = 0) =>
     wear(model, torso, { color: tint, from: (a) => wavy(a) - 0.002, to: (a) => wavy(a) + tall, out: (a, t) => drape(base)(a, (t * tall) / (up(0.97) - hem)) + 0.005, thick: 0.01, fade: 0.08, shine: CLOTH, knit, line: 0.6 });
@@ -101,6 +115,23 @@ function buildShirt(body: Body, { torso, up }: Forms): void {
       main(0.013, neck);
       collar(neck, accent, 0.03, 0.019, 0);
       hemStitch(0.013, 0.02);
+      break;
+    }
+    case 'polo': {
+      // Open at the top, with two buttons and a collar that folds over.
+      const slit = (a: number): number => up(0.98 - 0.2 * max(0, 1 - abs(a) / 0.24) - 0.05 * max(0, cos(a)));
+      main(0.013, slit);
+      hemStitch(0.013, 0.02);
+      for (const s of SIDES) {
+        trace(model, torso, [[s * 0.2, up(0.93), 0.021], [s * 0.05, up(0.77), 0.02], [s * 0.07, up(0.56), 0.0185]], { color: lighter(color, 0.02), wide: 0.013, thick: 0.005, line: 0.5 });
+        // Each half of the collar ends in a point.
+        wear(model, torso, {
+          color, from: (a) => up(0.99 - 0.26 * max(0, 1 - abs(abs(a) - 0.42) / 0.5) - 0.05 * max(0, cos(a))), to: (a) => up(1.13 - 0.12 * max(0, cos(a))),
+          arc: s > 0 ? [0.16, PI + 0.01] : [-PI - 0.01, -0.16], out: (_a, t) => 0.046 - t * 0.02, thick: 0.013, fade: 0.08, shine: CLOTH, line: 0.8,
+        });
+        trace(model, torso, [[s * 0.2, up(1.01), 0.033], [s * 0.42, up(0.735), 0.05], [s * 0.9, up(0.96), 0.05]], { color: accent, wide: 0.003, thick: 0.002, line: 0 });
+      }
+      for (const y of [0.7, 0.61]) piece(model, spotOn(torso, 0, up(y)), outline.box(0.017, 0.017, 2), { color: '#ffffff', out: 0.022, thick: 0.007, shine: 0.4, line: 0.5, fine: 0.5, bind: torso.bind });
       break;
     }
     case 'jersey': {
@@ -197,7 +228,7 @@ function buildShirt(body: Body, { torso, up }: Forms): void {
 
   if (look.extras?.includes('belt') || baggy > 0.05) return;
   // Something small on the chest: a pin.
-  if (shirt.style === 'tshirt' && !shirt.print && !shirt.text) {
+  if (shirt.style === 'tshirt' && !shirt.print && !shirt.text && !sixPack) {
     wear(model, torso, { color: darker(color, 0.05), from: up(0.58), to: up(0.76), arc: [0.45, 1.0], out: (a, t) => drape(0.014)(a, 0.55 + t * 0.2), thick: 0.006, fade: 0.1, line: 0.4 });
     trace(model, torso, [[0.43, up(0.755)], [1.02, up(0.755)]], { color: accent, wide: 0.007, thick: 0.004, out: drape(0.019)(0.7, 0.75) });
   }
@@ -239,7 +270,7 @@ function buildArms(body: Body, { arms }: Forms): void {
   const top = shoulder[1];
   const elbow = top - arm;
   const wrist = elbow - arm * 0.98;
-  const short = ['tshirt', 'jersey', 'apron'].includes(shirt.style);
+  const short = ['tshirt', 'polo', 'jersey', 'apron'].includes(shirt.style);
   const bare = shirt.style === 'tank top';
   const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, suit: 0.018 }[shirt.style as string] ?? 0.016;
 
@@ -284,7 +315,15 @@ function buildArms(body: Body, { arms }: Forms): void {
       }
       trace(model, form, [[s * 2.0, wrist + arm * 0.5, 0.012], [s * 2.2, wrist + arm * 0.36, 0.03], [s * 2.0, wrist + arm * 0.22, 0.034]], { color: wrap, wide: 0.012, thick: 0.003, line: 0.5 });
     }
-    if (extras.includes('watch') && s > 0) {
+    if (extras.includes('gold watch') && s > 0) {
+      // A heavy one: links all around, a ring and a pale face.
+      const y = wrist + arm * 0.13;
+      wear(model, form, { color: GOLD, from: y - 0.014, to: y + 0.014, out: 0.01, thick: 0.011, fade: 0.1, shine: METAL, knit: 14 });
+      const dial = spotOn(form, 1.5, y);
+      piece(model, dial, outline.box(0.066, 0.066, 2), { color: GOLD, out: 0.012, thick: 0.019, shine: METAL, bind: form.bind });
+      piece(model, dial, outline.box(0.046, 0.046, 2), { color: '#fbf6e6', out: 0.027, thick: 0.006, shine: METAL, line: 0, bind: form.bind });
+      piece(model, dial, outline.box(0.005, 0.02, 2), { color: '#2a2320', out: 0.033, thick: 0.002, line: 0, fine: 0.5, bind: form.bind });
+    } else if (extras.includes('watch') && s > 0) {
       const y = wrist + arm * 0.14;
       wear(model, form, { color: '#1b1b24', from: y - 0.013, to: y + 0.013, out: 0.009, thick: 0.009, fade: 0, shine: LEATHER });
       const dial = spotOn(form, 1.5, y);
@@ -437,7 +476,7 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
         piece(model, spotOn(form, outer, y + 0.036), outline.box(0.112 * wide, 0.036, 5), { color: darker(color, 0.12), out: 0.032, thick: 0.012, bind: form.bind });
         piece(model, spotOn(form, outer, y + 0.03), outline.box(0.014, 0.014, 2), { color: '#d5d8df', out: 0.043, thick: 0.006, shine: METAL, line: 0, fine: 0.5, bind: form.bind });
       }
-    } else if (pants.style === 'shorts') {
+    } else if (pants.style === 'shorts' || pants.style === 'cargo shorts') {
       const end = knee + part * 0.02;
       const swing = (_a: number, t: number): number => 0.014 + 0.026 * (1 - t) ** 1.2 - tuck(end, t);
       wear(model, form, { color, from: (a) => end + s * sin(a) * 0.008, to: top, out: swing, thick: 0.038, fade: 0.2, dark: shadow, creases: [{ a: 0.4 * s, y: end + 0.05, long: 0.1, turn: 76, deep: 0.9 }, { a: -0.5 * s, y: hip[1] - 0.02, long: 0.1, turn: s * 30, deep: 0.9 }, { a: 2.6 * s, y: end + 0.05, long: 0.1, turn: 96, deep: 0.9 }], shine: CLOTH, fine: 1.2 });
@@ -451,7 +490,14 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
       } else {
         // A slanted pocket, and a split at the side.
         trace(model, torso, [[s * 0.5, hips - 0.064], [s * 1.2, hips - 0.118]], { color: seam, wide: 0.0042, thick: 0.002, out: 0.0145 });
-        trace(model, form, [[outer, end + 0.05, 0.034], [outer, end + 0.004, 0.044]], { color: pale, wide: 0.006, thick: 0.002 });
+        if (pants.style === 'shorts') trace(model, form, [[outer, end + 0.05, 0.034], [outer, end + 0.004, 0.044]], { color: pale, wide: 0.006, thick: 0.002 });
+        else {
+          // Big pockets on the sides.
+          const y = end + part * 0.3;
+          piece(model, spotOn(form, outer, y), outline.box(0.105 * wide, 0.1, 5), { color: lighter(color, 0.03), out: 0.03, thick: 0.02, bind: form.bind });
+          piece(model, spotOn(form, outer, y + 0.036), outline.box(0.116 * wide, 0.036, 5), { color: darker(color, 0.07), out: 0.045, thick: 0.012, bind: form.bind });
+          piece(model, spotOn(form, outer, y + 0.03), outline.box(0.014, 0.014, 2), { color: '#aeb4c0', out: 0.056, thick: 0.006, shine: METAL, line: 0, fine: 0.5, bind: form.bind });
+        }
       }
     }
 
@@ -626,6 +672,25 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
     model.add(0, lump(0.05, 0.06, 0.022, 2.4), GOLD, { at: p(0, 0.5, loose + 0.012), bind: C, shine: METAL });
   }
 
+  if (extras.includes('bead collar')) {
+    // Rows of beads that get further apart in front. Little gold ones hold them together.
+    const rows = 5;
+    const curve = (a: number, r: number): number => up(1.03 - 0.035 * r - (0.13 + 0.075 * r) * max(0, cos(a)) ** 1.25);
+    const line = (from: number, to: number, r: number): [number, number][] => Array.from({ length: steps(6, 3) + 1 }, (_, i, all = steps(6, 3)): [number, number] => {
+      const a = from + ((to - from) * i) / all;
+      return [a, curve(a, r)];
+    });
+    const colors = ['#ff2f6d', '#22399b', '#f7f4ee', '#ff8a5b', '#2fb39a', '#c86bd0', '#ffd15c'];
+    for (let r = 0; r <= rows; r++) for (const [from, to] of [[-2.9, -1.4], [-1.4, 0], [0, 1.4], [1.4, 2.9]]) trace(model, torso, line(from, to, r - 0.5), { color: '#b98d4a', wide: 0.0045, thick: 0.007, out: loose + 0.006, shine: METAL, line: r === 0 || r === rows ? 0.7 : 0, bind: C });
+    const parts = 9;
+    for (let r = 0; r < rows; r++) {
+      for (let n = 0; n < parts; n++) {
+        const [from, to] = [-1.5 + (n / parts) * 3, -1.5 + ((n + 1) / parts) * 3];
+        trace(model, torso, line(from + 0.012, to - 0.012, r), { color: colors[(n * 3 + r * 2 + (n % 2) * r) % colors.length], wide: 0.0082 + r * 0.0006, thick: 0.009, out: loose + 0.007, shine: 0.35, line: 0, bind: C });
+      }
+    }
+  }
+
   if (extras.includes('flowers')) {
     // Flowers with five petals next to each other, light and dark, hanging down to the belly.
     const pink = look.extrasColor ?? '#ff5f9e';
@@ -661,6 +726,22 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
     model.add(0, lump(0.016, 0.026, 0.034, 3), GOLD, { at: [x + 0.052, y - 0.008, z - 0.01], turn: [0, 0, 6], bind: C, shine: METAL, line: 0.4 });
   }
 
+  if (extras.includes('pouch')) {
+    // A small bag on a strap, in front of the hip: two zips, a pocket and a tag.
+    const strap = darker(color, 0.12);
+    trace(model, torso, [[1.3, up(1.0)], [0.75, up(0.86)], [0.2, up(0.6)], [-0.3, up(0.36)]], { color: strap, wide: 0.018, thick: 0.007, out: loose + 0.006, line: 0.8, bind: C });
+    trace(model, torso, [[1.3, up(1.0)], [2.2, up(0.84)], [PI, up(0.5)], [PI + 0.8, up(0.3)], [PI + 1.7, up(0.24)], [PI * 2 - 0.9, up(0.24)]], { color: strap, wide: 0.018, thick: 0.007, out: loose + 0.006, line: 0.8, bind: C });
+    const [x, y, z] = p(-0.55, 0.2, loose + 0.04);
+    const turn: Triple = [-3, -26, 10];
+    model.add(0, lump(half * 1.24, chest * 0.5, 0.075, 3.2), color, { at: [x, y, z], turn, bind: C, shine: 0.16, shade: 0.3 });
+    model.add(0, lump(half * 0.98, chest * 0.26, 0.04, 3.2), lighter(color, 0.1), { at: [x - 0.008, y - chest * 0.08, z + 0.034], turn, bind: C, shine: 0.16, shade: 0.2 });
+    for (const [high, long] of [[0.15, 0.52], [0.05, 0.42]]) {
+      const [dx, dy] = [half * long, half * long * 0.29];
+      model.add(0, sweep([[x - dx, y + chest * high + dy, z + 0.03], [x, y + chest * high, z + 0.044], [x + dx, y + chest * high - dy, z + 0.03]], [0.005, 0.006, 0.005]), '#f3e3b0', { bind: C, shine: METAL, line: 0 });
+    }
+    model.add(0, lump(0.014, 0.04, 0.012, 3), GOLD, { at: [x + half * 0.42, y + chest * 0.02, z + 0.042], turn, bind: C, shine: METAL, line: 0.4 });
+  }
+
   if (extras.includes('belt')) {
     // A champion's belt: leather, a big golden plate with a star, smaller plates and studs.
     const y = hips - 0.035;
@@ -679,6 +760,23 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
       const small = plate(s * 0.86, 0.62);
       piece(model, small, outline.box(0.034, 0.034, 2), { color: '#54d1ff', out: 0.052, thick: 0.01, dome: 0.006, shine: METAL, line: 0, bind: torso.bind });
       for (const a of [1.35, 1.7, 2.05, 2.4]) piece(model, spotOn(torso, s * a, y), outline.box(0.024, 0.024, 2), { color: GOLD, out: 0.034, thick: 0.008, dome: 0.006, shine: METAL, line: 0, fine: 0.5, bind: torso.bind });
+    }
+  }
+
+  if (extras.includes('silver chains')) {
+    const silver = '#a9b4c6';
+    for (const [deep, count, size] of [[0.2, 28, 0.0145], [0.42, 38, 0.0095]]) {
+      const hang = (a: number): number => 1.03 - deep * max(0, cos(a)) ** 1.4;
+      if (!close()) {
+        // From far away a chain is a line.
+        for (const s of SIDES) trace(model, torso, [0, 0.45, 0.9, 1.4, 2.2, PI].map((a): [number, number] => [a * s, up(hang(a))]), { color: silver, wide: size, thick: size, out: loose + 0.012, shine: METAL, line: 0.5, bind: C });
+        continue;
+      }
+      const links = count;
+      for (let i = 0; i < links; i++) {
+        const a = (i / links) * PI * 2;
+        model.add(0, ball(size, 8), i % 2 ? silver : lighter(silver, 0.35), { at: p(a, hang(a), loose + 0.008), size: [1.3, 1, 0.8], bind: C, shine: METAL, line: 0.6 });
+      }
     }
   }
 

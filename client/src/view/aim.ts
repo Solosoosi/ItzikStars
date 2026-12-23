@@ -86,7 +86,7 @@ export class AimView {
           this.target(x, y, heading, distance, ability.range, 0.6, color, strength);
           break;
         case 'buff':
-          this.particles.draw({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: FLOOR, size: Math.max(0.9, ability.radius ?? 0), color, alpha: strength });
+          this.particles.draw({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: FLOOR, size: Math.max(0.9, ability.radius ?? 0, ability.dance?.radius ?? 0), color, alpha: strength });
           break;
       }
     }

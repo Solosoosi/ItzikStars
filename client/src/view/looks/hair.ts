@@ -75,6 +75,17 @@ const CUTS: Partial<Record<HairStyle, Cut>> = {
       { way: [[180, 40, 0.1], [180, 80, 0.22], [0, 72, 0.25]], wide: 0.22, thick: 0.45, light: -0.03 },
     ],
   },
+  // Very short, in a clean line over the forehead.
+  trim: {
+    ends: [0.55, 0.46, 0.36, 0.12],
+    skin: [0.52, 0.36, -0.02, -0.42],
+    mass: [0.1, 0.04, 0.05],
+    locks: [
+      ...row([-62, -38, -13, 13, 38, 62], (a, n) => ({ way: [[a * 1.5, 66, 0.07], [a * 1.15, 50, 0.13], [a, 29, 0.045]], wide: 0.19, thick: 0.34, blunt: 0.72, light: n % 2 ? 0.05 : -0.03 })),
+      ...row([-104, -62, -20, 20, 62, 104], (a, n) => ({ way: [[a * 1.4, 84, 0.08], [a * 1.15, 72, 0.15], [a, 53, 0.11]], wide: 0.2, thick: 0.34, blunt: 0.6, light: n % 2 ? -0.02 : 0.05 })),
+      ...row([150, -150, 180], (a) => ({ way: [[a, 34, 0.05], [a, 58, 0.12], [a, 84, 0.14]], wide: 0.26, thick: 0.3, blunt: 0.5 })),
+    ],
+  },
   // Short, thick, in all directions.
   short: {
     ends: [0.56, 0.4, 0.2, -0.08],
@@ -127,6 +138,32 @@ const CUTS: Partial<Record<HairStyle, Cut>> = {
       { way: [[150, 78, 0.26], [-48, 68, 0.48], [-46, 40, 0.4], [-24, 17, 0.18], [-12, 14, 0.14]], wide: 0.29, light: 0.02 },
       { way: [[-170, 66, 0.22], [-84, 62, 0.42], [-74, 34, 0.34], [-54, 14, 0.14]], wide: 0.28, light: -0.03 },
       { way: [[176, 40, 0.18], [170, 72, 0.4], [70, 84, 0.52]], wide: 0.3, light: 0.04 },
+    ],
+  },
+  // Short sides, and on top nobody has seen a comb for days.
+  tousled: {
+    ends: [0.52, 0.38, 0.22, -0.02],
+    skin: [0.5, 0.3, -0.08, -0.42],
+    mass: [0.38, 0.14, 0.18],
+    locks: [
+      { way: [[84, 62, 0.18], [98, 36, 0.28], [92, 14, 0.09]], wide: 0.25, both: true, light: -0.05 },
+      ...row([180, 145, -145], (a) => ({ way: [[a, 60, 0.18], [a, 30, 0.32], [a * 0.97, 0, 0.09]], wide: 0.32, light: -0.03 })),
+      // Over the forehead, all of different lengths.
+      { way: [[-96, 80, 0.24], [-68, 58, 0.42], [-60, 34, 0.32], [-66, 14, 0.2]], wide: 0.19, light: -0.02 },
+      { way: [[-70, 84, 0.24], [-44, 60, 0.48], [-38, 38, 0.38], [-26, 21, 0.18]], wide: 0.18, light: 0.05 },
+      { way: [[-40, 86, 0.24], [-20, 62, 0.5], [-20, 42, 0.42], [-30, 25, 0.26]], wide: 0.17, light: 0.1 },
+      { way: [[60, 86, 0.24], [2, 64, 0.5], [-2, 42, 0.42], [-12, 22, 0.18]], wide: 0.19 },
+      { way: [[70, 84, 0.24], [18, 62, 0.5], [18, 42, 0.42], [24, 24, 0.2]], wide: 0.18, light: 0.08 },
+      { way: [[90, 82, 0.24], [36, 60, 0.48], [32, 38, 0.38], [40, 17, 0.18], [50, 7, 0.14]], wide: 0.19, light: 0.03 },
+      { way: [[110, 78, 0.22], [60, 56, 0.42], [58, 34, 0.32], [72, 16, 0.22]], wide: 0.19, light: 0.1 },
+      // On top they stand up and go wherever they like.
+      { way: [[-30, 60, 0.3], [-40, 72, 0.52], [-52, 66, 0.68], [-70, 56, 0.74]], wide: 0.19, light: 0.08 },
+      { way: [[20, 62, 0.3], [30, 74, 0.54], [46, 68, 0.7], [62, 58, 0.78]], wide: 0.19, light: 0.04 },
+      { way: [[-10, 58, 0.3], [-10, 72, 0.56], [4, 78, 0.72], [40, 76, 0.82]], wide: 0.18, light: 0.12 },
+      { way: [[-120, 58, 0.26], [-110, 74, 0.5], [-100, 64, 0.66], [-104, 50, 0.7]], wide: 0.21, light: 0.02 },
+      { way: [[120, 56, 0.26], [112, 72, 0.5], [104, 62, 0.66], [110, 48, 0.7]], wide: 0.21, light: 0.08 },
+      { way: [[180, 48, 0.24], [170, 70, 0.48], [160, 62, 0.64], [156, 46, 0.68]], wide: 0.22, light: 0.05 },
+      { way: [[-160, 50, 0.24], [-150, 74, 0.5], [-160, 72, 0.68], [-172, 56, 0.74]], wide: 0.2, light: 0.11 },
     ],
   },
   // Long on the sides and in the neck, everything flips out.
@@ -408,8 +445,18 @@ export function buildHair(style: HairStyle, skull: Skull, color: ColorRepresenta
 
   switch (style) {
     case 'buzz':
-      base(0.03, 0.47, 0.02, -0.44);
+    {
+      // Hardly any hair: the skin shines through, most of all at the edge.
+      const edge: Edge = [0.5, 0.42, 0.02, -0.42];
+      const direction = new Vector3();
+      const [thin, full] = [mix(color, '#d9a283', 0.62), new Color(color)];
+      const shape = bend(shell(1, (x, y, z) => y - edgeAt(edge, x, z), 34), (p) => p.copy(skull.bare(direction.copy(p).normalize(), close() ? 0.012 : 0.04)));
+      put(paint(shape, (p) => {
+        direction.copy(p).normalize();
+        return thin.clone().lerp(full, ease(0.02, 0.34, direction.y - edgeAt(edge, direction.x, direction.z)));
+      }), null, { shine: 0.12, line: 0 });
       return;
+    }
 
     case 'spiky':
       base(0.05);

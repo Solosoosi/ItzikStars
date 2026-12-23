@@ -107,6 +107,8 @@ export interface Fighter {
   doubleUntil: number;
   /** On a scooter or a snowboard. `hit` says when each enemy can be run over again. */
   ride: { damage?: number; effects?: HitEffects; slot: Part; until: number; hit: Map<number, number> } | null;
+  /** `next` is the step of the next beat. */
+  dance: { every: number; damage: number; radius: number; effects?: HitEffects; slot: Part; until: number; next: number } | null;
   motion: Motion | null;
   lastHurt: number;
   lastAttack: number;
@@ -150,6 +152,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     hackedUntil: 0,
     doubleUntil: 0,
     ride: null,
+    dance: null,
     motion: null,
     lastHurt: -9999,
     lastAttack: -9999,

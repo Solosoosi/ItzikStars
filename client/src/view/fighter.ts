@@ -22,6 +22,8 @@ export const RELATION_COLORS: Record<Relation, string> = {
 export const LEAN = 0.32;
 /** Characters are a bit bigger than life, so you can tell them apart on a small phone. */
 export const SIZE = 1.2;
+/** The lights of a dance floor. */
+const DISCO = ['#ff4f9a', '#ffd23f', '#3fd0ff', '#8f5bff'];
 /** Seconds it takes to fall over after a knockout. */
 const FALL = 0.6;
 /** Seconds somebody stays seated after landing on their behind. */
@@ -56,6 +58,8 @@ export class FighterView {
   private readonly particles: Particles;
   private readonly effects: Effects;
   private readonly dust: string;
+  /** Which way the camera is, as a heading. */
+  private readonly front: number;
   private fade = 0;
   /** From 0 to 1 while falling over, or -1. */
   private fallen = -1;
@@ -93,6 +97,7 @@ export class FighterView {
     this.particles = options.particles;
     this.effects = options.effects;
     this.dust = options.dust;
+    this.front = (options.side * Math.PI) / 2;
     this.character = new Character(options.def, { shadow: true, outline: 0.02, detail: FAR * 0.85 });
     this.character.lean(-LEAN * options.side);
     this.character.root.scale.setScalar(SIZE * this.size);
@@ -146,6 +151,16 @@ export class FighterView {
   /** On a snowboard right now, thanks to the super. */
   get boarding(): boolean {
     return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'snowboard';
+  }
+
+  /** Runs with a football at the feet, thanks to the super. */
+  get dribbling(): boolean {
+    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'dribble';
+  }
+
+  /** How far around them the dance hits, or 0. */
+  private get stage(): number {
+    return this.has(Flag.Dancing) && this.def.super.kind === 'buff' ? (this.def.super.dance?.radius ?? 0) : 0;
   }
 
   /** Very angry, thanks to the super. */
@@ -233,13 +248,15 @@ export class FighterView {
     character.root.position.set(this.x + jump, 0, this.y);
     character.fade = this.fade;
     character.update(dt, {
-      speed: this.hop || this.has(Flag.Riding) ? 0 : speed,
-      riding: this.has(Flag.Riding) && !changed,
+      speed: this.hop || (this.has(Flag.Riding) && !this.dribbling) ? 0 : speed,
+      riding: this.has(Flag.Riding) && !changed && !this.dribbling,
+      dancing: this.has(Flag.Dancing),
       boarding: this.boarding,
       driving: this.driving,
       flip: this.hop?.flip ? Math.min(1, this.hop.age / this.hop.seconds) : 0,
       hugging: this.has(Flag.Hugging),
-      heading: this.heading,
+      // A dance is for the audience.
+      heading: this.has(Flag.Dancing) ? this.front : this.heading,
       lift,
       seated: this.seated > 0,
       dizzy: this.has(Flag.Stunned),
@@ -287,6 +304,12 @@ export class FighterView {
     }
     this.drilling -= dt;
     if (this.drilling > 0 && speed > 3) for (const back of [0, 0.12]) this.effects.thread(x - this.dx * back * 0.25, y - this.dy * back * 0.25, Math.atan2(this.dy, this.dx), (this.time - back * 0.25) * 27, 0.62);
+    if (this.stage) {
+      // A dance floor that changes its color on every beat.
+      const color = DISCO[Math.floor(this.time * 2) % DISCO.length];
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.03, x, y, z: 0.028, size: this.stage, color, alpha: 0.5 * fade });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.05, x, y, z: 0.031, size: this.stage, color: '#ffffff', alpha: 0.8 * fade });
+    }
     if (this.has(Flag.Hacked)) {
       // Zeros and ones go around and around.
       for (let i = 0; i < 6; i++) {

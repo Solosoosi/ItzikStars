@@ -112,7 +112,7 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace' | 'toot' | 'sneeze' | 'flail' | 'rage' | 'flip' | 'drill' | 'yell' | 'slap' | 'pelt';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace' | 'toot' | 'sneeze' | 'flail' | 'rage' | 'flip' | 'drill' | 'yell' | 'slap' | 'pelt' | 'boot' | 'rummage';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'dash') return ability.flip ? 'flip' : ability.drill ? 'drill' : ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
@@ -122,8 +122,9 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'shoot' && ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
   if (ability.kind === 'shoot' && ability.look.shape === 'hand') return 'slap';
   if (ability.kind === 'shoot' && ability.look.shape === 'snowball') return 'pelt';
+  if (ability.kind === 'shoot' && ability.look.shape === 'football') return 'boot';
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
-  if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : ability.rage ? 'rage' : ability.speed && !ability.radius ? 'flex' : 'raise';
+  if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : ability.rage ? 'rage' : ability.dance ? 'raise' : ability.speed && !ability.radius ? 'flex' : 'raise';
   return 'raise';
 };
 
@@ -154,6 +155,8 @@ export interface Motion {
   boarding?: boolean;
   /** Looks out of the roof of a carriage. */
   driving?: boolean;
+  /** Dances like nobody is watching. */
+  dancing?: boolean;
   /** Holds somebody tight. */
   hugging?: boolean;
   /** 0 to 1 during a somersault in the air. When left out, the movement does it by itself. */
@@ -312,6 +315,11 @@ export class Character {
   /** 0 on foot, 1 on a snowboard, and how far it leans into the turn. */
   private board = 0;
   private carve = 0;
+  /** 1 while the hands do their own thing. */
+  private pose = 0;
+  /** 0 while walking, 1 while dancing, and for how many seconds. */
+  private groove = 0;
+  private grooved = 0;
   /** 0 for free arms, 1 with somebody in them. */
   private embrace = 0;
   /** Seconds for one punch. */
@@ -408,7 +416,7 @@ export class Character {
     // A bat for table tennis is good for fanning smoke, too.
     const item = this.def.look.item?.style;
     const shape = ability.kind === 'shoot' ? ability.look.shape : null;
-    this.move = shape === 'cloud' && item === 'paddle' ? 'swing' : shape === 'wave' && item === 'megaphone' ? 'yell' : moveFor(ability, this.grip);
+    this.move = shape === 'cloud' && item === 'paddle' ? 'swing' : shape === 'wave' && item === 'megaphone' ? 'yell' : shape && this.def.look.extras?.includes('pouch') ? 'rummage' : moveFor(ability, this.grip);
     this.big = ability === this.def.super;
     this.moveAge = 0;
     const seconds =
@@ -421,7 +429,7 @@ export class Character {
             : ability.kind === 'buff'
               ? (ability.hack?.typing ?? 0)
               : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35, yell: 0.5, slap: 0.42, pelt: 0.3 }[this.move];
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35, yell: 0.5, slap: 0.42, pelt: 0.3, boot: 0.36, rummage: 0.42 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one. Snowballs come as fast as they fly.
@@ -551,6 +559,14 @@ export class Character {
     }
 
     const acting = this.moveAge < this.moveLength + 0.14;
+    this.pose = MathUtils.damp(this.pose, this.def.look.pose && !acting && motion.speed <= 0.2 && !motion.cheering && !motion.sad ? 1 : 0, 9, dt);
+    if (this.pose > 0.01) {
+      // Hand on the chin, the other arm across, and a look from above.
+      right.blend(this.pose, -0.01, c * 1.1, 0.25 + deep, -1.25, 0.2, 0.75);
+      left.blend(this.pose, -h * 0.15, c * 0.34, 0.2 + deep, 0.15, -1.35);
+      head.rotation.z += 0.07 * this.pose;
+      head.rotation.y += 0.12 * this.pose;
+    }
     this.flat = 0;
     this.behind = this.tumble = this.twirl = 0;
     if (acting) twist += this.playMove(chest, hips);
@@ -634,6 +650,12 @@ export class Character {
         twist = 0;
       }
     }
+    this.groove = MathUtils.damp(this.groove, motion.dancing ? 1 : 0, 14, dt);
+    if (this.groove > 0.01) {
+      this.grooved += dt;
+      this.boogie(chest, head, hips, acting && this.moveAge > 0.4);
+      twist *= 1 - this.groove;
+    } else this.grooved = 0.2;
     this.embrace = MathUtils.damp(this.embrace, motion.hugging ? 1 : 0, 18, dt);
     if (this.embrace > 0.01) {
       // Rocks from side to side and squeezes twice a second.
@@ -938,6 +960,36 @@ export class Character {
         chest.rotation.x += 0.12 * out;
         return 0;
       }
+      case 'boot': {
+        // One leg back, and then right through the ball.
+        const go = ease(age - 0.02, 0.1);
+        const leg = MathUtils.lerp(0.75, -1.45, go) + ease(age - 0.2, 0.16) * 1.2;
+        const { bones } = this;
+        const mix = snap(MathUtils.clamp(age / 0.03, 0, 1)) * out;
+        bones[Bone.LegR].rotation.x = MathUtils.lerp(bones[Bone.LegR].rotation.x, leg, mix);
+        bones[Bone.ShinR].rotation.x = MathUtils.lerp(bones[Bone.ShinR].rotation.x, (1 - go) * 1.5 + 0.08, mix);
+        bones[Bone.LegL].rotation.x = MathUtils.lerp(bones[Bone.LegL].rotation.x, 0.12, mix);
+        bones[Bone.ShinL].rotation.x = MathUtils.lerp(bones[Bone.ShinL].rotation.x, 0.25, mix);
+        right.blend(out, -h - 0.2, c * 0.6, -0.12 * go, 0.5, 0.3);
+        left.blend(out, h + 0.18, c * (0.7 + go * 0.3), 0.12 + go * 0.12, -0.6, -0.3);
+        chest.rotation.x += (0.12 - go * 0.34) * out;
+        hips.position.y += go * 0.03 * out;
+        const twist = (go - 0.5) * 0.5 * out;
+        chest.rotation.y += twist;
+        return 0;
+      }
+      case 'rummage': {
+        // A hand into the bag, and out with whatever was in there. Again and again.
+        const t = (age / this.jab) % 1;
+        const fling = age < this.jab * 3 ? ease(t, 0.4) * (1 - ease(t - 0.6, 0.4)) : 0;
+        right.blend(out, 0.01 - fling * 0.14, c * (0.5 + fling * 0.45), 0.2 + deep + fling * 0.32, 0.5 - fling * 0.7, 0.5 - fling * 0.4);
+        left.blend(out, 0.13, c * 0.42, 0.2 + deep, 0.2, -0.6);
+        this.bones[Bone.Head].rotation.x += 0.2 * (1 - fling) * out;
+        const twist = (0.12 - fling * 0.4) * out;
+        chest.rotation.y -= twist;
+        chest.rotation.x += 0.1 * out;
+        return 0;
+      }
       case 'flex': {
         // Shows both arms, and squeezes once more for every shot.
         const show = snap(MathUtils.clamp(age / 0.1, 0, 1)) * out;
@@ -948,6 +1000,39 @@ export class Character {
         hips.position.z += 0.04 * show;
         return 0;
       }
+    }
+  }
+
+  /** Two moves a second, right on the beat: points at the sky left, right and left, and then spins around once. */
+  private boogie(chest: SceneBone, head: SceneBone, hips: SceneBone, busy: boolean): void {
+    const { groove, right, left, bones } = this;
+    const { half: h } = this.model;
+    const { chest: c } = this.model.frame;
+    const beat = this.grooved / 0.5;
+    const [count, t] = [Math.floor(beat) % 4, beat % 1];
+    const go = ease(t, 0.4);
+    const spins = count === 3;
+    const side = count % 2 ? 1 : -1;
+    const pop = arch(MathUtils.clamp(t / 0.6, 0, 1));
+    if (spins) this.twirl = 2 * PI * ease(t, 0.85);
+    if (!busy) {
+      const [up, down] = side < 0 ? [right, left] : [left, right];
+      if (spins) for (const [hand, s] of [[right, -1], [left, 1]] as const) hand.blend(groove, s * (h + 0.26), c * 0.86, 0.04, -0.2, 0, s * -0.4);
+      else {
+        up.blend(groove, side * (h + 0.02 + go * 0.16), c * (0.7 + go * 0.95), 0.1, -1.5, side * 0.2, side * -0.4);
+        down.blend(groove, -side * (h + 0.09), c * 0.12, 0.05, 0.5, side * 0.7);
+      }
+    }
+    const lean = spins ? 0 : side * (0.4 + go * 0.6) * groove;
+    hips.position.y += (pop * 0.09 - 0.05) * groove;
+    hips.rotation.set(0, lean * 0.22, lean * 0.2);
+    chest.rotation.set(-0.06 * groove, lean * 0.2, lean * -0.3);
+    head.rotation.set(-0.14, lean * 0.3, lean * 0.2);
+    for (const [leg, shin, s] of [[Bone.LegR, Bone.ShinR, -1], [Bone.LegL, Bone.ShinL, 1]]) {
+      // The knee on the other side comes up.
+      const knee = (s === -side && !spins ? 0.35 + pop * 0.75 : 0.3) * groove;
+      bones[leg].rotation.set(-knee, 0, s * 0.24 * groove);
+      bones[shin].rotation.x = knee * 1.5;
     }
   }
 

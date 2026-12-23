@@ -123,7 +123,7 @@ export function wear(model: Sculpture, form: Form, layer: Layer): void {
 
   /** Where the lines of points are. Below 0 and above 1 is the edge that goes back to the body. */
   const marks = (count: number, edge: number, ends: boolean): number[] => {
-    const inside = Array.from({ length: count + 1 }, (_, i) => (close() && thick ? edge + (i / count) * (1 - 2 * edge) : i / count));
+    const inside = Array.from({ length: count + 1 }, (_, i) => (close() && thick && ends ? edge + (i / count) * (1 - 2 * edge) : i / count));
     if (!ends || !thick) return inside;
     return close() ? [-1, 0, ...inside, 1, 2] : [-1, ...inside, 2];
   };

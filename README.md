@@ -4,7 +4,7 @@
 
 A fast arena game for you and your friends, in the browser and on Android. Two teams of three, or everybody against everybody. Make a room, send the link, play. Bots fill the empty places.
 
-- **20 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
+- **22 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
 - **4 game modes**: Star Grab, Football, Team Fight and Last One Standing
 - **6 maps**, and [you can draw more](docs/draw-a-map.md)
 - Works on iPhones, Android phones, tablets and computers, all in the same room
