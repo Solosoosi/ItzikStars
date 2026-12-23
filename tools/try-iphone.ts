@@ -122,6 +122,40 @@ async function tour(shape: string): Promise<void> {
   await ask("localStorage.removeItem('itzikstars')");
 }
 
+/** One tour. When something breaks, the next one still gets its chance. */
+async function round(shape: string): Promise<void> {
+  try {
+    await tour(shape);
+  } catch (error) {
+    check(`${shape}: the whole tour`, false, error);
+    picture(`${shape}-failed`);
+    await driver('DELETE', '/actions').catch(() => {});
+  }
+}
+
+/** Opens Safari on the phone. The first start takes a while on a busy Mac. */
+async function open(): Promise<void> {
+  const begin = Date.now();
+  while (!(await fetch(`http://localhost:${DRIVER_PORT}/status`).then((answer) => answer.ok, () => false))) {
+    if (Date.now() - begin > 120_000) throw new Error('safaridriver does not answer');
+    await pause(1);
+  }
+  for (let tries = 1; ; tries++) {
+    try {
+      const made = await driver<{ sessionId: string; capabilities: unknown }>('POST', '', {
+        capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': phone } },
+      });
+      session = `/${made.sessionId}`;
+      console.log(`      Safari opened after ${Math.round((Date.now() - begin) / 1000)} s`, JSON.stringify(made.capabilities));
+      return;
+    } catch (error) {
+      console.log(`      Safari did not open (${tries}):`, String(error));
+      if (tries === 4) throw error;
+      await pause(10);
+    }
+  }
+}
+
 /** The simulator can only be turned with its menu. */
 function turn(): boolean {
   try {
@@ -137,17 +171,13 @@ mkdirSync(folder, { recursive: true });
 const server = createGameServer(serveFiles(`${import.meta.dirname}/../dist`), {});
 await new Promise<void>((resolve) => server.http.listen(SITE_PORT, resolve));
 const safari = spawn('safaridriver', ['-p', String(DRIVER_PORT)], { stdio: 'inherit' });
+safari.on('exit', (code) => console.log('      safaridriver stopped', code ?? ''));
 try {
-  await pause(2);
-  const made = await driver<{ sessionId: string; capabilities: unknown }>('POST', '', {
-    capabilities: { alwaysMatch: { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': phone } },
-  });
-  session = `/${made.sessionId}`;
-  console.log('     ', JSON.stringify(made.capabilities));
-  await tour('upright');
+  await open();
+  await round('upright');
   if (turn()) {
     await pause(3);
-    if (await ask<boolean>('innerWidth > innerHeight')) await tour('sideways');
+    if (await ask<boolean>('innerWidth > innerHeight')) await round('sideways');
     else console.log('      The phone did not turn');
   }
 } catch (error) {
