@@ -28,7 +28,7 @@ export const goni: BrawlerDef = {
     kind: 'summon',
     name: 'The Center',
     description: 'Puts up a house. Three kids from the Center come out and fight for him.',
-    charge: 8500,
+    charge: 6700,
     range: 2.4,
     hp: 1300,
     seconds: 15,

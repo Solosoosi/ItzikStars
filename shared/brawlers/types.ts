@@ -304,7 +304,7 @@ export type Ability = ShootAbility | ThrowAbility | PunchAbility | DashAbility |
 
 /** A super is any ability plus how hard it is to earn. */
 export type SuperAbility = Ability & {
-  /** Damage you must deal with normal attacks to fill it. About 8-14 good hits, e.g. 11000. */
+  /** Damage you must deal with normal attacks to fill it. About 5-9 good hits, e.g. 7000. */
   charge: number;
 };
 

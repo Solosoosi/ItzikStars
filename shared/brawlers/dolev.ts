@@ -43,7 +43,7 @@ export const dolev: BrawlerDef = {
     name: 'Hellfire',
     description: 'Shoots flames everywhere, all around him. Whoever is close burns.',
     shout: 'Amen, burn in the fires of hell!',
-    charge: 13000,
+    charge: 7400,
     cooldown: 0.8,
     damage: 400,
     bullets: 8,

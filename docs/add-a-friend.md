@@ -119,7 +119,7 @@ perk: {
 | `range` | 3 (fists), 5 | 7 to 8 | 10 (sniper) |
 | Bullet `speed` | 8 | 11 | 16 |
 | `reload` in seconds | 2.2 | 1.6 | 1 |
-| `charge` of the super | 14000 | 11000 | 8000 |
+| `charge` of the super | 8500 | 7000 | 6000 |
 
 A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends. The second best is `npm run balance`: bots play hundreds of matches, and it shows how often everybody wins, with each star power. Between 45 and 55% is fair.
 

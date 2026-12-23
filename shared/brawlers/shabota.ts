@@ -7,7 +7,7 @@ export const shabota: BrawlerDef = {
   title: 'The ball sticks to the foot',
   role: 'Fighter',
   color: '#1fa971',
-  hp: 6300,
+  hp: 6600,
   speed: 'fast',
   reload: 1.5,
   attack: {
@@ -30,7 +30,7 @@ export const shabota: BrawlerDef = {
     name: 'Dribble',
     description: 'Runs with the ball for 5 seconds and hurts everyone on the way.',
     shout: 'Fanan!',
-    charge: 8000,
+    charge: 6500,
     speed: { percent: 45, seconds: 5 },
     ride: { damage: 1080, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
     color: '#8dffc4',

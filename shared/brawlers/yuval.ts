@@ -25,7 +25,7 @@ export const yuval: BrawlerDef = {
     name: 'For Democracy',
     description: 'Three shots from a pistol, and a very loud shout.',
     shout: 'This is for democracy!',
-    charge: 10300,
+    charge: 6200,
     cooldown: 0.9,
     damage: 950,
     bursts: 3,

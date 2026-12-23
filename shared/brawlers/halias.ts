@@ -44,7 +44,7 @@ export const halias: BrawlerDef = {
     name: 'Mega Snot',
     description: 'One giant sneeze. The ball of snot rolls over everyone, and they stick to the floor.',
     shout: 'Ah... ah... ACHOO!',
-    charge: 11600,
+    charge: 6900,
     cooldown: 0.7,
     damage: 1540,
     range: 9,

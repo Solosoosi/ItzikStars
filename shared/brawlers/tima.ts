@@ -27,7 +27,7 @@ export const tima: BrawlerDef = {
     name: 'Bear Hug',
     description: 'Runs through walls with open arms, catches someone and hugs them very hard.',
     shout: 'Come here, hug!',
-    charge: 13700,
+    charge: 7300,
     damage: 1650,
     range: 7.5,
     speed: 10,

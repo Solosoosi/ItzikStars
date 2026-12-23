@@ -27,7 +27,7 @@ export const heiblum: BrawlerDef = {
     name: 'Nothing',
     description: 'Does nothing. Really, nothing at all.',
     shout: 'Uh... what did I want to do?',
-    charge: 8000,
+    charge: 6300,
     color: '#cfe8d5',
   },
   stars: [

@@ -39,7 +39,7 @@ export const asif: BrawlerDef = {
     name: 'I Swear!',
     description: 'Swears, and starts to dance. The moves hit everyone close by, on every beat.',
     shout: 'I swear, I swear!',
-    charge: 11300,
+    charge: 7000,
     speed: { percent: 25, seconds: 4.5 },
     dance: { seconds: 4.5, every: 0.5, damage: 510, radius: 2.5, effects: { knockback: 0.25 } },
     color: '#ffd84a',

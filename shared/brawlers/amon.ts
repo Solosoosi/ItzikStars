@@ -26,7 +26,7 @@ export const amon: BrawlerDef = {
     kind: 'buff',
     name: 'Secret Water',
     description: 'Drinks a whole bottle of water. Hits harder, runs and shoots faster for 7 seconds.',
-    charge: 12000,
+    charge: 7300,
     cooldown: 0.8,
     pump: { damage: 30, rate: 50, seconds: 7 },
     speed: { percent: 25, seconds: 7 },

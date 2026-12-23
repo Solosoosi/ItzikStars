@@ -29,7 +29,7 @@ export const nitzan: BrawlerDef = {
     name: 'Right-Wing Filth',
     description: 'Screams into the megaphone. Everyone around flies far back and gets hurt.',
     shout: 'Right-wing filth!',
-    charge: 11100,
+    charge: 6700,
     cooldown: 0.8,
     damage: 1430,
     range: 4.8,

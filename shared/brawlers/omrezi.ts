@@ -7,7 +7,7 @@ export const omrezi: BrawlerDef = {
   title: 'The Israeli Marlon',
   role: 'Tank',
   color: '#e8485f',
-  hp: 8100,
+  hp: 8000,
   speed: 'fast',
   reload: 1.3,
   attack: {
@@ -26,7 +26,7 @@ export const omrezi: BrawlerDef = {
     kind: 'dash',
     name: 'Take a Seat',
     description: 'Leaps over walls back first and sits down on the enemies. They stay under there a bit.',
-    charge: 12500,
+    charge: 8500,
     damage: 1100,
     range: 8.5,
     speed: 9.5,

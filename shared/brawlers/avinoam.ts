@@ -24,7 +24,7 @@ export const avinoam: BrawlerDef = {
     kind: 'throw',
     name: "Last Week's Milk",
     description: 'Shakes a forgotten carton of milk and throws it. It bursts, and it really stinks.',
-    charge: 10900,
+    charge: 6800,
     cooldown: 1.2,
     damage: 990,
     range: 7,
