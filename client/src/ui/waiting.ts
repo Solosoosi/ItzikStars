@@ -2,6 +2,7 @@
 
 import type { App } from '../app.ts';
 import { t } from '../lang/index.ts';
+import { gameServer } from '../net/address.ts';
 import { el } from './dom.ts';
 import { button, face } from './parts.ts';
 
@@ -15,6 +16,13 @@ function words(app: App): [string, string] {
     return [left > 0 ? t('Starts in {n}', { n: left }) : t('Here we go!'), t('Bots take the places that stay empty')];
   }
   if (linkState === 'lost') return [t('Connection lost'), t('Trying to get it back…')];
+  if (!gameServer()) {
+    if (app.searching) return [t('Looking for players…'), t('Connecting your devices')];
+    if (performance.now() - app.connectingSince > NAP * 1000 && !app.hosting) {
+      return [t('Looking for the room…'), t('Your friend has to keep the game open. Is the code right?')];
+    }
+    return [t('One moment…'), t('Connecting your devices')];
+  }
   if (linkState === 'connecting' && performance.now() - app.connectingSince > NAP * 1000) {
     return [t('Waking up the server…'), t('It takes a nap when nobody plays. This can take up to a minute.')];
   }

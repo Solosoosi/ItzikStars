@@ -53,12 +53,21 @@ export const HEBREW = {
   'Play against bots': 'משחק נגד בוטים',
   'Not in this preview': 'לא בתצוגה הזאת',
   'This page is only a preview and cannot connect players with each other.': 'הדף הזה הוא רק תצוגה, והוא לא יכול לחבר בין שחקנים.',
-  'Playing with friends works on your own game website and in the app. Everything else works right here.':
+  'Playing with friends works on the game website and in the app. Everything else works right here.':
     'משחק עם חברים עובד באתר של המשחק ובאפליקציה. כל השאר עובד גם כאן.',
-  'Address of the game website': 'הכתובת של אתר המשחק',
   'That does not look like a web address.': 'זה לא נראה כמו כתובת של אתר.',
-  'Where is your game?': 'איפה המשחק שלכם?',
-  'To play online, the app needs the address of your game website.': 'כדי לשחק אונליין, האפליקציה צריכה את הכתובת של אתר המשחק.',
+  'Close the room?': 'לסגור את החדר?',
+  Stay: 'להישאר',
+  'This room runs on your device. Keep the game open while you play.': 'החדר רץ על המכשיר שלכם. השאירו את המשחק פתוח.',
+  'The room runs on your device. When you leave, it closes for everybody.': 'החדר רץ על המכשיר שלכם. אם תצאו, הוא ייסגר לכולם.',
+  'Could not reach the other players. Try again.': 'לא הצלחנו להתחבר לשחקנים האחרים. נסו שוב.',
+  'Could not connect. Is the internet on?': 'לא הצלחנו להתחבר. יש אינטרנט?',
+  'Game server (only if you have one)': 'שרת משחק (רק אם יש לכם)',
+  'Address of the game server': 'הכתובת של שרת המשחק',
+  'Looking for the room…': 'מחפשים את החדר…',
+  'Your friend has to keep the game open. Is the code right?': 'המשחק צריך להישאר פתוח אצל מי שפתח את החדר. הקוד נכון?',
+  'Looking for players…': 'מחפשים שחקנים…',
+  'Connecting your devices': 'מחברים בין המכשירים',
   Save: 'שמירה',
   'No bots': 'בלי',
   Easy: 'קל',
@@ -156,7 +165,6 @@ export const HEBREW = {
   'Bushes hide you. Stay out of trouble for three seconds and your health comes back.':
     'שיחים מסתירים אתכם. אחרי שלוש שניות בלי קרב החיים חוזרים.',
   'Get the Android app': 'הורדת האפליקציה לאנדרואיד',
-  'Game website': 'אתר המשחק',
   Close: 'סגירה',
   'Play in full screen': 'לשחק על כל המסך',
   'Tap the share button of Safari, then “Add to Home Screen”. After that the game opens like an app.':

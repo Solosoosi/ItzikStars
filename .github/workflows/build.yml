@@ -1,9 +1,10 @@
-# Runs after every change on GitHub: tests the game, builds the Android app and
-# puts it on the "Releases" page of this repository, where friends can download it.
+# Runs after every change on GitHub: tests the game, puts the website on GitHub Pages, builds the
+# Android app and puts it on the "Releases" page of this repository, where friends can download it.
 name: Build
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
@@ -22,10 +23,58 @@ jobs:
       - run: npm run check
       - run: npm run build
 
+  website:
+    name: Put the website on GitHub Pages
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    concurrency:
+      group: pages
+    steps:
+      # Only a person can turn on GitHub Pages. Until then this job says how, and does nothing.
+      - name: Is GitHub Pages turned on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type | grep -q workflow; then
+            echo "on=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=The website is not online yet::Open Settings, then Pages, and choose 'GitHub Actions' as the source. Then run this again."
+          fi
+      - uses: actions/checkout@v5
+        if: steps.pages.outputs.on
+      - uses: actions/setup-node@v5
+        if: steps.pages.outputs.on
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+        if: steps.pages.outputs.on
+      - run: npm run build
+        if: steps.pages.outputs.on
+        env:
+          VITE_PAGES: '1'
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.pages.outputs.on
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v5
+        id: publish
+        if: steps.pages.outputs.on
+
   app:
     name: Build the Android app
     needs: check
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

@@ -3,7 +3,6 @@
 import { CODE_LENGTH } from '../../../shared/protocol.ts';
 import type { App } from '../app.ts';
 import { t } from '../lang/index.ts';
-import { cleanAddress, previewOnly } from '../net/address.ts';
 import { saved } from '../store.ts';
 import { el } from './dom.ts';
 import { button, nameField, onEnter, windowBox } from './parts.ts';
@@ -68,39 +67,19 @@ export function friendsWindow(app: App, invite = ''): HTMLElement {
   );
 }
 
-/** Explains why online play does not work here, and what to do about it. */
-export function noServerWindow(app: App): HTMLElement {
-  const bots = button(t('Play against bots'), {
-    icon: 'robot',
-    look: previewOnly ? 'sun' : 'ink',
-    tap: () => {
-      app.closeWindow();
-      app.playSolo(saved.mode);
-    },
-  });
-  if (previewOnly) {
-    return windowBox(
-      app,
-      t('Not in this preview'),
-      el('p', { text: t('This page is only a preview and cannot connect players with each other.') }),
-      el('p', { text: t('Playing with friends works on your own game website and in the app. Everything else works right here.') }),
-      bots,
-    );
-  }
-  const address = el('input', {
-    attrs: { type: 'text', inputmode: 'url', placeholder: 'my-game.onrender.com', value: saved.server, autocomplete: 'off', autocapitalize: 'none', dir: 'ltr', 'aria-label': t('Address of the game website') },
-  });
-  const use = () => {
-    const site = cleanAddress(address.value);
-    if (!site) app.toast(t('That does not look like a web address.'), 'bad');
-    else app.useWebsite(site);
-  };
-  onEnter(address, use);
-  return windowBox(
+/** Explains why online play does not work in a preview. */
+export const noServerWindow = (app: App): HTMLElement =>
+  windowBox(
     app,
-    t('Where is your game?'),
-    el('p', { text: t('To play online, the app needs the address of your game website.') }),
-    el('div', { class: 'joining' }, address, button(t('Save'), { icon: 'check', look: 'sun', tap: use })),
-    bots,
+    t('Not in this preview'),
+    el('p', { text: t('This page is only a preview and cannot connect players with each other.') }),
+    el('p', { text: t('Playing with friends works on the game website and in the app. Everything else works right here.') }),
+    button(t('Play against bots'), {
+      icon: 'robot',
+      look: 'sun',
+      tap: () => {
+        app.closeWindow();
+        app.playSolo(saved.mode);
+      },
+    }),
   );
-}

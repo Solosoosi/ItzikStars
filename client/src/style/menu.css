@@ -1188,7 +1188,8 @@ input.code {
   .mode { min-height: 3.6rem; padding-top: 0.3rem; }
   .goal { padding-block: 0.4rem; font-size: 0.86rem; line-height: 1.25; }
   .lobby { grid-template-columns: 0.78fr 1fr; }
-  .rules .goal { display: none; }
+  .rules .goal:not(.runs-here) { display: none; }
+  .runs-here { grid-column: 1 / -1; }
   .map-picture { height: 5.4rem; }
   .rules { grid-template-columns: auto 1fr; }
   .rules .modes { grid-column: 1 / -1; }

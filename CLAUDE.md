@@ -18,15 +18,16 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `shared/maps/index.ts`: maps drawn with letters. `types.ts` explains the letters
 - `shared/modes/*.ts`: rules for winning
 - `shared/sim/`: one step of the game world (30 per second), bots, abilities
-- `shared/room/`: rooms and matches, used by the server and for solo games in the browser
-- `shared/config.ts`: numbers for the whole game, the website address and the app download
+- `shared/room/`: rooms and matches, used by the server and in the browser. `host.ts` is a room on the device of the player who made it, with friends on direct lines (GitHub Pages and the app, unless `SERVER` in `shared/config.ts` names a server)
+- `client/src/net/`: `peers.ts` finds other devices (WebRTC, PeerJS meeting point), `hosting.ts` runs a room for them, `link.ts` talks to a server or a host
+- `shared/config.ts`: numbers for the whole game, the addresses of the website and the server, and the app download
 - `server/`: HTTP files, `/ws`, `/health`
 - `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
 - `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
 - `client/src/lang/`: Hebrew. `t('Play again')` says a text in the chosen language, `he.ts` has the Hebrew for it
 - `client/src/ui/`: menus. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
 
-The server decides everything. Never let the client decide damage, positions or wins.
+The place where the room runs decides everything: the server, or the `Host` of whoever made the room. Never let a guest decide damage, positions or wins.
 
 ## Adding a friend as a brawler
 
@@ -50,4 +51,4 @@ An `id` never changes later: players' saved choices use it.
 
 ## Publishing
 
-Every push to the default branch updates the website (Render, `render.yaml`) and the Android app (GitHub Actions, `build.yml`, Releases page). `try-app.yml` plays the app on a simulated Android phone and `try-iphone.yml` plays the website on a simulated iPhone when something about them changes. Their logs hold small pictures (lines with `PICTURE`, base64).
+Every push to the default branch updates the website (GitHub Pages, `build.yml`; a person has to turn Pages on once in the settings), a server at Render if there is one (`render.yaml`), and the Android app (`build.yml`, Releases page). `VITE_PAGES=1 npm run build` makes the website that needs no server. `try-app.yml` plays the app on a simulated Android phone and `try-iphone.yml` plays the website on a simulated iPhone when something about them changes. Their logs hold small pictures (lines with `PICTURE`, base64).

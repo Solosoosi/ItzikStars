@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { WEBSITE } from './shared/config.ts';
 
 /** A short code that changes whenever something in the game changes. */
 function fingerprint(): string {
@@ -32,6 +33,8 @@ export default defineConfig(({ command }) => {
         generateBundle() {
           this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ build }) });
         },
+        // Chat apps only show the picture of a link when its address is complete.
+        transformIndexHtml: (html) => (process.env.VITE_PAGES === '1' ? html.replace('content="./cover.jpg"', `content="${WEBSITE}/cover.jpg"`) : html),
       },
     ],
     test: { root: '.', include: ['tests/**/*.test.ts'] },

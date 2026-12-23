@@ -10,7 +10,7 @@ import { PROTOCOL_VERSION } from '../shared/config.ts';
 import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
 import { createGameServer, type GameServer } from '../server/app.ts';
 import { serveFiles } from '../server/files.ts';
-import { cleanName, readMessage } from '../server/messages.ts';
+import { cleanName, readMessage } from '../shared/room/messages.ts';
 
 let server: GameServer;
 let port: number;

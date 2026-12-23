@@ -6,7 +6,7 @@ import { BRAWLERS, findBrawler } from '../shared/brawlers/index.ts';
 import { PROTOCOL_VERSION, TICK_RATE } from '../shared/config.ts';
 import { type ClientMessage, CODE_LENGTH, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
 import { Room } from '../shared/room/room.ts';
-import { readMessage } from './messages.ts';
+import { readMessage } from '../shared/room/messages.ts';
 
 const MAX_ROOMS = 300;
 /** Someone who lost their connection keeps their place for this long. */

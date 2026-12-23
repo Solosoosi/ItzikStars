@@ -112,6 +112,7 @@ function rules(app: App, room: RoomView): HTMLElement {
         ),
       choice(t('Bots'), BOT_WORDS.map(([value, words]) => [value, t(words)]), setup.bots, (bots) => app.changeSetup({ bots }), locked),
     ),
+    app.hosting && el('p', { class: 'goal runs-here', text: t('This room runs on your device. Keep the game open while you play.') }),
   );
 }
 
@@ -128,7 +129,7 @@ export function lobbyScreen(app: App): HTMLElement {
     el(
       'header',
       { class: 'bar' },
-      iconButton('back', t('Leave the room'), () => app.leave(), 'flip'),
+      iconButton('back', t('Leave the room'), () => app.leaveRoom(), 'flip'),
       friends
         ? el('h1', { class: 'inked room-code' }, el('small', { text: t('Room') }), el('bdi', { text: room.code }))
         : el('h1', { class: 'inked', text: t('Against bots') }),

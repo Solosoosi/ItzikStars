@@ -4,7 +4,7 @@
 
 A fast arena game for you and your friends, in the browser and on Android. Two teams of three, or everybody against everybody. Make a room, send the link, play. Bots fill the empty places.
 
-- **7 brawlers to start with**, and [your friends can be next](docs/add-a-friend.md)
+- **20 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
 - **4 game modes**: Star Grab, Football, Team Fight and Last One Standing
 - **6 maps**, and [you can draw more](docs/draw-a-map.md)
 - Works on iPhones, Android phones, tablets and computers, all in the same room
@@ -12,30 +12,42 @@ A fast arena game for you and your friends, in the browser and on Android. Two t
 
 ## Put it online
 
-This gives you a real website that your friends can open. It is free.
+The website lives on GitHub Pages. It is free, never sleeps and needs no other account. Turn it on once:
 
-1. Press this button: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Solosoosi/ItzikStars)
-2. Sign in with your GitHub account and confirm.
-3. Wait about five minutes. Render then shows your address, something like `https://itzikstars.onrender.com`. Open it and play!
-4. Tell the Android app where your website is: open [`shared/config.ts`](shared/config.ts), press the pencil, and write your address between the quotes of `WEBSITE`. Or just tell Claude: *"Our website is https://…"*
+1. Open [**Settings → Pages**](https://github.com/Solosoosi/ItzikStars/settings/pages) of this project.
+2. Under **Source** choose **GitHub Actions**.
+3. Open [**Actions → Build**](https://github.com/Solosoosi/ItzikStars/actions/workflows/build.yml) and press **Run workflow**. A few minutes later the game is at **<https://solosoosi.github.io/ItzikStars/>**.
 
-Good to know:
+From then on every change here updates the website by itself.
 
-- When nobody has played for 15 minutes, the free website falls asleep. The next player waits about a minute until it is awake. After that it is fast.
-- Every change here updates the website by itself. Matches that are running stop then, so don't change things while your friends play.
-- Render sometimes asks for a bank card to see that you are a real person, even for free websites. Ask a parent before you type one in.
+How playing together works there:
+
+- Whoever makes a room runs it on their own phone or computer, and the friends connect straight to it. So that person has to keep the game open. When they leave, the room closes.
+- To find each other, the devices use the free public meeting point of [PeerJS](https://peerjs.com). The match itself does not go through it, except when a strict network allows no other way.
+- Devices that play together can see each other's internet address, like in most games without a server. "Play online" can bring you together with people you don't know.
+- The Wi-Fi of some schools and offices blocks such connections. Then mobile internet helps.
+
+### With your own server
+
+With a server the rooms stay open when somebody leaves, and it works in strict networks, too. [Render](https://render.com) runs one for free:
+
+1. Press this button: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Solosoosi/ItzikStars), sign in with GitHub and confirm.
+2. After about five minutes Render shows your address, something like `https://itzikstars.onrender.com`. The game already works there.
+3. Write that address between the quotes of `SERVER` in [`shared/config.ts`](shared/config.ts). Then the website on GitHub Pages and the Android app use it as well.
+
+When nobody has played for 15 minutes, the free server falls asleep, and the next player waits about a minute. Render sometimes asks for a bank card to see that you are a real person. Ask a parent before you type one in.
 
 ## Get the Android app
 
 **[Download ItzikStars.apk](https://github.com/Solosoosi/ItzikStars/releases/latest/download/ItzikStars.apk)** on your phone and open it. [What to press](docs/install-the-app.md)
 
-You can play against bots right away. To play with friends, the game has to be online first, see above. New brawlers show up in the app by themselves, nobody has to install it again.
+You can play against bots and with friends right away. Once the website is online, new brawlers show up in the app by themselves, and nobody has to install it again.
 
 GitHub builds the app after every change. It is signed with a key that everybody can see in this project. That is fine for sharing it with friends. For the Play Store you would need your own secret key.
 
 ## Play on an iPhone
 
-Open your website in Safari, press the share button, then **Add to Home Screen**. After that the game opens from its own icon and fills the whole screen. A real iPhone app would need a paid Apple developer account, so the website is the way to go.
+Open the website in Safari, press the share button, then **Add to Home Screen**. After that the game opens from its own icon and fills the whole screen. A real iPhone app would need a paid Apple developer account, so the website is the way to go.
 
 ## Play on your computer
 
@@ -60,12 +72,12 @@ Then open <http://localhost:3000>. Friends on the same Wi-Fi can join with the o
 
 ## For people who write code
 
-One language (TypeScript) and one set of rules for everything. The server decides what happens, and the same rules run in the browser for matches against bots.
+One language (TypeScript) and one set of rules for everything. Wherever a room runs (on a server, or in the browser of the player who made it), that place decides what happens.
 
 | Folder | |
 | --- | --- |
 | `shared` | The game: brawlers, maps, modes, bots, rooms, messages |
-| `server` | Small Node server: rooms over WebSockets, and the website itself |
+| `server` | Small Node server for those who want one: rooms over WebSockets, and the website itself |
 | `client` | The website: 3D with three.js, menus, sounds, controls |
 | `android` | The Android app. It carries the website and moves to the online one when that is newer |
 | `tests` | `npm run check` runs all of them |

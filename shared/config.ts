@@ -1,11 +1,24 @@
 // Numbers that shape the whole game. Change them here and both the server and
 // every player's screen follow.
 
+/** The address of the game website. Invite links point there, and the Android app looks there for news. */
+export const WEBSITE = 'https://solosoosi.github.io/ItzikStars';
+
 /**
- * The address of your game website, such as 'https://itzikstars.onrender.com'.
- * Fill it in once the website is online. The Android app needs it to find your friends.
+ * The address of your own game server, such as 'https://itzikstars.onrender.com', if you have one.
+ * Leave it empty and it works without a server: whoever opens a room runs it on their own device,
+ * and friends connect to that device.
  */
-export const WEBSITE = '';
+export const SERVER = '';
+
+/** Where two devices find each other before they play. A free public service of the PeerJS project. */
+export const MEETING_POINT = 'wss://0.peerjs.com/peerjs';
+
+/** They help devices behind different routers to reach each other, and pass the match on when there is no other way. */
+export const PATHFINDERS = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+];
 
 /** Where people get the Android app. GitHub builds it after every change. */
 export const APP_DOWNLOAD = 'https://github.com/Solosoosi/ItzikStars/releases/latest/download/ItzikStars.apk';

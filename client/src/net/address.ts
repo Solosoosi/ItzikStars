@@ -1,6 +1,6 @@
-// Where the game server is.
+// Where the game website is, and the game server if there is one.
 
-import { WEBSITE } from '../../../shared/config.ts';
+import { SERVER, WEBSITE } from '../../../shared/config.ts';
 import { packed } from '../phone.ts';
 import { saved } from '../store.ts';
 
@@ -20,30 +20,38 @@ export function cleanAddress(typed: string): string {
   }
 }
 
-/** The website of the game, such as https://example.com, or null when there is none yet. */
-export function website(): string | null {
-  if (previewOnly) return null;
-  // The website plays on the server it came from. Only the app has to be told where that is.
-  if (!packed) return location.origin;
-  return cleanAddress(saved.server) || cleanAddress(WEBSITE) || null;
+/** Set while building the website for GitHub Pages, where no server runs behind it. */
+const onlyPages = import.meta.env.VITE_PAGES === '1';
+
+/** The game server, such as https://example.com. Null when players connect directly with each other. */
+export function gameServer(): string | null {
+  const known = cleanAddress(SERVER);
+  if (packed) return cleanAddress(saved.server) || known || null;
+  // Without a word about it, the server is where this page came from.
+  return known || (onlyPages ? null : location.origin);
+}
+
+/** The website of the game, such as https://example.com/game, without a slash at the end. */
+export function website(): string {
+  if (packed) return gameServer() ?? WEBSITE;
+  return location.origin + location.pathname.replace(/\/[^/]*$/, '');
 }
 
 export const socketAddress = (site: string): string => `${site.replace(/^http/, 'ws')}/ws`;
 
 /** Asks a website which version of the game it has. Null when it does not answer. */
 export async function versionAt(site: string): Promise<string | null> {
-  try {
-    const answer = await fetch(`${site}/health`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
-    const health = (await answer.json()) as { ok?: boolean; build?: string };
-    return health.ok ? (health.build ?? '') : null;
-  } catch {
-    return null;
+  // A server that is asleep needs a while for its first answer. Plain websites only have the file.
+  for (const page of gameServer() ? ['health', 'build.json'] : ['build.json']) {
+    try {
+      const answer = await fetch(`${site}/${page}`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+      if (answer.ok) return ((await answer.json()) as { build?: string }).build ?? '';
+    } catch {
+      // Then the next one.
+    }
   }
+  return null;
 }
 
 /** The link you send to friends. It opens the game and the right room. */
-export function inviteLink(code: string): string {
-  const site = website();
-  const page = site === location.origin ? site + location.pathname : `${site}/`;
-  return `${page}#${code}`;
-}
+export const inviteLink = (code: string): string => `${website()}/#${code}`;

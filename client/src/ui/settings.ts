@@ -41,7 +41,7 @@ export function settingsWindow(app: App): HTMLElement {
       autocomplete: 'off',
       autocapitalize: 'none',
       dir: 'ltr',
-      'aria-label': t('Address of the game website'),
+      'aria-label': t('Address of the game server'),
     },
   });
   const keep = () => {
@@ -87,7 +87,7 @@ export function settingsWindow(app: App): HTMLElement {
       el(
         'div',
         { class: 'setting tall' },
-        el('span', { class: 'label', text: t('Game website') }),
+        el('span', { class: 'label', text: t('Game server (only if you have one)') }),
         el('div', { class: 'joining' }, address, button(t('Save'), { icon: 'check', tap: keep })),
       ),
   );

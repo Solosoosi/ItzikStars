@@ -61,7 +61,7 @@ export function resultsScreen(app: App): HTMLElement {
     el(
       'footer',
       {},
-      button(t('Home'), { icon: 'house', look: 'ink', tap: () => app.leave() }),
+      button(t('Home'), { icon: 'house', look: 'ink', tap: () => app.leaveRoom() }),
       room?.kind === 'solo' && button(t('Change'), { icon: 'gear', tap: () => app.go('lobby') }),
       main,
     ),

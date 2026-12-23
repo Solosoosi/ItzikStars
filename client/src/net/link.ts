@@ -3,7 +3,10 @@
 
 import { PROTOCOL_VERSION, TICK_RATE } from '../../../shared/config.ts';
 import type { ClientMessage, ServerMessage, Setup } from '../../../shared/protocol.ts';
+import type { Wire } from '../../../shared/room/host.ts';
 import { Room } from '../../../shared/room/room.ts';
+import { socketAddress } from './address.ts';
+import { NOBODY } from './peers.ts';
 
 export interface Link {
   send(message: ClientMessage): void;
@@ -63,16 +66,30 @@ const RETRY = [0.2, 0.6, 1.2, 2, 3, 4];
 const GIVE_UP = 85;
 /** Servers on free plans fall asleep and need a while to wake up. */
 const FIRST_TRY = 100;
+
+export interface Patience {
+  /** Seconds until it gives up: the very first time, and after a line that worked before. */
+  first: number;
+  later: number;
+  /** Seconds that a new line may take when it worked before. */
+  dial: number;
+  /** Give up at once when nobody is there at the first call. */
+  nobody?: boolean;
+}
 const PING_EVERY = 2;
 /** This many seconds without a word from the server mean the line is dead. */
 const SILENCE = 7;
 
+/** A line to a server. */
+export const socketTo = (site: string) => (): Wire => new WebSocket(socketAddress(site)) as unknown as Wire;
+
 export class OnlineLink implements Link {
   ping = 0;
-  private readonly url: string;
+  private readonly dial: () => Wire;
+  private readonly patience: Patience;
   private readonly hello: () => Extract<ClientMessage, { t: 'hello' }>;
   private readonly listener: Listener;
-  private socket: WebSocket | null = null;
+  private socket: Wire | null = null;
   private outbox: ClientMessage[] = [];
   private state: LinkState = 'connecting';
   private everOpen = false;
@@ -84,8 +101,10 @@ export class OnlineLink implements Link {
   private closed = false;
   private readonly off = new AbortController();
 
-  constructor(url: string, hello: () => { token: string; name: string; brawler: string }, listener: Listener) {
-    this.url = url;
+  /** `dial` makes a new line: to a server, or straight to the device of a friend. */
+  constructor(dial: () => Wire, hello: () => { token: string; name: string; brawler: string }, listener: Listener, patience: Patience = { first: FIRST_TRY, later: GIVE_UP, dial: SILENCE }) {
+    this.dial = dial;
+    this.patience = patience;
     this.hello = () => ({ t: 'hello', v: PROTOCOL_VERSION, ...hello() });
     this.listener = listener;
     this.heart = window.setInterval(() => this.beat(), PING_EVERY * 1000);
@@ -115,7 +134,7 @@ export class OnlineLink implements Link {
   }
 
   private write(message: ClientMessage): void {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+    if (this.socket?.readyState === 1) this.socket.send(JSON.stringify(message));
   }
 
   private setState(state: LinkState): void {
@@ -126,9 +145,9 @@ export class OnlineLink implements Link {
 
   private connect(): void {
     clearTimeout(this.retry);
-    let socket: WebSocket;
+    let socket: Wire;
     try {
-      socket = new WebSocket(this.url);
+      socket = this.dial();
     } catch {
       // A made-up address, or a page that may not connect to anything.
       this.setState('failed');
@@ -162,6 +181,7 @@ export class OnlineLink implements Link {
       if (this.socket !== socket || this.closed) return;
       this.socket = null;
       if (event.code === 4001) return this.setState('taken-over');
+      if (event.code === NOBODY && this.patience.nobody) return this.setState('failed');
       this.tryAgain();
     };
   }
@@ -169,7 +189,7 @@ export class OnlineLink implements Link {
   private tryAgain(): void {
     const now = performance.now();
     if (this.state === 'open') this.troubleSince = now;
-    if ((now - this.troubleSince) / 1000 > (this.everOpen ? GIVE_UP : FIRST_TRY)) return this.setState('failed');
+    if ((now - this.troubleSince) / 1000 > (this.everOpen ? this.patience.later : this.patience.first)) return this.setState('failed');
     this.setState(this.everOpen ? 'lost' : 'connecting');
     const wait = RETRY[Math.min(this.attempts++, RETRY.length - 1)];
     clearTimeout(this.retry);
@@ -187,7 +207,8 @@ export class OnlineLink implements Link {
     if (!socket) return;
     const quiet = (performance.now() - this.heard) / 1000;
     // A sleeping server may take a minute to answer the very first call.
-    if (quiet > (this.everOpen ? SILENCE : FIRST_TRY)) {
+    const { first, dial } = this.patience;
+    if (quiet > (!this.everOpen ? first : socket.readyState === 1 ? SILENCE : dial)) {
       this.socket = null;
       socket.onclose = null;
       socket.close();

@@ -10,8 +10,10 @@ import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '..
 import { keepAwake } from './browser.ts';
 import { Game } from './game/game.ts';
 import { type Language, setLanguage, t, type Text } from './lang/index.ts';
-import { inviteLink, socketAddress, versionAt, website } from './net/address.ts';
-import { type Link, type LinkState, OnlineLink, SoloLink } from './net/link.ts';
+import { gameServer, inviteLink, previewOnly, versionAt, website } from './net/address.ts';
+import { FRIENDS, HostLink, openName, roomName, STRANGERS } from './net/hosting.ts';
+import { type Link, type LinkState, OnlineLink, SoloLink, socketTo } from './net/link.ts';
+import { CallingWire } from './net/peers.ts';
 import { reloadFor, rememberedRoom, rememberRoom } from './net/seat.ts';
 import { claimToken } from './net/token.ts';
 import { inApp, packed, phone, websiteFailed } from './phone.ts';
@@ -54,6 +56,8 @@ const DANCE = 2600;
 const BUILD = (import.meta.env.VITE_BUILD as string | undefined) ?? '';
 /** Seconds between two attempts to ask a sleeping website for its version. */
 const ASK_AGAIN = 5;
+/** How often we look for an open room without a server before we say that it does not work. */
+const MAX_SEARCHES = 5;
 
 export interface AppOptions {
   root: HTMLElement;
@@ -88,6 +92,9 @@ export class App {
   private game: Game | null = null;
   private token = '';
   private startAgain = false;
+  /** Counts how often we looked for others, and which mode we want to play with them. */
+  private search: { mode: ModeId; tries: number } | null = null;
+  private searchTimer = 0;
   private resultsTimer = 0;
   /** A finger is on the screen, so the buttons must stay where they are. */
   private pressing = false;
@@ -122,7 +129,11 @@ export class App {
     if (websiteFailed) this.toast(t('Could not reach the game website.'), 'bad');
     else void this.lookForNewer();
     const mine = rememberedRoom();
-    if (mine && (!invite || invite === mine)) this.joinRoom(mine);
+    if (mine && (!invite || invite === mine.code)) {
+      // Phones like to load a page again. A room that ran here is opened again, too.
+      if (mine.key && !gameServer()) this.host(mine);
+      else this.joinRoom(mine.code);
+    }
     // The app opens the website like this when you were just about to play in a room.
     else if (invite && inApp) this.joinRoom(invite);
     else if (invite) this.invited(invite);
@@ -140,9 +151,11 @@ export class App {
    * new brawlers for example.
    */
   private async lookForNewer(): Promise<void> {
+    if (previewOnly || !BUILD) return;
+    // A page from a server hears about a new version when it connects.
+    if (!packed && gameServer()) return;
     const site = website();
-    if (!packed || !site) return;
-    if (site.startsWith('http:')) {
+    if (packed && site.startsWith('http:')) {
       // A computer on your own Wi-Fi. Browsers do not let us ask it, but we may go there.
       this.newBuild = 'local';
       this.switchWhenIdle();
@@ -161,10 +174,13 @@ export class App {
 
   /** Changes to the newer version when nobody is in the middle of something. */
   private switchWhenIdle(): void {
-    if (!packed || !this.newBuild || this.place !== 'home' || this.windows.childElementCount) return;
+    if (!this.newBuild || this.place !== 'home' || this.windows.childElementCount) return;
     if (this.pressing || document.activeElement instanceof HTMLInputElement) return;
+    const build = this.newBuild;
+    if (packed) this.toWebsite();
+    else if (!gameServer()) reloadFor(build);
+    else return;
     this.newBuild = null;
-    this.toWebsite();
   }
 
   private toWebsite(code = ''): void {
@@ -174,14 +190,15 @@ export class App {
   /** The app was told where the game website is. */
   useWebsite(address: string): void {
     save({ server: address });
-    if (website()) this.toWebsite();
+    if (address) this.toWebsite();
     else this.closeWindow();
   }
 
   /** Changes to the newer version and returns to this room. False when there is no need to. */
   private switchInto(code: string): boolean {
     const build = this.newBuild;
-    if (!build) return false;
+    // A room on this device would be gone after loading the page again.
+    if (!build || this.hosting) return false;
     this.newBuild = null;
     if (packed) {
       this.toWebsite(code);
@@ -197,7 +214,7 @@ export class App {
     else if (this.place === 'home') return false;
     else if (this.place === 'match') this.askToLeave();
     else if (this.place === 'brawlers') this.leavePicker();
-    else this.leave();
+    else this.leaveRoom();
     return true;
   }
 
@@ -323,7 +340,16 @@ export class App {
   }
 
   get canGoOnline(): boolean {
-    return website() !== null;
+    return !previewOnly;
+  }
+
+  /** The room runs on this device. */
+  get hosting(): boolean {
+    return this.link instanceof HostLink;
+  }
+
+  get searching(): boolean {
+    return this.search !== null;
   }
 
   rename(name: string): void {
@@ -366,22 +392,97 @@ export class App {
   }
 
   playOnline(mode: ModeId): void {
-    if (!this.connect()) return;
+    if (!this.canGoOnline) return this.open(noServerWindow(this));
     this.fullscreen();
-    this.link?.send({ t: 'quick', mode });
+    if (gameServer()) {
+      this.connect();
+      this.link?.send({ t: 'quick', mode });
+    } else {
+      this.hangUp();
+      this.search = { mode, tries: 0 };
+      this.openPublicRoom();
+    }
     this.go('waiting');
   }
 
   createRoom(): void {
-    if (!this.connect()) return;
+    if (!this.canGoOnline) return this.open(noServerWindow(this));
+    if (!gameServer()) return this.host();
+    this.connect();
     this.link?.send({ t: 'create', setup: { mode: saved.mode } });
     this.go('waiting');
   }
 
   joinRoom(code: string): void {
-    if (!this.connect()) return;
+    if (!this.canGoOnline) return this.open(noServerWindow(this));
+    if (gameServer()) this.connect();
+    else this.call(roomName(code));
     this.link?.send({ t: 'join', code });
     this.go('waiting');
+  }
+
+  // ----------------------------------------- rooms without a game server
+
+  /** Opens a room for friends that runs on this device. `again` brings one back. */
+  private host(again: { code: string; key: string } | null = null): void {
+    this.hangUp();
+    this.newLine();
+    this.link = new HostLink({
+      again,
+      build: BUILD,
+      me: { name: this.playerName, brawler: saved.brawler },
+      setup: { mode: saved.mode },
+      listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
+      opened: rememberRoom,
+      taken: () => {},
+    });
+    this.go('waiting');
+  }
+
+  /** Connects to the device where a room runs. */
+  private call(name: string, search: typeof this.search = null): void {
+    this.hangUp();
+    this.search = search;
+    this.newLine();
+    this.link = new OnlineLink(
+      () => new CallingWire(name),
+      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler }),
+      { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
+      search ? STRANGERS : FRIENDS,
+    );
+  }
+
+  /** Whoever looks for others first opens a room for everybody. Those who come later find it there. */
+  private openPublicRoom(): void {
+    const { search } = this;
+    if (!search) return;
+    if (++search.tries > MAX_SEARCHES) return this.goHomeWith(t('Could not reach the other players. Try again.'));
+    this.link?.close();
+    this.newLine();
+    this.link = new HostLink({
+      open: true,
+      build: BUILD,
+      me: { name: this.playerName, brawler: saved.brawler },
+      setup: { mode: search.mode },
+      listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
+      opened: () => {},
+      taken: () => this.call(openName(search.mode), search),
+    });
+  }
+
+  /** The open room we found is full, or its match has just started. Then look once more. */
+  private searchAgain(): boolean {
+    if (!this.search || this.room) return false;
+    this.link?.close();
+    this.link = null;
+    clearTimeout(this.searchTimer);
+    this.searchTimer = window.setTimeout(() => this.openPublicRoom(), 700);
+    return true;
+  }
+
+  private newLine(): void {
+    this.linkState = 'connecting';
+    this.connectingSince = performance.now();
   }
 
   changeSetup(setup: Partial<Setup>): void {
@@ -408,6 +509,12 @@ export class App {
       if (room.playing) this.startAgain = true;
       else this.start();
     } else this.playOnline(this.results?.mode ?? saved.mode);
+  }
+
+  /** The button that leaves a room. Whoever runs it is asked first, because it closes for everybody. */
+  leaveRoom(): void {
+    if (this.link instanceof HostLink && this.link.friends) this.askToLeave();
+    else this.leave();
   }
 
   leave(): void {
@@ -449,28 +556,23 @@ export class App {
     }
   }
 
-  /** Makes sure there is a line to the server. Explains what to do when there is no server. */
-  private connect(): boolean {
-    const site = website();
-    if (!site) {
-      this.open(noServerWindow(this));
-      return false;
-    }
-    if (this.link instanceof OnlineLink) return true;
+  /** Makes sure there is a line to the server. */
+  private connect(): void {
+    if (this.link instanceof OnlineLink) return;
     this.hangUp();
-    this.linkState = 'connecting';
-    this.connectingSince = performance.now();
+    this.newLine();
     this.link = new OnlineLink(
-      socketAddress(site),
+      socketTo(gameServer() ?? location.origin),
       () => ({ token: this.token, name: this.playerName, brawler: saved.brawler }),
       { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
     );
-    return true;
   }
 
   private hangUp(): void {
     this.link?.close();
     this.link = null;
+    this.search = null;
+    clearTimeout(this.searchTimer);
     this.startAgain = false;
     this.leftRoom();
     clearTimeout(this.resultsTimer);
@@ -486,8 +588,13 @@ export class App {
     this.linkState = state;
     if (state === 'lost') this.game?.lostConnection();
     if (state === 'open') this.game?.reconnected();
+    if (state === 'failed' && this.link instanceof OnlineLink && this.searchAgain()) return;
     if (state === 'failed' || state === 'taken-over') {
-      this.goHomeWith(t(state === 'failed' ? 'Could not reach the game server.' : 'You opened the game in another window.'));
+      let problem: Text = 'There is no room with this code.';
+      if (gameServer()) problem = 'Could not reach the game server.';
+      else if (this.hosting) problem = 'Could not connect. Is the internet on?';
+      else if (this.room) problem = 'The room is closed.';
+      this.goHomeWith(t(state === 'failed' ? problem : 'You opened the game in another window.'));
       return;
     }
     if (this.place === 'waiting') this.refresh();
@@ -558,7 +665,7 @@ export class App {
     this.room = room;
     if (known && known.members.length < room.members.length) this.sound.play('join');
     if (room.kind === 'friends' && known?.code !== room.code) {
-      rememberRoom(room.code);
+      if (!(this.link instanceof HostLink)) rememberRoom(room.code);
       history.replaceState(history.state, '', `#${room.code}`);
     }
     if (this.startAgain && !room.playing) {
@@ -581,12 +688,19 @@ export class App {
     // Right after connecting this is normal.
     if (!room) return;
     this.leftRoom();
+    // Whoever ran the open room went away before the match. Then look for another one.
+    if (this.place === 'waiting' && this.searchAgain()) return this.refresh();
+    if (!gameServer()) {
+      this.link?.close();
+      this.link = null;
+    }
     // A public room lets go of everyone when its match is over.
     if (this.results && (this.place === 'match' || this.place === 'results')) return;
     this.goHomeWith(t('The room is closed.'));
   }
 
   private failed(code: ErrorCode): void {
+    if (code === 'room-full' && this.searchAgain()) return;
     if (code === 'old-version') {
       this.hangUp();
       this.go('home');
@@ -609,20 +723,23 @@ export class App {
   }
 
   private askToLeave(): void {
-    if (this.results) {
+    // Without the device it runs on, a room is gone.
+    const boss = this.link instanceof HostLink && this.link.friends > 0;
+    if (this.results && !boss) {
       this.leave();
       return;
     }
-    const alone = this.room?.kind === 'solo';
+    const alone = this.room?.kind === 'solo' || this.link instanceof HostLink;
+    const playing = this.place === 'match' && !this.results;
     this.open(
       windowBox(
         this,
-        t('Leave the match?'),
-        el('p', { text: t(alone ? 'The match against the bots ends here.' : 'A bot will take over for you.') }),
+        t(playing ? 'Leave the match?' : 'Close the room?'),
+        el('p', { text: t(boss ? 'The room runs on your device. When you leave, it closes for everybody.' : alone ? 'The match against the bots ends here.' : 'A bot will take over for you.') }),
         el(
           'div',
           { class: 'row' },
-          button(t('Keep playing'), { look: 'sun', tap: () => this.closeWindow() }),
+          button(t(playing ? 'Keep playing' : 'Stay'), { look: 'sun', tap: () => this.closeWindow() }),
           button(t('Leave'), {
             icon: 'door',
             look: 'red',

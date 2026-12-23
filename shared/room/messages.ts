@@ -1,12 +1,12 @@
-// Reads messages from players. Anyone can send anything to a public server, so
+// Reads messages from players. Anyone can send anything to a room, so
 // nothing gets through unless every part of it looks right.
 
-import { findBrawler } from '../shared/brawlers/index.ts';
-import { MAX_NAME_LENGTH } from '../shared/config.ts';
-import { findMap } from '../shared/maps/index.ts';
-import { findMode } from '../shared/modes/index.ts';
-import type { ModeId } from '../shared/modes/types.ts';
-import type { BotSetting, ClientMessage, Setup, WireCommand } from '../shared/protocol.ts';
+import { findBrawler } from '../brawlers/index.ts';
+import { MAX_NAME_LENGTH } from '../config.ts';
+import { findMap } from '../maps/index.ts';
+import { findMode } from '../modes/index.ts';
+import type { ModeId } from '../modes/types.ts';
+import type { BotSetting, ClientMessage, Setup, WireCommand } from '../protocol.ts';
 
 const MAX_COMMANDS = 40;
 
