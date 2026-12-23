@@ -245,6 +245,39 @@ export class Effects {
     }
   }
 
+  /** Somebody turns into something else, or back. */
+  poof(x: number, y: number): void {
+    this.smoke(16, x, y, 1.25, '#ffffff', 0.34, 0.55);
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.16, x, y, z: 0.06, size: 0.3, grow: 1.5, color: '#ffd84a', life: 0.35 });
+    this.stars(6, x, y, '#ffd84a');
+  }
+
+  /** The end of a somersault. Lighter than an explosion. */
+  touchdown(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.wave(x, y, radius, color);
+    this.smoke(7, x, y, radius * 0.8, '#fff3df', 0.2, 0.4);
+  }
+
+  /** The thread of a screw, behind somebody who turns around and around. */
+  thread(x: number, y: number, heading: number, turn: number, z: number): void {
+    for (const [i, color] of ['#8fc4ff', '#ffffff', '#ffd84a'].entries()) {
+      const at = turn + (i / 3) * Math.PI * 2;
+      this.particles.emit({ shape: Shape.Puff, x: x - Math.sin(heading) * Math.cos(at) * 0.46, y: y + Math.cos(heading) * Math.cos(at) * 0.46, z: z + Math.sin(at) * 0.46, size: 0.13, grow: 0.01, color, life: 0.32, solid: true });
+    }
+  }
+
+  /** Somebody loses it: the ground shakes and steam flies off. */
+  rage(x: number, y: number): void {
+    this.wave(x, y, 1.5, '#ff3b30');
+    this.particles.emit({ shape: Shape.Burst, param: 13, x, y, z: 0.8, size: 0.5, grow: 1.5, color: '#ff5a2a', life: 0.28 });
+    for (let i = 0; i < 6; i++) this.steam(x, y, 1.1, i % 2 ? 1 : -1);
+  }
+
+  /** Steam out of an ear. `side` is 1 or -1. */
+  steam(x: number, y: number, z: number, side: number): void {
+    this.particles.emit({ shape: Shape.Puff, x: x + side * 0.3, y, z, size: 0.07, grow: between(0.17, 0.26), color: any(['#ffffff', '#ffe3dd']), alpha: 0.9, life: between(0.35, 0.55), dx: side * between(1.6, 2.6), dz: between(0.7, 1.5), drag: 2.5 });
+  }
+
   /** A small light that rises around somebody very strong. */
   spark(x: number, y: number, floor = 0): void {
     const turn = Math.random() * Math.PI * 2;

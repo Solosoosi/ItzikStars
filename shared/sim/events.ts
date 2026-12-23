@@ -1,7 +1,7 @@
-import type { Slot } from './fighter.ts';
+import type { Part } from './fighter.ts';
 
-/** Which part of a brawler something belongs to: attack, super, or the super's helper. */
-export type Source = Slot | 2;
+/** Which part of a brawler something belongs to: one of their abilities, or 2 for the super's helper. */
+export type Source = Part | 2;
 
 /**
  * Things that happened during a game step. Players' screens turn them into
@@ -9,9 +9,9 @@ export type Source = Slot | 2;
  */
 export type GameEvent =
   /** A fighter used an ability. */
-  | { t: 'fire'; id: number; slot: Slot; a: number }
+  | { t: 'fire'; id: number; slot: Part; a: number }
   /** A punch landed or missed. One per hit of a combo. */
-  | { t: 'swing'; id: number; slot: Slot; a: number }
+  | { t: 'swing'; id: number; slot: Part; a: number }
   /** A bullet started flying. `by` is the fighter whose ability it is. */
   | { t: 'shot'; id: number; by: number; src: Source; x: number; y: number; a: number }
   /** A bullet stopped before the end of its range. */
@@ -23,7 +23,7 @@ export type GameEvent =
   | { t: 'jump'; id: number; tx: number; ty: number; n: number }
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
-  | { t: 'buff'; id: number; slot: Slot }
+  | { t: 'buff'; id: number; slot: Part }
   /** Nobody in the other teams can use supers and gadgets for a while. */
   | { t: 'hack'; id: number }
   /** `x`, `y` is where it was used. A teleport is somewhere else after that. */

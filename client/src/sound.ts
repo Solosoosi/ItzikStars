@@ -72,6 +72,18 @@ const RECIPES = {
   dash: { hisses: [{ from: 380, to: 3000, filter: 'bandpass', sharp: 1.1, seconds: 0.3, volume: 0.6 }] },
   jump: { beeps: [{ from: 190, to: 720, wave: 'triangle', seconds: 0.26, volume: 0.4 }] },
   buff: { beeps: melody([0, 4, 7, 12], 0.055, 0.2, 'triangle', 0.26) },
+  toot: {
+    beeps: Array.from({ length: 11 }, (_, i) => ({ from: 118 - i * 3 + (i % 3) * 14, to: 62, wave: 'sawtooth' as const, seconds: 0.045, volume: 0.34 - i * 0.02, delay: i * 0.034 })),
+    hisses: [{ from: 420, to: 180, seconds: 0.4, volume: 0.35 }],
+    vary: 0.22,
+  },
+  sneeze: { hisses: [{ from: 700, to: 1800, filter: 'bandpass', sharp: 1.2, seconds: 0.09, volume: 0.35 }, { from: 5200, to: 900, seconds: 0.22, volume: 0.6, delay: 0.08 }], beeps: [{ from: 520, to: 190, wave: 'sawtooth', seconds: 0.14, volume: 0.14, delay: 0.08 }], vary: 0.12 },
+  rage: {
+    beeps: [{ from: 90, to: 260, wave: 'sawtooth', seconds: 0.35, volume: 0.32 }, { from: 260, to: 120, wave: 'sawtooth', seconds: 0.4, volume: 0.3, delay: 0.33 }, { from: 62, to: 40, wave: 'square', seconds: 0.12, volume: 0.3, delay: 0.12 }, { from: 62, to: 40, wave: 'square', seconds: 0.12, volume: 0.3, delay: 0.38 }],
+    hisses: [{ from: 2600, to: 5200, seconds: 0.7, volume: 0.22 }],
+  },
+  /** Two hooves. */
+  clop: { beeps: [{ from: 900, to: 420, wave: 'triangle', seconds: 0.045, volume: 0.5 }, { from: 740, to: 340, wave: 'triangle', seconds: 0.045, volume: 0.45, delay: 0.09 }], hisses: [{ from: 1800, to: 700, seconds: 0.03, volume: 0.25 }], vary: 0.12 },
   /** Fast keys, for a second. */
   typing: { beeps: Array.from({ length: 13 }, (_, i) => ({ from: 1500 + ((i * 7) % 5) * 260, to: 900, wave: 'square' as const, seconds: 0.025, volume: 0.09, delay: i * 0.072 })), hisses: Array.from({ length: 13 }, (_, i) => ({ from: 4200, to: 2600, seconds: 0.02, volume: 0.22, delay: i * 0.072 })) },
   hack: {
@@ -119,6 +131,7 @@ export function soundOf(ability: Ability): SoundName {
   switch (ability.kind) {
     case 'shoot': {
       const { shape } = ability.look;
+      if (ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
       if (shape === 'wave' || shape === 'note') return 'strum';
       if (shape === 'laser') return 'laser';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';

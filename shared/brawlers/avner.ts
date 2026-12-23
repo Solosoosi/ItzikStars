@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Small, and that is not funny. */
+/** Smaller than everybody else, and that is not funny. Hits a lot, but not well. */
 export const avner: BrawlerDef = {
   id: 'avner',
   name: 'Avner',
@@ -8,30 +8,32 @@ export const avner: BrawlerDef = {
   role: 'Fighter',
   color: '#e5383b',
   hp: 5700,
+  size: 0.82,
   speed: 'fast',
   reload: 1.15,
   attack: {
     kind: 'punch',
-    name: 'Who Is Short?!',
-    description: 'Six tiny punches, very fast.',
-    cooldown: 0.65,
-    damage: 270,
+    name: 'Windmill',
+    description: 'Closes his eyes and hits all over the place. Terrible technique, but a lot of it.',
+    cooldown: 0.7,
+    damage: 330,
     range: 2.5,
-    angle: 75,
+    angle: 60,
     hits: 6,
-    hitDelay: 0.09,
+    hitDelay: 0.095,
+    wild: 55,
     color: '#ffb3a7',
   },
   super: {
-    kind: 'punch',
-    name: 'Losing It',
-    description: 'Explodes with anger. Everyone around flies away and sees stars.',
+    kind: 'buff',
+    name: 'Furious',
+    description: 'Gets red with anger. Hits harder, attacks and runs faster for 6 seconds.',
+    shout: 'WHO SAID SHORT?!',
     charge: 6000,
     cooldown: 0.6,
-    damage: 1300,
-    range: 4,
-    angle: 360,
-    effects: { knockback: 2, stun: 0.7 },
+    rage: true,
+    pump: { damage: 45, rate: 60, seconds: 6 },
+    speed: { percent: 30, seconds: 6 },
     color: '#ff5a4d',
   },
   look: {
@@ -66,7 +68,7 @@ export const avner: BrawlerDef = {
   hebrew: {
     name: 'אבנר',
     title: 'נמוך ורגזן',
-    attack: { name: 'מי פה נמוך?!', description: 'שישה אגרופים קטנים ומהירים מאוד.' },
-    super: { name: 'התפרצות עצבים', description: 'מתפוצץ מעצבים. כל מי שמסביב עף ורואה כוכבים.' },
+    attack: { name: 'שבשבת', description: 'עוצם עיניים ומרביץ לכל הכיוונים. טכניקה נוראית, אבל הרבה ממנה.' },
+    super: { name: 'זועם', description: 'נהיה אדום מעצבים. מרביץ חזק יותר, מהר יותר ורץ מהר יותר ל-6 שניות.', shout: 'מי אמר נמוך?!' },
   },
 };

@@ -24,10 +24,12 @@ export const Bone = {
   Tail: 14,
   /** Capes and scarves. */
   Cape: 15,
+  /** What they push in front of them. */
+  Cart: 16,
 } as const;
 
 /** Which bone hangs on which. */
-export const PARENTS: number[] = [-1, 0, 1, 1, 1, 0, 0, 3, 4, 7, 8, 5, 6, 2, 2, 1];
+export const PARENTS: number[] = [-1, 0, 1, 1, 1, 0, 0, 3, 4, 7, 8, 5, 6, 2, 2, 1, 0];
 
 /** Radius of a head. The head's own middle sits this far above the neck. */
 export const HEAD = 0.3;

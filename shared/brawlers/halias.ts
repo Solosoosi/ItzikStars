@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Clouds that you smell before you see them. */
+/** One from the nose, one from behind. You smell him before you see him. */
 export const halias: BrawlerDef = {
   id: 'halias',
   name: 'Halias',
@@ -12,8 +12,22 @@ export const halias: BrawlerDef = {
   reload: 1.5,
   attack: {
     kind: 'shoot',
+    name: 'Snot and Stink',
+    description: 'First snot from both nostrils, and it is sticky. Next time a stinky fart. And again.',
+    damage: 580,
+    bullets: 2,
+    spread: 9,
+    range: 7.2,
+    speed: 11,
+    size: 0.26,
+    from: 'nose',
+    effects: { slow: { percent: 30, seconds: 1.2 } },
+    look: { shape: 'snot', color: '#b6d93a' },
+  },
+  secondAttack: {
+    kind: 'shoot',
     name: 'Silent but Deadly',
-    description: 'Three slow clouds that go through everyone. The smell keeps hurting.',
+    description: 'Turns around. Three slow clouds go through everyone, and the smell keeps hurting.',
     damage: 400,
     bullets: 3,
     spread: 34,
@@ -21,21 +35,25 @@ export const halias: BrawlerDef = {
     speed: 7,
     size: 0.42,
     pierce: true,
+    from: 'behind',
     effects: { burn: { damage: 350, seconds: 2 } },
     look: { shape: 'cloud', color: '#9fcf4a' },
   },
   super: {
-    kind: 'dash',
-    name: 'Fart Rocket',
-    description: 'Takes off, flies over walls and lands in a giant stink. Everybody around gets slow.',
+    kind: 'shoot',
+    name: 'Mega Snot',
+    description: 'One giant sneeze. The ball of snot rolls over everyone, and they stick to the floor.',
+    shout: 'Ah... ah... ACHOO!',
     charge: 5800,
-    damage: 1100,
-    range: 8,
-    speed: 9.5,
-    jump: true,
-    radius: 2.4,
-    effects: { slow: { percent: 45, seconds: 2.5 }, burn: { damage: 500, seconds: 2 } },
-    color: '#9fcf4a',
+    cooldown: 0.7,
+    damage: 1400,
+    range: 9,
+    speed: 8.5,
+    size: 0.85,
+    pierce: true,
+    from: 'nose',
+    effects: { slow: { percent: 60, seconds: 3 }, stun: 0.5 },
+    look: { shape: 'snot', color: '#a8d02c' },
   },
   look: {
     skin: '#d4a07a',
@@ -53,7 +71,7 @@ export const halias: BrawlerDef = {
   hebrew: {
     name: 'חליאס',
     title: 'מאסטר הפלוצים ומלך הכיף',
-    attack: { name: 'השקט הקטלני', description: 'שלושה עננים איטיים שעוברים דרך כולם. הריח ממשיך לכאוב.' },
-    super: { name: 'טיל פלוצים', description: 'ממריא, עף מעל קירות ונוחת בענן ענק. כל מי שמסביב נהיה איטי.' },
+    attack: { name: 'נזלת ופלוצים', description: 'פעם נזלת דביקה משני הנחיריים, ופעם פלוץ מסריח שעובר דרך כולם. וחוזר חלילה.' },
+    super: { name: 'מגה נזלת', description: 'עיטוש ענק אחד. כדור הנזלת עובר על כולם והם נדבקים לרצפה.', shout: 'אה... אה... אפצ׳י!' },
   },
 };

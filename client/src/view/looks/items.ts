@@ -172,7 +172,7 @@ export function buildItem(body: Body): void {
 function buildCart({ model, chest, legs }: Body, color: ColorRepresentation, accent: ColorRepresentation): void {
   const floor = -legs - 0.07;
   const put = (shape: BufferGeometry, tint: ColorRepresentation, [x, y, z]: [number, number, number], place: Placement = {}) =>
-    model.add(Bone.Hips, shape, tint, { shine: 0.6, ...place, at: [x, floor + y, z + 0.42] });
+    model.add(Bone.Cart, shape, tint, { shine: 0.6, ...place, at: [x, floor + y, z + 0.42] });
   const handle = chest * 0.48 - floor;
   put(tube(0.02, 0.02, 0.46, 8), accent, [0, handle, -0.08], { turn: [0, 0, 90] });
   // The basket gets wider to the top.
@@ -402,6 +402,38 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
         put(cone(0.22, 0.42, 12), '#2f8fe8', { at: [0, side * 0.6, -0.08], turn: [90, 0, 0], size: [1, 1, 0.4], line: 0 });
       }
       break;
+    case 'dumbbell':
+      put(tube(0.16, 0.16, 2, 12), '#c3cad6', { turn: [90, 0, 0], shine: 1 });
+      for (const side of [-1, 1]) {
+        put(tube(0.78, 0.78, 0.32, 22), color, { at: [0, 0, side * 0.62], turn: [90, 0, 0], shine: 0.5 });
+        put(tube(0.58, 0.58, 0.28, 22), '#f25f5c', { at: [0, 0, side * 0.92], turn: [90, 0, 0], shine: 0.5 });
+        put(tube(0.24, 0.24, 0.16, 12), '#c3cad6', { at: [0, 0, side * 1.1], turn: [90, 0, 0], shine: 1 });
+      }
+      break;
+    case 'snot':
+      // A wet ball with bumps, and strings that it pulls behind it.
+      put(ball(0.86, 18), color, { at: [0, 0, 0.2], size: [1.05, 0.9, 1], shine: 1 });
+      for (const [x, y, z, size] of [[0.6, 0.1, 0.35, 0.42], [-0.56, 0.2, 0.1, 0.46], [0.15, 0.5, 0.3, 0.44], [-0.2, -0.1, 0.85, 0.36], [0.35, 0.3, -0.35, 0.5]]) put(ball(size, 12), lighter(color, 0.1 + y * 0.2), { at: [x, y, z], shine: 1, line: 0 });
+      for (const [x, z, size] of [[0, -0.75, 0.5], [0.05, -1.3, 0.34], [-0.03, -1.75, 0.22], [0.02, -2.15, 0.13], [0.5, -0.6, 0.3], [0.56, -1.0, 0.18], [-0.48, -0.7, 0.32], [-0.52, -1.15, 0.2], [-0.5, -1.5, 0.11]]) put(ball(size, 12), darker(color, 0.05), { at: [x, 0, z], size: [1, 0.9, 1.5], shine: 1, line: 0.4 });
+      for (const [x, y, z, size] of [[-0.3, 0.66, 0.5, 0.2], [0.42, 0.62, 0.42, 0.13], [-0.05, 0.8, 0.15, 0.1]]) put(ball(size, 8), '#ffffff', { at: [x, y, z], size: [1.3, 0.5, 0.9], shine: 0, shade: 0, line: 0 });
+      break;
+    case 'barrel': {
+      // It lies on its side and rolls. Light and dark boards show that it turns.
+      const boards = 12;
+      for (let i = 0; i < boards; i++) {
+        const turn = (i / boards) * 360;
+        const r = (turn * Math.PI) / 180;
+        put(bend(block(1.9, 0.2, 0.5, 0.05), (p) => { const out = 1 - (p.x / 1.02) ** 2 * 0.22; p.set(p.x, (p.y + 0.82) * out, p.z * out); }), i % 2 ? color : lighter(color, 0.16), { turn: [turn, 0, 0], at: [0, 0, 0], shade: 0.4 });
+        if (i === 0) put(tube(0.13, 0.13, 0.1, 10), '#3b2416', { at: [0, Math.cos(r) * 0.95, Math.sin(r) * 0.95], turn: [turn, 0, 0] });
+      }
+      for (const side of [-1, 1]) {
+        put(tube(0.74, 0.74, 0.08, 24), darker(color, 0.25), { at: [side * 0.86, 0, 0], turn: [0, 0, 90] });
+        put(tube(0.87, 0.87, 0.16, 24), '#5b6273', { at: [side * 0.72, 0, 0], turn: [0, 0, 90], shine: 0.8, line: 0.35 });
+        put(tube(0.955, 0.955, 0.15, 24), '#5b6273', { at: [side * 0.3, 0, 0], turn: [0, 0, 90], shine: 0.8, line: 0.35 });
+        put(block(0.06, 0.95, 0.2, 0.02), lighter(color, 0.1), { at: [side * 0.91, 0, 0] });
+      }
+      break;
+    }
     case 'laptop': {
       // The keys are on the side of +z, where the hands are.
       put(block(1.7, 0.12, 1.1, 0.05), color, { at: [0, 0, 0.5], shine: 0.6 });

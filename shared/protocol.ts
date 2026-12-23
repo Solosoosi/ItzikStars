@@ -103,6 +103,8 @@ export const Flag = {
   Hugging: 8192,
   /** Cannot use supers and gadgets right now. */
   Hacked: 16384,
+  /** The next attack is the second one. */
+  Second: 32768,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */

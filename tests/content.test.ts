@@ -46,7 +46,7 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     expect(b.name.length, 'the name is too long').toBeLessThanOrEqual(14);
     expect(b.name.trim()).not.toBe('');
     expect(b.title.length, 'the title is too long').toBeLessThanOrEqual(32);
-    for (const ability of [b.attack, b.super, ...(b.gadget ? [b.gadget] : [])]) {
+    for (const ability of [b.attack, b.super, ...(b.secondAttack ? [b.secondAttack] : []), ...(b.gadget ? [b.gadget] : [])]) {
       expect(ability.name.trim()).not.toBe('');
       expect(ability.description.length, `"${ability.name}" needs a shorter description`).toBeLessThanOrEqual(90);
     }
@@ -65,11 +65,13 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     expect(b.hp).toBeLessThanOrEqual(10000);
     expect(b.reload).toBeGreaterThanOrEqual(0.6);
     expect(b.reload).toBeLessThanOrEqual(3);
-    const damage = fullDamage(b.attack);
-    expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
-    expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
-    expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeGreaterThanOrEqual(2.5);
-    expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeLessThanOrEqual(10);
+    for (const attack of [b.attack, ...(b.secondAttack ? [b.secondAttack] : [])]) {
+      const damage = fullDamage(attack);
+      expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
+      expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
+      expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeGreaterThanOrEqual(2.5);
+      expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeLessThanOrEqual(10);
+    }
   });
 
   test('uses real colors', () => {

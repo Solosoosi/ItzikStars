@@ -86,6 +86,7 @@ function modelOf(def: BrawlerDef, detail: number): Model {
       fromNeck(LIDS),
       fromNeck(tailSpot(look)),
       spot(0, hips + chest),
+      spot(0, hips),
     ];
     const model = new Sculpture(origins);
     const frame: Frame = { hips, half, chest, legs, arm, shoulder: [wide, shoulder], hip: [hip, hips - drop], shape };
@@ -111,20 +112,24 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace' | 'toot' | 'sneeze' | 'flail' | 'rage' | 'flip' | 'drill';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
-  if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
-  if (ability.kind === 'punch') return grip === 'fists' ? 'punch' : 'swing';
+  if (ability.kind === 'dash') return ability.flip ? 'flip' : ability.drill ? 'drill' : ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
+  if (ability.kind === 'punch') return ability.wild ? 'flail' : grip === 'fists' ? 'punch' : 'swing';
   if (ability.kind === 'throw') return 'throw';
   // Without a gun, lasers come out of the muscles.
+  if (ability.kind === 'shoot' && ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
-  if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : 'raise';
+  if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : ability.rage ? 'rage' : ability.speed && !ability.radius ? 'flex' : 'raise';
   return 'raise';
 };
 
 /** Seconds to drink a whole bottle. */
 export const DRINKING = 0.8;
+
+/** The middle of the body, for somersaults. */
+const BELLY = 0.62;
 
 /** How high the feet are on a scooter. */
 const DECK = 0.13;
@@ -140,8 +145,12 @@ export interface Motion {
   seated?: boolean;
   /** Stands on a scooter. */
   riding?: boolean;
+  /** Looks out of the roof of a carriage. */
+  driving?: boolean;
   /** Holds somebody tight. */
   hugging?: boolean;
+  /** 0 to 1 during a somersault in the air. When left out, the movement does it by itself. */
+  flip?: number;
   dizzy?: boolean;
   cheering?: boolean;
   sad?: boolean;
@@ -301,6 +310,13 @@ export class Character {
   private shaking = 0;
   /** From 0 to 1 while sitting down. */
   private seat = 0;
+  /** 0 on foot, 1 in a carriage. */
+  private drive = 0;
+  /** How far the whole body is turned around its middle: backwards or forwards, and around itself. */
+  private tumble = 0;
+  private twirl = 0;
+  /** From 0 to 1 while showing the back. */
+  private behind = 0;
   private readonly bounce = new Spring(420, 17);
   private readonly tail = new Spring(120, 9);
   private readonly tailSide = new Spring(120, 8);
@@ -393,7 +409,7 @@ export class Character {
             : ability.kind === 'buff'
               ? (ability.hack?.typing ?? 0)
               : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6 }[this.move];
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one.
@@ -524,8 +540,14 @@ export class Character {
 
     const acting = this.moveAge < this.moveLength + 0.14;
     this.flat = 0;
+    this.behind = this.tumble = this.twirl = 0;
     if (acting) twist += this.playMove(chest, hips);
-    if (lift > 0) {
+    if (motion.flip) this.tumble = -2 * PI * motion.flip;
+    // Without a real jump the somersault brings its own height.
+    const hopping = acting && this.move === 'flip' && motion.flip === undefined ? MathUtils.clamp(this.moveAge / this.moveLength, 0, 1) : 0;
+    if (hopping) this.tumble = -2 * PI * MathUtils.smoothstep(hopping, 0, 1);
+    const air = lift + arch(hopping) * 0.9;
+    if (air > 0.01 && this.move !== 'drill') {
       legR.rotation.set(-1.15, 0, -0.12);
       legL.rotation.set(-0.5, 0, 0.12);
       shinR.rotation.x = 1.5;
@@ -546,6 +568,23 @@ export class Character {
       right.blend(seat, -h - 0.1, c * 0.2, 0.27, 0.35, 0.2);
       left.blend(seat, h + 0.1, c * 0.2, 0.27, 0.35, -0.2);
       twist *= 1 - seat;
+    }
+    this.drive = MathUtils.damp(this.drive, motion.driving ? 1 : 0, 26, dt);
+    const { drive } = this;
+    // Hands and whatever is in them stay inside, and the legs are folded.
+    for (const part of [handR, handL]) part.scale.multiplyScalar(max(0.001, 1 - drive));
+    this.bones[Bone.Cart].scale.setScalar(max(0.001, 1 - drive));
+    if (drive > 0.01) {
+      for (const [leg, shin] of [[legR, shinR], [legL, shinL]]) {
+        leg.rotation.set(-1.5 * drive, 0, 0);
+        shin.rotation.x = 1.9 * drive;
+      }
+      hips.rotation.set(0, 0, 0);
+      chest.rotation.set(0, 0, sin(time * 13) * 0.03 * drive);
+      head.rotation.set(-0.05, sin(time * 2.6) * 0.2 * drive, sin(time * 13) * 0.05 * drive);
+      right.blend(drive, -0.1, c * 0.4, 0.2, 0, 0);
+      left.blend(drive, 0.1, c * 0.4, 0.2, 0, 0);
+      twist *= 1 - drive;
     }
     this.ride = MathUtils.damp(this.ride, motion.riding ? 1 : 0, 16, dt);
     const { ride } = this;
@@ -615,8 +654,10 @@ export class Character {
     // ------------------------------------------------------ the whole body
     const squash = MathUtils.clamp(this.bounce.update(0, dt), -0.35, 0.35);
     const gone = motion.falling ?? 0;
-    this.body.position.set(0, lift + this.ride * DECK + arch(gone) * 0.75 + this.flat * 0.62 - seat * (this.rest[Bone.Hips].y - 0.13), this.flat * 0.5);
-    this.body.rotation.set(-gone * 1.5 - this.flat * 1.28, gone * 7 + seat * PI, 0);
+    // Somersaults go around the belly, not around the feet.
+    const [pivotUp, pivotAhead] = [BELLY * (1 - cos(this.tumble)), -BELLY * sin(this.tumble)];
+    this.body.position.set(0, pivotUp + this.drive * (0.02 + abs(sin(time * 13)) * 0.03) + air + this.ride * DECK + arch(gone) * 0.75 + this.flat * 0.62 - seat * (this.rest[Bone.Hips].y - 0.13), pivotAhead + this.flat * 0.5);
+    this.body.rotation.set(this.tumble - gone * 1.5 - this.flat * 1.28, this.twirl + gone * 7 + (seat + this.behind) * PI, 0);
     const size = 1 - gone ** 3;
     this.body.scale.set((1 + squash * 0.45) * size, (1 - squash * 0.6) * size, (1 + squash * 0.45) * size);
   }
@@ -749,6 +790,80 @@ export class Character {
         left.blend(up, 0.13, c * 0.56 + b * 0.035, 0.3 + deep, 0.3, -0.25);
         this.bones[Bone.Head].rotation.x += 0.28 * up;
         chest.rotation.x += 0.12 * up;
+        return 0;
+      }
+      case 'flip': {
+        // Arms up for the start, then around the knees.
+        const tuck = ease(age - 0.08, 0.1) * out;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(out, side * (h + 0.06), c * (1.5 - tuck * 1.15), 0.05 + tuck * 0.25, -2.2 + tuck * 2.2, side * -0.1);
+        return 0;
+      }
+      case 'drill': {
+        // Straight as a screw: head first, arms crossed, and around and around.
+        const dive = snap(MathUtils.clamp(age / 0.09, 0, 1)) * out;
+        const { bones } = this;
+        this.tumble = (PI / 2) * dive;
+        this.twirl = age * 27 * dive;
+        for (const [leg, shin, side] of [[Bone.LegR, Bone.ShinR, -1], [Bone.LegL, Bone.ShinL, 1]]) {
+          bones[leg].rotation.set(MathUtils.lerp(bones[leg].rotation.x, 0, dive), 0, side * -0.06 * dive);
+          bones[shin].rotation.x = MathUtils.lerp(bones[shin].rotation.x, 0, dive);
+        }
+        hips.rotation.set(0, 0, 0);
+        chest.rotation.set(0, 0, 0);
+        bones[Bone.Head].rotation.set(-0.35 * dive, 0, 0);
+        right.blend(dive, 0.07, c * 0.72, 0.2 + deep, -1, 0.9);
+        left.blend(dive, -0.07, c * 0.6, 0.23 + deep, -1, -0.9);
+        return 0;
+      }
+      case 'toot': {
+        // Shows the back, bends down, and lets go.
+        const turn = snap(MathUtils.clamp(age / 0.09, 0, 1)) * out;
+        const push = arch(MathUtils.clamp((age - 0.06) / 0.2, 0, 1));
+        this.behind = turn;
+        chest.rotation.x += (0.62 + push * 0.12) * turn;
+        this.bones[Bone.Head].rotation.x -= 0.3 * turn;
+        this.bones[Bone.Head].rotation.y += 0.75 * turn;
+        hips.position.z -= (0.06 + push * 0.1) * turn;
+        hips.position.y -= 0.05 * turn;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(turn, side * (h + 0.02), c * 0.16, 0.16, 0.5, side * 0.3);
+        return 0;
+      }
+      case 'sneeze': {
+        // Head back, and then all of it at once.
+        const load = ease(age, 0.07) * (1 - ease(age - 0.07, 0.05));
+        const go = ease(age - 0.07, 0.05) * out;
+        this.bones[Bone.Head].rotation.x += -0.55 * load + 0.42 * go * power;
+        chest.rotation.x += -0.25 * load + 0.36 * go * power;
+        hips.position.z += 0.08 * go;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(max(load, go), side * (h + 0.1), c * 0.3, -0.06 - go * 0.16, 0.9, side * 0.2);
+        return 0;
+      }
+      case 'flail': {
+        // Both arms go around like a windmill, and the eyes look somewhere else.
+        const spin = age * 25;
+        const wild = snap(MathUtils.clamp(age / 0.08, 0, 1)) * out;
+        right.blend(wild, -h * 0.75, c * 0.86 + sin(spin) * 0.3, 0.2 + deep + cos(spin) * 0.24, -0.6);
+        left.blend(wild, h * 0.75, c * 0.86 + sin(spin + PI) * 0.3, 0.2 + deep + cos(spin + PI) * 0.24, -0.6);
+        this.bones[Bone.Head].rotation.x -= 0.26 * wild;
+        this.bones[Bone.Head].rotation.y += (0.5 + sin(spin * 0.5) * 0.2) * wild;
+        chest.rotation.x -= 0.12 * wild;
+        chest.rotation.z += sin(spin * 0.5) * 0.16 * wild;
+        hips.position.y += abs(sin(spin * 0.5)) * 0.045 * wild;
+        const twist = sin(spin) * 0.32 * wild;
+        chest.rotation.y += twist;
+        return 0;
+      }
+      case 'rage': {
+        // Fists down, stamps with both feet and screams at the sky.
+        const mad = snap(MathUtils.clamp(age / 0.1, 0, 1)) * out;
+        const shake = sin(age * 62) * 0.022 * mad;
+        right.blend(mad, -h - 0.14 + shake, c * 0.24, 0.13, 0.3, 0.3);
+        left.blend(mad, h + 0.14 + shake, c * 0.24, 0.13, 0.3, -0.3);
+        this.bones[Bone.Head].rotation.x -= 0.3 * mad;
+        this.bones[Bone.Head].rotation.z += shake * 3;
+        chest.rotation.x += 0.1 * mad;
+        chest.rotation.z += shake;
+        hips.position.y += abs(sin(age * 17)) * 0.13 * mad;
         return 0;
       }
       case 'flex': {

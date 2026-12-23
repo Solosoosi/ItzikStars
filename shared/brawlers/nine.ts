@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Ten out of ten? No, nine. Muscles that shoot lasers, and legs that never skip leg day. */
+/** Ten out of ten? No, nine. Throws his whole gym at you, and never skips leg day. */
 export const nine: BrawlerDef = {
   id: 'nine',
   name: 'Nine',
@@ -12,33 +12,24 @@ export const nine: BrawlerDef = {
   reload: 1.6,
   attack: {
     kind: 'shoot',
-    name: 'Laser Biceps',
-    description: 'Flexes both arms, and a laser comes out of each one. Twice.',
+    name: 'Heavy Delivery',
+    description: 'Throws two heavy dumbbells, one with each arm.',
     cooldown: 0.6,
-    damage: 330,
-    bullets: 2,
-    spread: 11,
+    damage: 660,
     bursts: 2,
-    burstDelay: 0.22,
-    range: 6.6,
-    speed: 15,
-    size: 0.17,
-    look: { shape: 'laser', color: '#ff3b5c' },
+    burstDelay: 0.24,
+    range: 6.8,
+    speed: 11.5,
+    size: 0.3,
+    effects: { knockback: 0.35 },
+    look: { shape: 'dumbbell', color: '#2b2b38' },
   },
   super: {
-    kind: 'dash',
+    kind: 'buff',
     name: 'Leg Day',
-    description: 'Jumps so high that nobody can see it, and lands right on top of somebody.',
-    charge: 6200,
-    damage: 1700,
-    range: 7.5,
-    speed: 7,
-    jump: true,
-    height: 8,
-    hunts: true,
-    radius: 1.7,
-    breaksWalls: true,
-    effects: { stun: 0.6, knockback: 1 },
+    description: 'Runs much faster for 10 seconds. Those legs never miss a workout.',
+    charge: 5600,
+    speed: { percent: 50, seconds: 10 },
     color: '#ff8f7a',
   },
   look: {
@@ -69,7 +60,7 @@ export const nine: BrawlerDef = {
   hebrew: {
     name: 'ניין',
     title: 'הבאדיביילדר',
-    attack: { name: 'לייזר שרירים', description: 'מנפח את שתי הידיים, ומכל אחת יוצא לייזר. פעמיים.' },
-    super: { name: 'יום רגליים', description: 'קופץ כל כך גבוה שלא רואים אותו, ונוחת בול על מישהו.' },
+    attack: { name: 'משלוח כבד', description: 'זורק שתי משקולות כבדות, אחת מכל יד.' },
+    super: { name: 'יום רגליים', description: 'רץ הרבה יותר מהר ל-10 שניות. הרגליים האלה לא פספסו אף אימון.' },
   },
 };

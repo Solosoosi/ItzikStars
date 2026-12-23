@@ -162,11 +162,12 @@ export class Showcase {
     });
   }
 
-  /** Shows off an attack, and every third time the super. */
+  /** Shows off the attacks, and every third time the super. */
   private perform(): void {
     if (!this.character) return;
     const { def } = this.character;
-    this.character.act(this.turns++ % 3 === 2 ? def.super : def.attack);
+    const turn = this.turns++ % 3;
+    this.character.act(turn === 2 ? def.super : turn === 1 ? (def.secondAttack ?? def.attack) : def.attack);
     this.nextShow = 6;
   }
 

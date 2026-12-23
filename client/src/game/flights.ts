@@ -5,6 +5,7 @@ import type { Group } from 'three';
 import type { Ability, BrawlerDef, Bullet, DashAbility, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
+import { abilityOf } from '../../../shared/sim/fighter.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce } from '../../../shared/sim/world.ts';
@@ -47,21 +48,25 @@ interface FlyingLob {
 
 /** Bullets fly at about the height of a hand. */
 export const HAND = 0.55;
-const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock']);
+const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell']);
 /** These kick and shake in the air. */
-const WOBBLING = new Set(['friend', 'jelly']);
+const WOBBLING = new Set(['friend', 'jelly', 'snot']);
+/** These drip on the way. */
+const SLIMY = new Set(['snot']);
+/** These roll on the floor. */
+const ROLLING = new Set(['barrel']);
 /** These always show their face. */
 const FACING = new Set(['sunshine']);
 
-/** What a brawler shoots or throws with their attack (0), super (1) or helper (2). */
+/** What a brawler shoots or throws with one of their abilities, or with their helper. */
 export function bulletOf(def: BrawlerDef, src: Source): Bullet | null {
-  const ability = src === 0 ? def.attack : def.super;
+  const ability = abilityOf(def, src);
   if (src === 2) return ability.kind === 'summon' ? ability.weapon : null;
   return ability.kind === 'shoot' ? ability : null;
 }
 
 export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
-  const ability = src === 0 ? def.attack : def.super;
+  const ability = abilityOf(def, src);
   return ability.kind === 'throw' ? ability : null;
 }
 
@@ -95,7 +100,7 @@ export class Flights {
   /** Builds what these brawlers shoot now, because a new model in the middle of a fight stops the picture for a moment. */
   prepare(defs: Iterable<BrawlerDef>): void {
     for (const def of defs) {
-      for (const ability of [def.attack, def.super]) {
+      for (const ability of [def.attack, def.super, ...(def.secondAttack ? [def.secondAttack] : [])]) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if ('look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
         if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
@@ -248,10 +253,12 @@ export class Flights {
     // It grows out of the muzzle instead of popping up.
     const scale = size * Math.min(1, 0.45 + b.age * 9);
     const facing = FACING.has(shape);
+    const rolls = ROLLING.has(shape);
+    if (rolls && Math.random() < 0.45) this.particles.emit({ shape: Shape.Puff, x: b.x - b.dx * size, y: b.y - b.dy * size, z: 0.1, size: 0.16, grow: 0.02, color: '#efe4cf', alpha: 0.8, life: 0.4, dz: 0.8 });
     // The camera looks down at it, so it looks up a little.
-    const roll = facing ? -0.75 : SPINNING.has(shape) ? b.age * 14 : 0;
+    const roll = facing ? -0.75 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
     const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    this.batchFor(look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
+    this.batchFor(look).put({ x: b.x, y: b.y, z: rolls ? size : HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
     const length = Math.min(b.age * spec.speed, 0.5 + spec.speed * 0.085);
     this.particles.draw({
       shape: Shape.Trail,
@@ -265,6 +272,12 @@ export class Flights {
       color: b.tint,
       alpha: 0.75,
     });
+    if (SLIMY.has(shape)) {
+      // One drop flies along, and what falls down stays there for a moment.
+      const [ox, oy] = [(Math.random() - 0.5) * size * 1.6, (Math.random() - 0.5) * size * 1.6];
+      if (Math.random() < 0.35) this.particles.emit({ shape: Shape.Puff, x: b.x + ox, y: b.y + oy, z: HAND, size: size * 0.3, grow: size * 0.12, color: look.color, life: 0.4, gravity: 7 });
+      if (Math.random() < 0.12 + size * 0.35) this.particles.emit({ shape: Shape.Puff, flat: true, x: b.x + ox, y: b.y + oy, z: 0.025, size: size * 0.2, grow: size * (0.35 + Math.random() * 0.4), color: look.color, alpha: 0.65, life: 1.4 });
+    }
     // A soft spot on the floor shows where it really is.
     this.particles.draw({ shape: Shape.Puff, flat: true, x: b.x, y: b.y, z: 0.03, size: size * 0.9, color: '#1b1430', alpha: 0.22 });
   }

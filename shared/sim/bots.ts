@@ -6,7 +6,7 @@ import type { Ability } from '../brawlers/types.ts';
 import { BODY_RADIUS, ticks } from '../config.ts';
 import { distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Command, Fighter, Fire } from './fighter.ts';
-import { canWalk, isClimbing, isHacked, walkingSpeed } from './fighter.ts';
+import { abilityOf, canWalk, isClimbing, isHacked, walkingSpeed } from './fighter.ts';
 import { blocksWalking, type Grid } from './grid.ts';
 import type { Unit, World } from './world.ts';
 
@@ -161,9 +161,10 @@ export class Bot {
 
     const { target } = this;
     const away = distance(f.x, f.y, target.x, target.y);
-    const reach = bestDistance(f.def.attack);
+    const attack = abilityOf(f.def, f.next);
+    const reach = bestDistance(attack);
     const clear = world.grid.clearShot(f.x, f.y, target.x, target.y);
-    if (away > reach || (!clear && f.def.attack.kind !== 'throw')) return this.headingAlongPath(target.x, target.y);
+    if (away > reach || (!clear && attack.kind !== 'throw')) return this.headingAlongPath(target.x, target.y);
 
     // Close enough: step sideways to be hard to hit, and back off when too close.
     if (world.tick >= this.nextStrafe) {
@@ -235,7 +236,7 @@ export class Bot {
     // Keep one shot for emergencies, unless the enemy is close.
     const away = distance(f.x, f.y, target.x, target.y);
     if (f.ammo < 1 || (f.ammo < 2 && away > 4 && target.hp > 1500 && world.random() < 0.9)) return undefined;
-    const fire = this.aimAt(target, f.def.attack, 0);
+    const fire = this.aimAt(target, abilityOf(f.def, f.next), 0);
     return fire && this.shootNow(fire);
   }
 
@@ -300,6 +301,8 @@ function bestDistance(attack: Ability): number {
       return (attack.spread ?? 0) > 15 ? attack.range * 0.5 : attack.range * 0.85;
     case 'throw':
       return attack.range * 0.85;
+    case 'dash':
+      return Math.min(4, attack.range * 0.8);
     default:
       return 4;
   }

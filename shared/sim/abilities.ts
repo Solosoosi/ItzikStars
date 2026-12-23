@@ -4,7 +4,7 @@
 import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
 import { distance, toDeg, toRad } from '../math.ts';
-import type { Fighter, Motion, Slot } from './fighter.ts';
+import type { Fighter, Motion, Part } from './fighter.ts';
 import { blocksShots } from './grid.ts';
 import type { World } from './world.ts';
 
@@ -15,7 +15,7 @@ export const airTime = (jump: DashAbility, away: number): number =>
 /** A jump that hunts looks this far around the chosen spot, in tiles. */
 const HUNTING = 3;
 
-function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Slot, angle: number, away: number): void {
+function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Part, angle: number, away: number): void {
   const target = world.aimedSpot(f, angle, away, ability.range);
   world.throwAt(f, slot, ability, target.x, target.y);
   for (let n = 1; n < (ability.count ?? 1); n++) {
@@ -27,7 +27,7 @@ function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Slot, a
   }
 }
 
-function jumpTo(world: World, f: Fighter, ability: DashAbility, slot: Slot, goal: { x: number; y: number }, prey: Fighter | null, hops: number): void {
+function jumpTo(world: World, f: Fighter, ability: DashAbility, slot: Part, goal: { x: number; y: number }, prey: Fighter | null, hops: number): void {
   const target = world.grid.nearestFit(goal.x, goal.y, BODY_RADIUS);
   const flight = ticks(airTime(ability, distance(f.x, f.y, target.x, target.y)));
   f.motion = {
@@ -58,7 +58,7 @@ export function hopOn(world: World, f: Fighter, last: Motion & { kind: 'jump' })
   jumpTo(world, f, ability, slot, prey ?? spot, ability.hunts ? prey : null, last.hops - 1);
 }
 
-export function castAbility(world: World, f: Fighter, ability: Ability, slot: Slot, angle: number, away: number): void {
+export function castAbility(world: World, f: Fighter, ability: Ability, slot: Part, angle: number, away: number): void {
   switch (ability.kind) {
     case 'shoot': {
       const count = ability.bullets ?? 1;
@@ -91,7 +91,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
     }
 
     case 'punch': {
-      const hit = () => world.swing(f, slot, angle, ability.range, ability.angle, ability.damage, ability.effects);
+      const hit = () => world.swing(f, slot, angle + (world.random() * 2 - 1) * (ability.wild ?? 0), ability.range, ability.angle, ability.damage, ability.effects);
       hit();
       for (let n = 1; n < (ability.hits ?? 1); n++) world.later(f, n * (ability.hitDelay ?? 0.12), hit);
       return;

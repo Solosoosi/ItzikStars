@@ -522,3 +522,27 @@ test('a hack takes a second, and then enemies have no super and no gadget for a 
   world.command(foe, superAttack(180));
   expect(foe.charge).toBeLessThan(1);
 });
+
+test('two attacks take turns, and both fill the super', () => {
+  const shot = { kind: 'shoot', name: '', description: '', damage: 100, range: 8, speed: 12, look: { shape: 'ball', color: '#ffffff' } } as const;
+  const { world, me, foe } = duel(OPEN, { attack: shot, secondAttack: { ...shot, damage: 200 } });
+  const lost: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const [hp, charge] = [foe.hp, me.charge];
+    world.command(me, attack(0));
+    run(world, 1);
+    lost.push(hp - foe.hp);
+    expect(me.charge).toBeGreaterThan(charge);
+  }
+  expect(lost).toEqual([100, 200, 100]);
+});
+
+test('wild punches do not all land', () => {
+  const wild = { kind: 'punch', name: '', description: '', damage: 10, range: 3, angle: 20, hits: 40, hitDelay: 0.04, wild: 90, color: '#ffffff' } as const;
+  const { world, me, foe } = duel(['........', '.1.2....', '........'], { attack: wild });
+  const hp = foe.hp;
+  world.command(me, attack(0));
+  run(world, 3);
+  expect(hp - foe.hp).toBeGreaterThan(50);
+  expect(hp - foe.hp).toBeLessThan(350);
+});

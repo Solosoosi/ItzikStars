@@ -23,8 +23,8 @@ import {
   type WirePool,
   type WireStructure,
 } from '../../../shared/protocol.ts';
-import type { GameEvent } from '../../../shared/sim/events.ts';
-import type { Slot } from '../../../shared/sim/fighter.ts';
+import type { GameEvent, Source } from '../../../shared/sim/events.ts';
+import { abilityOf, type Slot } from '../../../shared/sim/fighter.ts';
 import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
@@ -43,7 +43,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, starModel } from '../view/things.ts';
+import { boxModel, carriageModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, starModel, wheelModel, WHEELS } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -396,7 +396,10 @@ export class Game {
   }
 
   private abilityOf(slot: Slot): Ability {
-    return slot === 1 ? this.me.def.super : this.me.def.attack;
+    if (slot === 1) return this.me.def.super;
+    // What you just did yourself is not in the news from the room yet.
+    const waiting = this.now - this.early[0] < 0.6;
+    return abilityOf(this.me.def, this.me.has(Flag.Second) !== waiting ? 3 : 0);
   }
 
   private attack({ slot, aim }: Request): void {
@@ -424,6 +427,11 @@ export class Game {
     if (ability.kind === 'buff' && ability.hack) {
       this.coding.push({ view, left: ability.hack.typing, seconds: ability.hack.typing });
       this.noise('typing', view.x, view.y);
+    }
+    if (ability.kind === 'buff' && ability.rage && view.present) {
+      this.effects.rage(view.x, view.y);
+      this.noise('rage', view.x, view.y);
+      if (view === this.me) this.stage.bump(0.45);
     }
     const shout = shoutOf(view.def, ability);
     if (!shout || !view.present) return;
@@ -574,8 +582,8 @@ export class Game {
     if (jumpOf(view.def)?.hunts) this.particles.emit({ ...ring, shape: Shape.Area, param: 0.02, z: 0.035, size: 0.2, grow: size });
   }
 
-  private colorOf(def: BrawlerDef, slot: number): string {
-    const ability = slot === 0 ? def.attack : def.super;
+  private colorOf(def: BrawlerDef, slot: Source): string {
+    const ability = abilityOf(def, slot);
     return 'look' in ability ? ability.look.color : ability.color;
   }
 
@@ -584,9 +592,10 @@ export class Game {
     switch (event.t) {
       case 'fire': {
         const view = this.fighters[event.id];
-        const ability = event.slot === 1 ? view.def.super : view.def.attack;
-        const shown = view === this.me && this.now - this.early[event.slot] < 0.6;
-        if (shown) this.early[event.slot] = -9;
+        const ability = abilityOf(view.def, event.slot);
+        const slot = event.slot === 1 ? 1 : 0;
+        const shown = view === this.me && this.now - this.early[slot] < 0.6;
+        if (shown) this.early[slot] = -9;
         else {
           view.act(ability);
           this.perform(view, ability, event.a);
@@ -598,7 +607,7 @@ export class Game {
       }
       case 'swing': {
         const view = this.fighters[event.id];
-        const ability = event.slot === 1 ? view.def.super : view.def.attack;
+        const ability = abilityOf(view.def, event.slot);
         const spot = this.spotOf(event.id);
         if (spot && ability.kind === 'punch') effects.swing(spot.x, spot.y, toRad(event.a), ability.range, toRad(ability.angle), ability.color);
         return;
@@ -630,6 +639,12 @@ export class Game {
       }
       case 'boom': {
         const view = this.fighters[event.by];
+        const jump = abilityOf(view.def, event.src);
+        if (jump.kind === 'dash' && jump.flip) {
+          effects.touchdown(event.x, event.y, event.r, jump.color);
+          this.noise('kick', event.x, event.y, 0.7);
+          return;
+        }
         effects.boom(event.x, event.y, event.r, this.colorOf(view.def, event.src));
         const away = distance(event.x, event.y, this.me.x, this.me.y);
         stage.bump((0.35 + event.r * 0.18) * clamp(1.2 - away / 9, 0, 1));
@@ -651,7 +666,7 @@ export class Game {
         return;
       case 'buff': {
         const { def } = this.fighters[event.id];
-        const ability = event.slot === 1 ? def.super : def.attack;
+        const ability = abilityOf(def, event.slot);
         const spot = this.spotOf(event.id);
         if (spot && ability.kind === 'buff') effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
         return;
@@ -1005,6 +1020,19 @@ export class Game {
 
     for (const view of this.fighters) {
       if (!view.present || !view.has(Flag.Riding)) continue;
+      if (view.driving) {
+        const [ahead, side] = [Math.cos(view.heading), Math.sin(view.heading)];
+        const speed = Math.hypot(view.dx, view.dy);
+        // It shakes and nods like on a bumpy road.
+        const bump = speed > 1 ? Math.sin(now * 21) : 0;
+        this.batch('carriage', carriageModel, 0.03).put({ x: view.x, y: view.y, z: view.floor + 0.03 + Math.abs(bump) * 0.035, size: 1, heading: view.heading, roll: bump * 0.035 });
+        view.rolled += speed * dt;
+        for (const [x, z, size] of WHEELS) {
+          this.batch('wheel', wheelModel, 0.07).put({ x: view.x + ahead * z - side * x, y: view.y + side * z + ahead * x, z: view.floor + size, size, heading: view.heading, roll: view.rolled / size });
+        }
+        if (speed > 1 && Math.floor(view.rolled / 1.1) !== Math.floor((view.rolled - speed * dt) / 1.1)) this.noise('clop', view.x, view.y, 0.8);
+        continue;
+      }
       this.batch('scooter', scooterModel, 0.03).put({ x: view.x, y: view.y, z: view.floor, size: 1, heading: view.heading });
     }
     this.drawBall(dt, step);

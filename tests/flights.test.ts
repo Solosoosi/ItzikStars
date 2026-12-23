@@ -26,7 +26,7 @@ test('every bullet on the screen ends, whatever the frame rate', () => {
 
 test('knows what every attack and super looks like in the air', () => {
   for (const def of BRAWLERS) {
-    for (const [src, ability] of [[0, def.attack], [1, def.super]] as const) {
+    for (const [src, ability] of [[0, def.attack], [1, def.super], [3, def.secondAttack ?? def.attack]] as const) {
       if (ability.kind === 'shoot') expect(bulletOf(def, src)).toBe(ability);
       if (ability.kind === 'throw') expect(throwOf(def, src)).toBe(ability);
       if (ability.kind === 'summon') expect(bulletOf(def, 2)).toBe(ability.weapon);

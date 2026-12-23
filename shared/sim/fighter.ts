@@ -1,8 +1,13 @@
-import type { BrawlerDef, DashAbility, HitEffects } from '../brawlers/types.ts';
+import type { Ability, BrawlerDef, DashAbility, HitEffects } from '../brawlers/types.ts';
 import { HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
 
 /** 0 is the normal attack, 1 is the super. */
 export type Slot = 0 | 1;
+
+/** An ability of a brawler: attack, super, or 3 for the attack that takes turns with the first one. */
+export type Part = Slot | 3;
+
+export const abilityOf = (def: BrawlerDef, part: Part | 2): Ability => (part === 0 ? def.attack : part === 3 ? (def.secondAttack ?? def.attack) : def.super);
 
 export interface Fire {
   slot: Slot;
@@ -26,8 +31,8 @@ export interface Command {
 /** Movement that the player does not control. */
 export type Motion =
   | { kind: 'push'; dx: number; dy: number; until: number }
-  | { kind: 'dash'; dx: number; dy: number; until: number; ability: DashAbility; slot: Slot; hit: Set<number> }
-  | { kind: 'hug'; target: Fighter; until: number; next: number; left: number; ability: DashAbility; slot: Slot }
+  | { kind: 'dash'; dx: number; dy: number; until: number; ability: DashAbility; slot: Part; hit: Set<number> }
+  | { kind: 'hug'; target: Fighter; until: number; next: number; left: number; ability: DashAbility; slot: Part }
   | {
       kind: 'jump';
       fromX: number;
@@ -37,7 +42,7 @@ export type Motion =
       start: number;
       until: number;
       ability: DashAbility;
-      slot: Slot;
+      slot: Part;
       /** Whoever this jump follows until shortly before it comes down. */
       prey: Fighter | null;
       /** How many more jumps come after this one, and where the player steers them (-1: nowhere). */
@@ -98,12 +103,14 @@ export interface Fighter {
   /** Hits harder and attacks faster. Both are shares: 0.3 is 30% more. */
   pump: { damage: number; rate: number; until: number } | null;
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
+  /** The attack that comes next, for those who have two. */
+  next: 0 | 3;
   /** No super and no gadget until then. */
   hackedUntil: number;
   /** Walks on top of walls until then. */
   climbUntil: number;
   /** On a scooter. `hit` says when each enemy can be run over again. */
-  ride: { damage: number; effects?: HitEffects; slot: Slot; until: number; hit: Map<number, number> } | null;
+  ride: { damage: number; effects?: HitEffects; slot: Part; until: number; hit: Map<number, number> } | null;
   motion: Motion | null;
   lastHurt: number;
   lastAttack: number;
@@ -144,6 +151,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     guard: null,
     pump: null,
     burn: null,
+    next: 0,
     hackedUntil: 0,
     climbUntil: 0,
     ride: null,

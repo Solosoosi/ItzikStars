@@ -2,7 +2,7 @@
 // power boxes, turrets and pets.
 
 import { type BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { ball, block, cutOut, darker, lighter, pill, Sculpture, tube } from './sculpt.ts';
+import { ball, block, cone, cutOut, darker, lighter, pill, Sculpture, tube } from './sculpt.ts';
 
 const starPoints = (radius: number, inner: number): [number, number][] =>
   Array.from({ length: 10 }, (_, i) => {
@@ -40,6 +40,58 @@ export function boxModel(): BufferGeometry {
     box.add(0, cutOut(BOLT, 0.05, 0.015), '#ffd84a', { at: [Math.sin(r) * 0.45, 0.44, Math.cos(r) * 0.45], turn: [0, angle, 0], size: 0.8 });
   }
   return box.add(0, cutOut(BOLT, 0.04, 0.015), '#ffd84a', { at: [0, 0.91, 0], turn: [-90, 0, 0], size: 0.85 }).build();
+}
+
+/** A carriage with a wooden horse in front. The driver looks out of the roof. The wheels are extra, because they turn. */
+export function carriageModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [paint, gold, wood] = ['#2fa89a', '#ffc93c', '#9a5b2c'];
+  model.add(0, block(0.94, 0.56, 1, 0.13), paint, { at: [0, 0.68, -0.12], shine: 0.5 });
+  model.add(0, block(0.74, 0.2, 0.8, 0.09), darker(paint, 0.25), { at: [0, 0.36, -0.12] });
+  model.add(0, block(1, 0.07, 1.06, 0.03), gold, { at: [0, 0.96, -0.12], shine: 0.8 });
+  model.add(0, block(0.98, 0.05, 1.04, 0.02), gold, { at: [0, 0.44, -0.12], shine: 0.8 });
+  model.add(0, block(0.8, 0.02, 0.86, 0.008), '#a3203c', { at: [0, 0.995, -0.12] });
+  for (const side of [-1, 1]) {
+    // A door with a window and a golden knob.
+    model.add(0, block(0.03, 0.32, 0.42, 0.012), gold, { at: [side * 0.468, 0.75, -0.14], shine: 0.8 });
+    model.add(0, block(0.03, 0.25, 0.35, 0.012), '#2b2148', { at: [side * 0.476, 0.75, -0.14], shine: 0.9 });
+    model.add(0, block(0.03, 0.22, 0.09, 0.012), '#e5484d', { at: [side * 0.484, 0.755, 0], turn: [8, 0, 0] });
+    model.add(0, block(0.03, 0.22, 0.09, 0.012), '#e5484d', { at: [side * 0.484, 0.755, -0.28], turn: [-8, 0, 0] });
+    model.add(0, ball(0.03, 8), gold, { at: [side * 0.49, 0.53, 0.02], shine: 0.9 });
+    // A lantern on every corner in front.
+    model.add(0, tube(0.045, 0.06, 0.13, 8), '#fff3c4', { at: [side * 0.46, 0.8, 0.42], shine: 0.9 });
+    model.add(0, cone(0.075, 0.08, 8), gold, { at: [side * 0.46, 0.9, 0.42], shine: 0.8 });
+  }
+  // The window at the back.
+  model.add(0, block(0.42, 0.28, 0.03, 0.012), gold, { at: [0, 0.75, -0.625], shine: 0.8 });
+  model.add(0, block(0.35, 0.21, 0.03, 0.012), '#2b2148', { at: [0, 0.75, -0.633], shine: 0.9 });
+  // The horse: neck, head, ears, mane and a golden bridle.
+  model.add(0, block(0.12, 0.09, 0.5, 0.03), darker(wood, 0.2), { at: [0, 0.4, 0.5] });
+  model.add(0, pill(0.15, 0.36), wood, { at: [0, 0.68, 0.6], turn: [24, 0, 0], size: [0.85, 1, 1.15] });
+  model.add(0, pill(0.125, 0.22), lighter(wood, 0.08), { at: [0, 0.93, 0.82], turn: [68, 0, 0], size: [0.95, 1, 1] });
+  model.add(0, ball(0.115, 12), '#f0d3a8', { at: [0, 0.86, 0.98], size: [1, 0.9, 0.9] });
+  for (const side of [-1, 1]) {
+    model.add(0, cone(0.05, 0.15, 8), wood, { at: [side * 0.075, 1.13, 0.68], turn: [-8, 0, side * -10] });
+    model.add(0, ball(0.035, 8), '#1b1430', { at: [side * 0.115, 0.98, 0.79], shine: 1 });
+    model.add(0, ball(0.017, 6), '#1b1430', { at: [side * 0.05, 0.89, 1.075] });
+    model.add(0, block(0.02, 0.03, 0.34, 0.008), gold, { at: [side * 0.128, 0.87, 0.74], turn: [20, 0, 0], shine: 0.8 });
+  }
+  model.add(0, tube(0.128, 0.128, 0.035, 16), gold, { at: [0, 0.895, 0.9], turn: [68, 0, 0], shine: 0.8 });
+  for (const [y, z, size] of [[1.12, 0.74, 0.07], [1.08, 0.6, 0.095], [0.95, 0.5, 0.1], [0.8, 0.44, 0.1], [0.66, 0.4, 0.09]]) model.add(0, ball(size, 10), '#f4e9d2', { at: [0, y, z], size: [0.7, 1, 1] });
+  return model.build();
+}
+
+/** Where the wheels of the carriage are: to the side, forward, and how big. */
+export const WHEELS = [[-0.46, -0.48, 0.32], [0.46, -0.48, 0.32], [-0.44, 0.32, 0.24], [0.44, 0.32, 0.24]] as const;
+
+/** One wheel, 1 high in the middle. It turns around the side axis. */
+export function wheelModel(): BufferGeometry {
+  const model = new Sculpture();
+  model.add(0, tube(1, 1, 0.26, 24), '#5b3418', { turn: [0, 0, 90] });
+  model.add(0, tube(0.8, 0.8, 0.28, 24), '#2b1a30', { turn: [0, 0, 90] });
+  for (const turn of [0, 45, 90, 135]) model.add(0, block(0.31, 1.62, 0.17, 0.04), '#ffc93c', { turn: [turn, 0, 0] });
+  model.add(0, tube(0.26, 0.26, 0.42, 14), '#e5484d', { turn: [0, 0, 90], shine: 0.7 });
+  return model.build();
 }
 
 /** A scooter for grown-up kids. It looks along +z, like everything else. */

@@ -69,6 +69,11 @@ export type ProjectileShape =
   | 'water'
   /** A computer, for `hack`. */
   | 'laptop'
+  /** A slimy green ball. */
+  | 'snot'
+  /** Rolls on the floor. */
+  | 'barrel'
+  | 'dumbbell'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -127,6 +132,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   burstDelay?: number;
   /** Something to hold only while shooting this. */
   holds?: ProjectileLook;
+  /** Where it comes from. Usually the hands. For `behind` they turn around first. */
+  from?: 'nose' | 'behind';
   /** So many shots out of 100 fly somewhere else, just like that. */
   misses?: number;
 }
@@ -178,6 +185,8 @@ export interface PunchAbility extends AbilityText {
   hits?: number;
   /** Seconds between those hits. Default 0.12. */
   hitDelay?: number;
+  /** Terrible technique: every hit goes up to this many degrees to the wrong side. */
+  wild?: number;
   effects?: HitEffects;
   color: Color;
 }
@@ -200,6 +209,10 @@ export interface DashAbility extends AbilityText {
   hops?: number;
   /** A jump that turns around in the air and comes down sitting. */
   sits?: boolean;
+  /** A jump with a somersault, backwards. */
+  flip?: boolean;
+  /** Flies head first and turns around and around, like a screw going into a wall. */
+  drill?: boolean;
   /** Flies feet first and kicks with both legs instead of running. */
   kick?: boolean;
   /** Holds on to the first enemy it reaches and hugs them hard. `damage` is for all squeezes together. */
@@ -224,12 +237,14 @@ export interface BuffAbility extends AbilityText {
   speed?: { percent: number; seconds: number };
   /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. */
   pump?: { damage: number; rate: number; seconds: number };
+  /** Gets red with anger for as long as `pump` lasts. */
+  rage?: boolean;
   /** Types for `typing` seconds. After that no enemy can use supers and gadgets for `seconds`. */
   hack?: { typing: number; seconds: number; look: ProjectileLook };
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
-  /** Rides a scooter as long as `speed` lasts, and runs over everybody in the way. */
-  ride?: { damage: number; effects?: HitEffects };
+  /** Rides a scooter, or turns into a carriage, as long as `speed` lasts. Runs over everybody in the way. */
+  ride?: { damage: number; effects?: HitEffects; as?: 'carriage' };
   color: Color;
 }
 
@@ -500,6 +515,8 @@ export interface BrawlerDef {
   /** Seconds to get one attack back. Fast is 1, normal is 1.6, slow is 2.2. */
   reload: number;
   attack: Ability;
+  /** Takes turns with `attack`: first that one, then this one, and so on. */
+  secondAttack?: Ability;
   super: SuperAbility;
   gadget?: Gadget;
   look: Look;
