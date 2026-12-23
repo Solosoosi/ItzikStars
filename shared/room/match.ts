@@ -81,6 +81,11 @@ export class Match {
     return this.world.rules.result !== null;
   }
 
+  /** Knocked out in a mode where nobody comes back. */
+  isOut(id: number): boolean {
+    return this.world.mode.respawn === null && !this.world.fighters[id].alive;
+  }
+
   /** Queues what a player pressed. Called whenever their messages arrive. */
   receive(id: number, commands: WireCommand[]): void {
     const player = this.players[id];

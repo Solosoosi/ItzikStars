@@ -24,6 +24,10 @@ const SOLO_PLAYERS = 8;
 const PUBLIC_WAIT = 7;
 /** How long the arena stays visible behind the "Victory!" sign. */
 const CURTAIN = 3;
+/** When only bots are left in the match, it is decided quickly after this many seconds. */
+const LONELY = 3;
+/** Game steps per normal step during such a quick finish. */
+const RUSH = 40;
 const EMOTE_PAUSE = ticks(1.5);
 
 const BOT_NAMES = [
@@ -61,6 +65,8 @@ export class Room {
   /** Counts game steps, for the waiting time and emotes. */
   private clock = 0;
   private startsAt = -1;
+  /** For how many steps nobody in this room has been part of the match. */
+  private lonely = 0;
   private readonly random: () => number;
 
   constructor(options: { code: string; kind: RoomView['kind']; setup?: Partial<Setup>; random?: () => number }) {
@@ -249,6 +255,7 @@ export class Room {
       seed: Math.floor(this.random() * 2 ** 31),
     });
     this.curtain = 0;
+    this.lonely = 0;
     this.tellEveryone();
     for (const m of people) m.send({ t: 'match', match: this.match.viewFor(m.fighter) });
   }
@@ -266,16 +273,22 @@ export class Room {
       return;
     }
 
-    const wasOver = this.match.over;
-    this.match.step();
-    for (const m of this.members) {
-      if (m.online && m.fighter >= 0) m.send(this.match.snapshotFor(m.fighter));
+    const { match } = this;
+    const wasOver = match.over;
+    match.step();
+    this.lonely = this.members.some((m) => m.fighter >= 0 && !match.isOut(m.fighter)) ? 0 : this.lonely + 1;
+    if (!wasOver && this.lonely > ticks(LONELY)) {
+      for (let i = 0; i < RUSH && !match.over; i++) match.step();
+    } else {
+      for (const m of this.members) {
+        if (m.online && m.fighter >= 0) m.send(match.snapshotFor(m.fighter));
+      }
     }
-    if (!this.match.over) return;
+    if (!match.over) return;
     if (!wasOver) {
       this.curtain = this.clock + ticks(CURTAIN);
       for (const m of this.members) {
-        if (m.online && m.fighter >= 0) m.send({ t: 'end', results: this.match.resultsFor(m.fighter) });
+        if (m.online && m.fighter >= 0) m.send({ t: 'end', results: match.resultsFor(m.fighter) });
       }
     } else if (this.clock >= this.curtain) this.finish();
   }

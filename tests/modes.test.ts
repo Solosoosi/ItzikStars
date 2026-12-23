@@ -4,8 +4,9 @@ import { ticks } from '../shared/config.ts';
 import { mapsFor } from '../shared/maps/index.ts';
 import { findMode, MODES } from '../shared/modes/index.ts';
 import type { ModeId } from '../shared/modes/types.ts';
-import { Flag } from '../shared/protocol.ts';
+import { Flag, type ServerMessage } from '../shared/protocol.ts';
 import { Match, type Seat } from '../shared/room/match.ts';
+import { Room } from '../shared/room/room.ts';
 
 function start(modeId: ModeId, players: number, bots = false): Match {
   const mode = findMode(modeId);
@@ -178,3 +179,20 @@ test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.
     }
   },
 );
+
+test('a match with only bots left is decided quickly', () => {
+  const inbox: ServerMessage[] = [];
+  const room = new Room({ code: '1', kind: 'solo', setup: { mode: 'showdown' }, random: () => 0.4 });
+  room.join({ id: 'me', name: 'Me', brawler: 'boomer', send: (m) => inbox.push(m) });
+  room.handle('me', { t: 'start' });
+  // Standing still in the open ends badly sooner or later.
+  let steps = 0;
+  const out = () => inbox.some((m) => m.t === 's' && m.e?.some((e) => e.t === 'ko' && e.id === 0));
+  while (!out() && steps++ < ticks(300)) room.step();
+  expect(out()).toBe(true);
+  let more = 0;
+  while (!inbox.some((m) => m.t === 'end') && more++ < ticks(60)) room.step();
+  expect(more).toBeLessThan(ticks(12));
+  const end = inbox.findLast((m) => m.t === 'end');
+  expect(end?.t === 'end' && end.results.rows[0].place).toBeGreaterThan(1);
+});

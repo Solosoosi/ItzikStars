@@ -379,6 +379,22 @@
 
 .comeback:empty { display: none; }
 
+.watching {
+  position: absolute;
+  left: 50%;
+  bottom: calc(1rem + var(--bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.9rem;
+  border-radius: 2rem;
+  background: rgb(27 20 48 / 0.78);
+  color: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .alarm {
   position: absolute;
   inset: 0;

@@ -19,6 +19,7 @@ export class Hud {
   private readonly feedList = el('div', { class: 'feed' });
   private readonly banner = el('div', { class: 'banner', attrs: { 'aria-live': 'polite' } });
   private readonly back = el('div', { class: 'comeback' });
+  private readonly eyes = el('div', { class: 'watching' });
   private readonly clock = el('div', { class: 'clock' });
   private readonly mine = el('b');
   private readonly theirs = el('b');
@@ -32,6 +33,7 @@ export class Hud {
   private readonly onHold: (mine: boolean) => void;
   private lastHolder = -1;
   private lastBack = '';
+  private watched: PlayerView | null = null;
 
   constructor(options: {
     match: MatchView;
@@ -70,7 +72,7 @@ export class Hud {
         }),
       );
     }
-    this.signal.hidden = true;
+    this.signal.hidden = this.eyes.hidden = true;
     this.node.append(
       this.alarm,
       board,
@@ -78,6 +80,7 @@ export class Hud {
       this.feedList,
       this.banner,
       this.back,
+      this.eyes,
       el('button', { class: 'round exit', tap: options.leave, attrs: { 'aria-label': 'Leave the match' } }, icon('door')),
       el(
         'button',
@@ -145,6 +148,14 @@ export class Hud {
     if (text + small === this.lastBack) return;
     this.lastBack = text + small;
     this.back.replaceChildren(...(text ? [el('small', { text: small }), el('b', { text })] : []));
+  }
+
+  /** Shows who you are watching after you are out. */
+  watching(player: PlayerView | null): void {
+    if (player === this.watched) return;
+    this.watched = player;
+    this.eyes.hidden = !player;
+    this.eyes.replaceChildren(...(player ? ['Watching', this.person(player)] : []));
   }
 
   hurt(): void {

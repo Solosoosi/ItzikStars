@@ -99,6 +99,11 @@ export class Flights {
     });
   }
 
+  /** How many bullets are in the air. */
+  get count(): number {
+    return this.bullets.size;
+  }
+
   /** Takes a bullet away. Returns what it was, for the splash. */
   stop(id: number): Bullet | null {
     const bullet = this.bullets.get(id);
@@ -110,7 +115,8 @@ export class Flights {
     for (const batch of this.batches.values()) batch.begin();
     for (const [id, b] of this.bullets) {
       this.move(b, dt);
-      if (b.left <= 0 || b.stuck > 0.4) {
+      // Not exactly 0: adding up many small steps leaves a tiny rest.
+      if (b.left < 0.001 || b.stuck > 0.4) {
         this.bullets.delete(id);
         this.particles.emit({ shape: Shape.Puff, x: b.x, y: b.y, z: HAND, size: 0.12, grow: 0.02, color: b.spec.look.color, life: 0.16 });
         continue;

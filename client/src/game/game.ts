@@ -122,6 +122,8 @@ export class Game {
   private watching: FighterView | null = null;
   private wasReady = false;
   private numbers = new Map<number, Tally>();
+  /** Players still in, in a match without teams. */
+  private left = 0;
 
   constructor(options: GameOptions) {
     const { match, screen } = options;
@@ -216,6 +218,7 @@ export class Game {
     }
     if (s.m) {
       this.hud.state(s.m);
+      this.left = s.m.score[0];
       this.arena.setSafeZone(s.m.safe);
     }
     for (const event of s.e ?? []) this.react(event);
@@ -254,6 +257,7 @@ export class Game {
     this.controls.letGo();
     this.aimView.hide();
     this.hud.comeback('');
+    this.hud.watching(null);
     const { winner } = results;
     const mine = this.me.player.team === winner;
     for (const view of this.fighters) view.cheering = winner >= 0 && view.player.team === winner;
@@ -588,7 +592,9 @@ export class Game {
       this.controls.dropAim();
       this.stage.bump(0.8);
       this.options.sound.play('defeated');
-      if (this.mode.respawn === null) this.hud.say("You're out!", { small: by ? `${by.player.name} got you` : 'The storm got you', tone: 'bad', seconds: 2.6 });
+      if (this.mode.respawn === null) {
+        this.hud.say(`You came ${ordinal(this.left + 1)}`, { small: by ? `${by.player.name} got you` : 'The storm got you', tone: 'bad', seconds: 2.6 });
+      }
     } else if (event.by === this.match.you) {
       this.hud.say('Knockout!', { tone: 'good', seconds: 1 });
       this.stage.bump(0.3);
@@ -676,6 +682,7 @@ export class Game {
     const { me } = this;
     if (me.alive) {
       this.watching = null;
+      this.hud.watching(null);
       this.hud.comeback('');
       this.stage.follow(me.x, me.y, dt);
       return;
@@ -691,6 +698,7 @@ export class Game {
     if (this.now - this.diedAt > 1.4 && !this.watching?.present) {
       const killer = this.fighters[this.knockedBy];
       this.watching = killer?.present ? killer : (this.fighters.find((f) => f.present) ?? null);
+      this.hud.watching(this.results ? null : (this.watching?.player ?? null));
     }
     const target = this.watching ?? me;
     this.stage.follow(target.x, target.y, dt);
