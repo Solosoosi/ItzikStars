@@ -48,6 +48,11 @@ async function until(code: string, seconds: number): Promise<boolean> {
   return false;
 }
 
+/** Safari cannot be touched in every way in every version. The first one that works on an empty page is used. */
+type Way = 'element' | 'touch' | 'mouse';
+let tapping: Way = 'element';
+let holding: 'touch' | 'mouse' = 'touch';
+
 /** One finger on the screen. Without `up` it stays there. */
 async function finger(x: number, y: number, dx = 0, dy = 0, up = true): Promise<void> {
   const at = (px: number, py: number, duration: number) => ({ type: 'pointerMove', duration, x: Math.round(px), y: Math.round(py) });
@@ -56,14 +61,20 @@ async function finger(x: number, y: number, dx = 0, dy = 0, up = true): Promise<
       {
         type: 'pointer',
         id: 'finger',
-        parameters: { pointerType: 'touch' },
+        parameters: { pointerType: holding },
         actions: [at(x, y, 0), { type: 'pointerDown', button: 0 }, at(x + dx, y + dy, 200), ...(up ? [{ type: 'pointerUp', button: 0 }] : [])],
       },
     ],
   });
 }
 
-async function tap(selector: string): Promise<void> {
+async function tap(selector: string, way = tapping): Promise<void> {
+  if (way === 'element') {
+    const found = await driver<Record<string, string>>('POST', '/element', { using: 'css selector', value: selector });
+    await driver('POST', `/element/${Object.values(found)[0]}/click`, {});
+    return;
+  }
+  holding = way;
   const [x, y] = await ask<[number, number]>(`(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; })()`);
   await finger(x, y);
 }
@@ -73,10 +84,36 @@ async function press(selector: string, code: string): Promise<boolean> {
   for (let i = 0; i < 5; i++) {
     // The button may be gone because the tap before worked after all.
     await tap(selector).catch(() => {});
-    if (await until(code, 12)) return true;
-    console.log(`      tapping ${selector} again`);
+    if (await until(code, 8)) return true;
+    console.log(`      tapping ${selector} again. The page felt: ${await felt().catch(String)}`);
   }
   return false;
+}
+
+/** Writes down everything a finger does in the page. */
+const FEEL = `(() => {
+  window.felt = [];
+  for (const kind of ['touchstart', 'touchend', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click'])
+    addEventListener(kind, (e) => window.felt.at(-1) !== kind && window.felt.push(kind), { capture: true, passive: true });
+})()`;
+const felt = () => ask<string>("(window.felt ?? []).splice(0).join(' ') || 'nothing'");
+
+/** Tries the fingers on an empty page. So a tap that gets lost there is not the fault of the game. */
+async function warmUp(): Promise<void> {
+  await driver('POST', '/url', { url: `${SITE}health` });
+  await ask(`(() => { document.body.innerHTML = '<button style="position:fixed;left:60px;top:200px;width:200px;height:160px">Tap</button>'; document.querySelector('button').onclick = () => (window.tapped = true); })()`);
+  await ask(FEEL);
+  const works: Way[] = [];
+  for (const way of ['element', 'touch', 'mouse'] as const) {
+    await ask('void (window.tapped = false)');
+    const problem = await tap('button', way).then(() => '', (error) => String(error).slice(0, 200));
+    if (await until('window.tapped', 5)) works.push(way);
+    console.log(`      an empty page and ${way}: ${await felt()} ${problem}`);
+    if (way !== 'element') await driver('DELETE', '/actions').catch((error) => console.log('      letting go:', String(error).slice(0, 200)));
+  }
+  tapping = works[0] ?? 'element';
+  holding = works.includes('touch') || !works.includes('mouse') ? 'touch' : 'mouse';
+  check('taps arrive on an empty page', works.length > 0, works.join());
 }
 
 /** Buttons that stick out of the part of the page you can see. */
@@ -88,6 +125,7 @@ const outside = `[...document.querySelectorAll('.screen button, .screen input, .
 async function tour(shape: string): Promise<void> {
   await driver('POST', '/url', { url: SITE });
   check(`${shape}: the game starts`, await until('document.body.dataset.ready', 60));
+  await ask(FEEL);
   await pause(2);
   console.log('     ', await ask('[innerWidth, innerHeight, devicePixelRatio].join(" × ")'));
   picture(`${shape}-1-start`);
@@ -110,10 +148,12 @@ async function tour(shape: string): Promise<void> {
   const [w, h] = await ask<[number, number]>('[innerWidth, innerHeight]');
   await finger(w * 0.2, h * 0.75, 0, -40, false);
   check(`${shape}: the left thumb walks`, await until("document.querySelector('.walk.held')", 10));
+  console.log('      the page felt:', await felt());
   picture(`${shape}-4-match`);
   await driver('DELETE', '/actions');
   await finger(w * 0.8, h * 0.75, 0, -40, false);
   check(`${shape}: the right thumb aims`, await until("document.querySelector('.attack.held')", 10));
+  console.log('      the page felt:', await felt());
   picture(`${shape}-5-aim`);
   await driver('DELETE', '/actions');
   check(`${shape}: the page did not move or zoom`, await ask('scrollX === 0 && scrollY === 0 && visualViewport.scale === 1'), await ask('[scrollX, scrollY, visualViewport.scale].join()'));
@@ -180,6 +220,7 @@ const safari = spawn('safaridriver', ['-p', String(DRIVER_PORT)], { stdio: 'inhe
 safari.on('exit', (code) => console.log('      safaridriver stopped', code ?? ''));
 try {
   await open();
+  await warmUp();
   await round('upright');
   if (turn()) {
     await pause(3);
