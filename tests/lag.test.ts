@@ -57,7 +57,7 @@ function run(lagMs: number, jitterMs: number, mapId = 'star-square', seconds = 2
   const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'knockout', map: mapId, bots: 'off', size: 1 }, random });
   const speed = SPEEDS.normal;
   // On ice you go on when you let go.
-  const icy = mapId === 'frozen-lake';
+  const icy = mapId === 'thin-ice';
 
   const people = ['a', 'b'].map((id, i) => {
     const down = new Wire<ServerMessage>(lag);
@@ -149,7 +149,7 @@ describe('online play feels smooth', () => {
   });
 
   test('also on ice', () => {
-    const report = run(45, 25, 'frozen-lake');
+    const report = run(45, 25, 'thin-ice');
     expect(report.walked).toBeGreaterThan(15);
     expect(report.ownGap).toBeLessThan(0.3);
     expect(report.ownJump).toBeLessThan(0.05);

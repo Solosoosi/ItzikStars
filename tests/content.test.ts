@@ -157,6 +157,13 @@ describe.each(MAPS.map((m) => [m.name, m] as const))('map %s', (_, map) => {
   });
 });
 
+test('no two maps share an id or a name', () => {
+  // Rooms only say the id, and every screen looks up the map by itself.
+  for (const names of [MAPS.map((m) => m.id), MAPS.map((m) => m.name), MAPS.map((m) => m.hebrew)]) {
+    expect(names.filter((name, i) => name !== undefined && names.indexOf(name) !== i)).toEqual([]);
+  }
+});
+
 test('every mode has a map', () => {
   for (const mode of MODES) expect(mapsFor(mode.id).length, `${mode.name} has no map`).toBeGreaterThan(0);
 });

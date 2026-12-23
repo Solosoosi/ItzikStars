@@ -922,9 +922,9 @@ const SOURCES: MapSource[] = [
     ],
   },
   {
-    id: 'frozen-lake',
-    name: 'Frozen Lake',
-    hebrew: 'האגם הקפוא',
+    id: 'thin-ice',
+    name: 'Thin Ice',
+    hebrew: 'קרח דק',
     theme: 'snow',
     modes: ['starGrab', 'knockout'],
     mirror: 'turn',
