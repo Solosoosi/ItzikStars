@@ -159,7 +159,7 @@ const PARTS: Part[] = [
     view: 'person',
     shots: all<ExtraStyle>({
       backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', beads: '#1d1a24', belt: '#ffc93c', strap: '#1f1f27', watch: '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c',
-      braces: '#ffc93c', barefoot: '#ffc93c',
+      braces: '#ffc93c', barefoot: '#ffc93c', boots: '#ffc93c', wraps: '#ffc93c', steam: '#ffc93c', stars: '#ffc93c',
     }).map(([extra, extrasColor]) => ({
       name: extra,
       look: { ...plain, item: DOWN, extras: [extra], extrasColor, ...(extra === 'braces' && { face: 'grin' }) },

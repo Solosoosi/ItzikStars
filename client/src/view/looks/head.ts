@@ -2,11 +2,11 @@
 
 import { type ColorRepresentation, Vector3 } from 'three';
 import type { FaceStyle, HatStyle, Look } from '../../../../shared/brawlers/types.ts';
-import { ball, bend, block, darker, ease, flip, lighter, mix, type Placement, type Rib, ribbon, ring, sheet, shell, steps, sweep, type Triple } from '../sculpt.ts';
+import { ball, bend, block, cone, darker, ease, flip, lighter, mix, type Placement, type Rib, ribbon, ring, sheet, shell, steps, sweep, type Triple } from '../sculpt.ts';
 import { buildHair, bulkOf } from './hair.ts';
 import { buildHat } from './hats.ts';
 import { Bone, type Body, HEAD } from './parts.ts';
-import { EYE_X, EYE_Y, type Skull, skinOf, skullOf } from './skull.ts';
+import { EYE_Y, type Skull, skinOf, skullOf } from './skull.ts';
 
 const R = HEAD;
 const INK = '#241a2e';
@@ -43,11 +43,37 @@ export function buildHead(body: Body): void {
   if (look.hair) buildHair(look.hair.style, skull, look.hair.color, look.hair.tips, under ?? null, put);
   buildBeard(body, skull, put);
   buildGlasses(body, skull, put);
+  buildHalo(look, skull, put);
   if (look.hat) buildHat(look.hat, look.hair && under === undefined ? bulkOf(look.hair.style) : 1.03, put);
 }
 
+/** Things that move around the head by themselves. */
+function buildHalo(look: Look, skull: Skull, put: Put): void {
+  if (look.extras?.includes('steam')) {
+    for (const side of [-1, 1]) {
+      const at = skull.bare(new Vector3(side, -0.02, -0.06).normalize());
+      for (const [x, y, z, size] of [[0.07, 0.005, 0, 0.03], [0.105, 0.015, 0.01, 0.043], [0.155, 0.032, -0.01, 0.06], [0.22, 0.06, 0.015, 0.078], [0.2, 0.12, -0.02, 0.058], [0.285, 0.115, -0.015, 0.066], [0.26, 0.17, 0.02, 0.052]]) {
+        put(ball(size), '#ffffff', { at: [at.x + side * (x + 0.045), at.y + y, at.z + z], shine: 0, shade: 0.24, line: 0.6 }, Bone.Halo);
+      }
+    }
+  }
+  if (look.extras?.includes('stars')) {
+    for (let i = 0; i < 4; i++) {
+      const angle = (i / 4) * Math.PI * 2;
+      const [x, z] = [Math.sin(angle) * R * 1.75, Math.cos(angle) * R * 1.75];
+      const y = R * 0.95 + (i % 2) * 0.05;
+      for (let k = 0; k < 5; k++) {
+        const turn = (k / 5) * Math.PI * 2;
+        const [dx, dy] = [Math.sin(turn) * 0.036, Math.cos(turn) * 0.036];
+        put(cone(0.029, 0.062, 4), '#ffd23f', { at: [x + Math.cos(angle) * dx, y + dy, z - Math.sin(angle) * dx], turn: [0, (angle * 180) / Math.PI, (-turn * 180) / Math.PI], size: [1, 1, 0.6], shine: 0.8 }, Bone.Halo);
+      }
+      put(ball(0.03), '#ffd23f', { at: [x, y, z], turn: [0, (angle * 180) / Math.PI, 0], size: [1, 1, 0.6], shine: 0.8, line: 0 }, Bone.Halo);
+    }
+  }
+}
+
 function buildEars(look: Look, skull: Skull, put: Put): void {
-  const size = 1 + (look.head?.ears ?? 0) * 0.22;
+  const size = 1 + (look.head?.ears ?? 0) * 0.42;
   const skin = mix(look.skin, '#ff5a45', 0.08);
   for (const side of [-1, 1]) {
     const at = skull.bare(new Vector3(side * 0.99, -0.03, -0.06).normalize());
@@ -71,7 +97,7 @@ interface Mood {
   brow: number;
   tilt: number;
   bow: number;
-  mouth: 'laugh' | 'open' | 'teeth' | 'goofy' | 'smile' | 'smirk' | 'calm' | 'pout' | 'frown' | 'round';
+  mouth: 'laugh' | 'open' | 'teeth' | 'goofy' | 'smile' | 'smirk' | 'calm' | 'pout' | 'frown' | 'grit' | 'round';
 }
 
 const MOODS: Record<FaceStyle, Mood> = {
@@ -84,7 +110,7 @@ const MOODS: Record<FaceStyle, Mood> = {
   proud: { top: 0.42, low: 0.14, slant: -0.03, brow: 0.05, tilt: 2, bow: 1, mouth: 'calm' },
   pout: { top: 0.58, low: 0.1, slant: 0.1, brow: -0.035, tilt: 11, bow: 0.6, mouth: 'pout' },
   grumpy: { top: 0.74, low: 0.06, slant: 0.22, brow: -0.045, tilt: 17, bow: 0.35, mouth: 'frown' },
-  angry: { top: 0.66, low: 0.14, slant: 0.32, brow: -0.055, tilt: 24, bow: 0.3, mouth: 'frown' },
+  angry: { top: 0.72, low: 0.16, slant: 0.42, brow: -0.06, tilt: 27, bow: 0.25, mouth: 'grit' },
   sleepy: { top: 0.26, low: 0.1, slant: -0.12, brow: 0.05, tilt: -9, bow: 0.9, mouth: 'calm' },
   surprised: { top: 1.2, low: 0, slant: 0, brow: 0.13, tilt: -7, bow: 1.4, mouth: 'round' },
 };
@@ -92,13 +118,13 @@ const MOODS: Record<FaceStyle, Mood> = {
 function buildFace(body: Body, skull: Skull, put: Put): void {
   const { look, model } = body;
   const mood = MOODS[look.face ?? 'happy'];
-  const { eyes: eyeSize = 0, brows = 0, browHigh = 0 } = look.head ?? {};
-  const big = 0.0745 * (1 + eyeSize * 0.2);
+  const { eyes: eyeSize = 0, brows = 0, browHigh = 0, odd = 0 } = look.head ?? {};
   const lid = mix(look.skin, '#b0503a', 0.12);
   const browColor = look.hair ? darker(look.hair.color, 0.28) : darker(look.skin, 0.62);
 
   for (const side of [-1, 1]) {
-    const at = skull.face(side * EYE_X, EYE_Y);
+    const big = 0.0745 * (1 + eyeSize * 0.3) * (1 + side * odd * 0.24);
+    const at = skull.face(side * skull.eyeX, EYE_Y);
     const turn: Triple = [-6, side * 17, 0];
     /** Everything of an eye turns around its middle, which lies inside the head. */
     const inner = new Vector3(at.x - side * 0.008, at.y, at.z - big * 0.32);
@@ -144,17 +170,17 @@ function buildFace(body: Body, skull: Skull, put: Put): void {
     // Eyebrows do most of the acting.
     const count = steps(9, 5);
     const ribs: Rib[] = [];
-    const thick = 0.0235 * (1 + brows * 0.5);
+    const thick = 0.0235 * Math.max(0.35, 1 + brows * 0.85);
     const turned = (mood.tilt * Math.PI) / 180;
     for (let i = 0; i <= count; i++) {
       const t = i / count;
       // From the nose to the temple.
       const along = (t - 0.42) * 0.5;
-      const x = EYE_X + 0.0 + along * Math.cos(turned);
-      const y = EYE_Y + 0.25 + browHigh * 0.05 + mood.brow + along * Math.sin(turned) + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.042 * mood.bow - t * t * 0.045;
+      const x = skull.eyeX + along * Math.cos(turned);
+      const y = EYE_Y + 0.25 + browHigh * 0.07 + Math.max(0, eyeSize) * 0.05 + mood.brow + along * Math.sin(turned) + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.042 * mood.bow - t * t * 0.045;
       const d = new Vector3(side * x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
       const body = Math.min(1, 0.62 + t * 1.6) * (1 - 0.8 * ease(0.5, 1, t));
-      ribs.push({ at: skull.at(d, 0.022), out: d.clone(), wide: thick * body, thick: 0.017 * (0.5 + body * 0.5), color: lighter(browColor, 0.04 * t) });
+      ribs.push({ at: skull.at(d, 0.022), out: d.clone(), wide: thick * body, thick: 0.017 * (0.5 + body * 0.5) * (1 + Math.max(0, brows) * 0.5), color: lighter(browColor, 0.04 * t) });
     }
     put(ribbon(ribs, 7), null, { shine: 0.12, line: 0.5 });
   }
@@ -195,7 +221,8 @@ function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): v
     }
     put(ribbon(ribs, 6), null, { shine, line: 0 });
   };
-  const full = 0.0125 * (1 + lips * 0.6);
+  const full = 0.0125 * (1 + lips * 0.9);
+  const size = 1 + (look.head?.mouth ?? 0) * 0.35;
   const arc = (from: number, rise: number) => (u: number) => from + rise * u * u;
   /** Rounded like a half moon. */
   const bowl = (from: number, deepness: number, rise: number) => (u: number) => from + rise * u * u - deepness * Math.sqrt(Math.max(0, 1 - u * u));
@@ -221,7 +248,7 @@ function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): v
   switch (mouth) {
     case 'laugh':
     case 'open': {
-      const half = mouth === 'laugh' ? 0.33 : 0.26;
+      const half = (mouth === 'laugh' ? 0.33 : 0.26) * size;
       const upper = arc(0.0, mouth === 'laugh' ? 0.1 : 0.075);
       const lower = bowl(0.0, mouth === 'laugh' ? 0.19 : 0.17, mouth === 'laugh' ? 0.1 : 0.075);
       const teeth = (u: number) => Math.max(lower(u), upper(u) - (mouth === 'laugh' ? 0.105 : 0.066) * (1 - 0.3 * u * u));
@@ -250,6 +277,18 @@ function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): v
       braces(0.25, (u) => 0.022 + 0.05 * u * u, 0.026);
       stroke(0.3, upper, full, lip, 0.02);
       stroke(0.3, lower, full * 1.15, lip, 0.02);
+      return;
+    }
+    case 'grit': {
+      // Clenched teeth, the corners pulled down.
+      const wide = 0.27 * size;
+      const [upper, lower] = [arc(0.085, -0.1), arc(-0.085, -0.06)];
+      patch(wide, upper, lower, 0.012, deep);
+      patch(wide * 0.95, (u) => upper(u) - 0.012, (u) => lower(u) + 0.012, 0.022, '#ffffff', 0.6);
+      gaps(wide * 0.92, upper, lower, 0.024, 7);
+      stroke(wide * 0.95, arc(0, -0.08), 0.0038, '#8f7f8c', 0.025, 0.6, 0);
+      stroke(wide * 1.05, upper, full * 1.1, lip, 0.02);
+      stroke(wide * 1.05, lower, full * 1.2, lip, 0.02);
       return;
     }
     case 'goofy': {
@@ -358,7 +397,7 @@ function buildGlasses(body: Body, skull: Skull, put: Put): void {
   if (!glasses) return;
   const frame = glasses.color ?? '#222233';
   const y = R * 0.13;
-  const z = Math.max(R * 1.03, skull.face(EYE_X, EYE_Y).z + 0.034);
+  const z = Math.max(R * 1.03, skull.face(skull.eyeX, EYE_Y).z + 0.034);
   for (const side of [-1, 1]) {
     const x = side * R * 0.38;
     const turn: [number, number, number] = [0, side * 14, 0];

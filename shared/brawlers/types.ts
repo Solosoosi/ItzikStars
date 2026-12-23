@@ -291,10 +291,47 @@ export type ExtraStyle =
   | 'blush'
   /** For faces that show teeth. */
   | 'braces'
-  | 'barefoot';
+  | 'barefoot'
+  /** High boots with thick soles. */
+  | 'boots'
+  /** Bandages around the lower arms. */
+  | 'wraps'
+  /** Puffs out of the ears. */
+  | 'steam'
+  /** Little stars that circle around the head. */
+  | 'stars';
+
+/** How somebody stands and walks. */
+export type Stance = 'normal' | 'flex' | 'stomp' | 'wobble';
+
+/**
+ * How somebody is built. A brawler has to be easy to tell apart even as a black shadow, so
+ * be bold here. 1 is normal, 0.5 is half and 2 is double, except for the last ones.
+ */
+export interface BodyShape {
+  head?: number;
+  /** How long the upper body and the legs are. */
+  chest?: number;
+  legs?: number;
+  /** How thick the legs are. */
+  thighs?: number;
+  feet?: number;
+  /** How thick the arms are, and how long. */
+  arms?: number;
+  reach?: number;
+  hands?: number;
+  /** 0 is normal. -1 is narrow at the top, 1 is a V. */
+  shoulders?: number;
+  /** 0 is flat, 1 is round. */
+  belly?: number;
+  /** The head sits on a spring this long, in tiles. */
+  spring?: number;
+}
 
 /** What makes a face somebody's own. 0 is normal, -1 and 1 are as far as it should go. */
 export interface HeadShape {
+  /** A wide or a narrow face. */
+  wide?: number;
   /** A long or a short face. */
   long?: number;
   /** A wide or a narrow jaw. */
@@ -307,11 +344,17 @@ export interface HeadShape {
   ears?: number;
   /** Size of the eyes. */
   eyes?: number;
+  /** Eyes far from each other or close together. */
+  apart?: number;
+  /** One eye bigger than the other. */
+  odd?: number;
   /** Thick or thin eyebrows. */
   brows?: number;
   /** Eyebrows that sit low, close to the eyes, or high. */
   browHigh?: number;
   lips?: number;
+  /** A wide or a small mouth. */
+  mouth?: number;
 }
 
 /** How the 3D character looks. Only `skin`, `shirt` and `pants` are needed. */
@@ -322,6 +365,8 @@ export interface Look {
   /** 1 is normal. 0.85 is skinny, 1.3 is big. */
   width?: number;
   head?: HeadShape;
+  body?: BodyShape;
+  stance?: Stance;
   /** `tips` is a lighter color for the ends of the hair. */
   hair?: { style: HairStyle; color: Color; tips?: Color };
   beard?: { style: BeardStyle; color?: Color };
@@ -337,13 +382,17 @@ export interface Look {
     text?: string;
     /** A drawing on the front, in the accent color. */
     print?: PrintStyle;
+    /** Too big: 0.5 hangs over the pants, 1 goes down to the knees. */
+    baggy?: number;
+    /** The sleeves are torn off. */
+    torn?: boolean;
   };
   /** `stripes` is a second color for thin lines. */
   pants: { style: PantsStyle; color: Color; stripes?: Color };
   shoes?: Color;
   item?: { style: ItemStyle; color?: Color; accent?: Color };
   extras?: ExtraStyle[];
-  /** Color for the scarf, cape, backpack, strap or beads. */
+  /** Color for the scarf, cape, backpack, strap, wraps or beads. */
   extrasColor?: Color;
 }
 

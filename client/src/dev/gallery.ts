@@ -2,6 +2,7 @@
 // and the way they look during a match. Open /gallery.html while `npm run dev` runs.
 //   /gallery.html?id=avinoam       shows a single brawler, big
 //   /gallery.html?id=avinoam,rotem   or some of them
+//   /gallery.html?id=avinoam,rotem&view=row   side by side on one line, to compare sizes
 //   /gallery.html?view=game   only the in-match angle
 
 import '@fontsource/lilita-one';
@@ -14,6 +15,7 @@ const query = new URLSearchParams(location.search);
 const ids = query.get('id')?.split(',');
 const everyone = [...BRAWLERS, template].filter((b) => !ids || ids.includes(b.id));
 const inGame = query.get('view') === 'game';
+const inRow = query.get('view') === 'row';
 
 await document.fonts.load('40px "Lilita One"');
 const renderer = new WebGLRenderer({ antialias: true });
@@ -28,7 +30,8 @@ const sun = new DirectionalLight('#fff4dc', 1.75);
 sun.position.set(-3, 7, 6);
 scene.add(sun);
 
-const close = ids !== undefined && !inGame;
+const close = ids !== undefined && !inGame && !inRow;
+const apart = inRow ? 1.75 : 1.35;
 const columns = everyone.length > 3 ? 2 : 1;
 const lines = Math.ceil(everyone.length / columns);
 
@@ -38,7 +41,7 @@ function closeUp(def: (typeof everyone)[number], n: number) {
   return [70, 25, 262].map((degrees, i) => {
     const character = new Character(def, { outline: 0.01, detail: 2 });
     character.root.position.x = (i - 1 + (column - (columns - 1) / 2) * 3.1) * 1.25;
-    character.root.position.y = ((lines - 1) / 2 - line) * 1.95;
+    character.root.position.y = ((lines - 1) / 2 - line) * 2.1;
     character.face((degrees * Math.PI) / 180);
     scene.add(character.root);
     return { character, heading: (degrees * Math.PI) / 180, row: i };
@@ -47,11 +50,11 @@ function closeUp(def: (typeof everyone)[number], n: number) {
 
 const cast = everyone.flatMap((def, i) => {
   if (close) return closeUp(def, i);
-  const x = (i - (everyone.length - 1) / 2) * 1.35;
-  const angles = inGame ? [90, 20, 250] : [90, 35, 250];
+  const x = (i - (everyone.length - 1) / 2) * apart;
+  const angles = inGame ? [90, 20, 250] : inRow ? [80, 35] : [90, 35, 250];
   return angles.map((degrees, row) => {
-    const character = new Character(def, { outline: 0.016 });
-    character.root.position.set(x, inGame ? 0 : (1 - row) * 1.95, inGame ? (row - 1) * 2 : 0);
+    const character = new Character(def, { outline: inRow ? 0.011 : 0.016, detail: inRow ? 2 : 1 });
+    character.root.position.set(x, inGame ? 0 : ((angles.length - 1) / 2 - row) * (inRow ? 2.3 : 1.95), inGame ? (row - 1) * 2 : 0);
     character.face((degrees * Math.PI) / 180);
     scene.add(character.root);
     return { character, heading: (degrees * Math.PI) / 180, row };
@@ -59,16 +62,16 @@ const cast = everyone.flatMap((def, i) => {
 });
 
 const camera = new PerspectiveCamera(inGame ? 32 : 24, innerWidth / innerHeight, 0.1, 100);
-const span = close ? 3.7 * columns : Math.max(everyone.length * 1.35, inGame ? 7 : 6.2);
+const span = close ? 3.7 * columns : Math.max(everyone.length * apart, inGame ? 7 : 6.2);
 const tan = Math.tan((camera.fov * Math.PI) / 360);
-const distance = Math.max(span / 2 / tan / camera.aspect, (close ? lines : inGame ? 2.7 : 3.0) / tan);
+const distance = Math.max(span / 2 / tan / camera.aspect, (close ? lines * 1.08 : inGame ? 2.7 : inRow ? 2.25 : 3.0) / tan);
 if (inGame) {
   const pitch = (56 * Math.PI) / 180;
   camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);
   camera.lookAt(0, 0.5, 0);
 } else {
-  camera.position.set(0, 0.9, distance);
-  camera.lookAt(0, 0.75, 0);
+  camera.position.set(0, 0.95, distance);
+  camera.lookAt(0, 0.8, 0);
 }
 
 let last = performance.now();
