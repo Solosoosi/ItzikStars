@@ -5,6 +5,7 @@ import { amon } from './amon.ts';
 import { asif } from './asif.ts';
 import { avinoam } from './avinoam.ts';
 import { avner } from './avner.ts';
+import { dolev } from './dolev.ts';
 import { goni } from './goni.ts';
 import { halias } from './halias.ts';
 import { heiblum } from './heiblum.ts';
@@ -47,6 +48,7 @@ export const BRAWLERS: BrawlerDef[] = [
   yam,
   shabota,
   asif,
+  dolev,
   rotem,
 ];
 

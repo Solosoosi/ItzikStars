@@ -7,7 +7,7 @@ export const yotkay: BrawlerDef = {
   title: 'Wait, what was I doing?',
   role: 'Assassin',
   color: '#ff9f1c',
-  hp: 5200,
+  hp: 5600,
   speed: 'very fast',
   reload: 1.5,
   attack: {

@@ -339,7 +339,7 @@ export class Game {
     } else if (ability.body) {
       thing.body = helperBody(def, ability.body);
       thing.body.lean(-LEAN * this.stage.side);
-      thing.body.root.scale.setScalar(SIZE);
+      thing.body.root.scale.setScalar(SIZE * (ability.size ?? 1));
       this.models.add(thing.body.root);
     }
   }
@@ -727,6 +727,7 @@ export class Game {
     const by = this.fighters[event.by];
     const shape = by && bulletOf(by.def, 0)?.look.shape;
     if (view?.present && shape === 'sunshine') view.plate.say('😄');
+    else if (view?.present && shape === 'promotion') view.plate.say('📈');
     else if (view?.present && shape === 'hand') {
       view.plate.say('✋');
       this.effects.clap(view.x, view.y);
@@ -945,9 +946,11 @@ export class Game {
       }
       if (thing.body) {
         const { body } = thing;
+        const tall = body.root.scale.y;
+        const big = tall / SIZE;
         // Climbs out of the ground bit by bit, with both arms up, and lands on both feet.
         const out = thing.buried ? clamp(thing.age / DIGGING, 0, 1) : 1;
-        const deep = (1 - out) ** 1.4 * (body.height * SIZE + 0.15) - Math.sin(clamp(out * 4 - 3, 0, 1) * Math.PI) * 0.35;
+        const deep = (1 - out) ** 1.4 * (body.height * tall + 0.15) - Math.sin(clamp(out * 4 - 3, 0, 1) * Math.PI) * 0.35;
         if (thing.buried) this.effects.dig(spot.x, spot.y, out < 0.85 ? dt : 0);
         if (thing.buried && out === 1) {
           thing.buried = false;
@@ -955,8 +958,8 @@ export class Game {
         }
         body.root.position.set(spot.x + shake, -deep, spot.y);
         body.update(dt, { speed: Math.hypot(spot.dx, spot.dy) * TICK_RATE, heading: thing.buried ? (this.stage.side * Math.PI) / 2 : spot.heading, cheering: thing.buried });
-        particles.draw({ shape: Shape.Puff, flat: true, x: spot.x, y: spot.y, z: 0.03, size: 0.4, color: '#1b1430', alpha: 0.26 });
-        particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5, color, alpha: 0.9 });
+        particles.draw({ shape: Shape.Puff, flat: true, x: spot.x, y: spot.y, z: 0.03, size: 0.4 * big, color: '#1b1430', alpha: 0.26 });
+        particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5 * big, color, alpha: 0.9 });
         continue;
       }
       const ability = this.fighters[wire[8]]?.def.super;
@@ -1072,7 +1075,7 @@ export class Game {
     }
     for (const { plate, track, wire, body } of this.things.values()) {
       const spot = track.newest;
-      if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * SIZE + 0.35 : 1.4, spot.y);
+      if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
     }
   }
 

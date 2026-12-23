@@ -63,6 +63,8 @@ export type ProjectileShape =
   | 'sock'
   /** A small sun with a big smile. */
   | 'sunshine'
+  /** A medal with a golden arrow that points up. `color` is the medal. */
+  | 'promotion'
   /** Not for flying, but for `holds`. */
   | 'pistol'
   /** A bottle of water, for `drinks`. */
@@ -281,6 +283,8 @@ export interface SummonAbility extends AbilityText {
   walks?: number;
   /** So many come at once. Default 1. */
   count?: number;
+  /** 1 is normal, 1.5 is a giant that is easier to hit. */
+  size?: number;
   /** They dig themselves out of the ground, and that takes a moment. */
   digs?: boolean;
   /** Looks like a person instead of a machine. */

@@ -390,6 +390,12 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       }
       put(ring(0.27, 0.05, 160, 16), '#3a2415', { at: [0, -0.07, 0.42], turn: [0, 0, 190], line: 0 });
       break;
+    case 'promotion':
+      // The arrow looks along +z, like the smile of the sun.
+      put(ball(0.95, 22), color, { size: [1, 1, 0.24], shine: 0.35 });
+      put(ring(0.9, 0.12, 360, 26), '#ffc531', { shine: 1 });
+      for (const side of [-1, 1]) put(cutOut([[0, 0.72], [0.56, 0.1], [0.24, 0.1], [0.24, -0.6], [-0.24, -0.6], [-0.24, 0.1], [-0.56, 0.1]], 0.14, 0.05), '#ffd84a', { at: [0, 0, side * 0.25], shine: 1, line: 0.7 });
+      break;
     case 'water':
       put(tube(0.62, 0.62, 1.9, 18), color, { at: [0, 0, -0.2], turn: [90, 0, 0], shine: 1 });
       put(ball(0.62, 14), color, { at: [0, 0, 0.75], size: [1, 1, 0.55], shine: 1 });

@@ -56,7 +56,7 @@ const SLIMY = new Set(['snot']);
 /** These roll on the floor. */
 const ROLLING = new Set(['barrel']);
 /** These always show their face. */
-const FACING = new Set(['sunshine']);
+const FACING = new Set(['sunshine', 'promotion']);
 
 /** What a brawler shoots or throws with one of their abilities, or with their helper. */
 export function bulletOf(def: BrawlerDef, src: Source): Bullet | null {

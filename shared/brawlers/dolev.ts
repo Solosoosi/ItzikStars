@@ -1,0 +1,73 @@
+import type { BrawlerDef, Look } from './types.ts';
+
+const look: Look = {
+  skin: '#e2b496',
+  height: 1.06,
+  width: 0.92,
+  head: { long: 0.4, wide: -0.15, jaw: 0.15, chin: 0.2, nose: 0.25, brows: 0.75, browHigh: -0.15, eyes: 0.1, ears: 0.1, lips: 0.55 },
+  hair: { style: 'short', color: '#1b1514', tips: '#46383a' },
+  face: 'proud',
+  eyes: '#3a2418',
+  shirt: { style: 'sweater', color: '#4a2f5e', accent: '#ff6f91' },
+  pants: { style: 'long', color: '#262433' },
+  shoes: '#f4f2ee',
+  item: { style: 'none' },
+};
+
+/** Everybody around him gets promoted. And when things get serious, he calls his big brother. */
+export const dolev: BrawlerDef = {
+  id: 'dolev',
+  name: 'Dolev',
+  title: 'Promotes everybody',
+  role: 'Support',
+  color: '#8a4fd0',
+  hp: 4900,
+  speed: 'normal',
+  reload: 1.55,
+  attack: {
+    kind: 'shoot',
+    name: 'Promotion',
+    description: 'Throws a promotion at you. It only goes up from here, except for your health.',
+    shout: "It's not you, it's me!",
+    shoutsOften: 20,
+    cooldown: 0.5,
+    damage: 1080,
+    range: 8.4,
+    speed: 12.5,
+    size: 0.3,
+    effects: { knockback: 0.4 },
+    look: { shape: 'promotion', color: '#6d3fc4' },
+  },
+  super: {
+    kind: 'summon',
+    name: 'Big Brother',
+    description: 'Calls his big brother, who runs after enemies and throws promotions too.',
+    shout: "It's not you, it's me!",
+    shoutsOften: 50,
+    charge: 5800,
+    range: 4,
+    hp: 4200,
+    seconds: 18,
+    walks: 2.6,
+    size: 1.45,
+    // The same face, but older, wider and with a beard.
+    body: {
+      ...look,
+      width: 1.12,
+      head: { ...look.head, wide: 0.05, jaw: 0.5, brows: 1.1 },
+      body: { shoulders: 0.5, arms: 1.2, hands: 1.1 },
+      beard: { style: 'full', color: '#1b1514' },
+      face: 'cool',
+      shirt: { style: 'tshirt', color: '#2b2b38', accent: '#8a4fd0' },
+    },
+    weapon: { damage: 460, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'promotion', color: '#6d3fc4' } },
+    color: '#8a4fd0',
+  },
+  look,
+  hebrew: {
+    name: 'דולב',
+    title: 'מקדם את כולם',
+    attack: { name: 'קידום', description: 'זורק עליך קידום. מפה הכול רק עולה, חוץ מהחיים שלך.', shout: 'זה לא אתה, זה אני!' },
+    super: { name: 'האח הגדול', description: 'קורא לאח הגדול שלו, שרץ אחרי אויבים וגם הוא זורק קידומים.', shout: 'זה לא אתה, זה אני!' },
+  },
+};

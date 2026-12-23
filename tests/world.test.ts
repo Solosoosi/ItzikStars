@@ -457,6 +457,21 @@ test('a snowboard makes faster and throws twice as much, but runs over nobody', 
   expect(shots()).toBe(1);
 });
 
+test('a giant helper is easier to hit', () => {
+  const special = (size?: number) => ({
+    kind: 'summon', name: '', description: '', range: 3, hp: 1000, seconds: 4, color: '#ffffff', charge: 1000, size,
+    weapon: { damage: 100, every: 0.5, range: 2, speed: 12, size: 0.2, look: { shape: 'ball', color: '#ffffff' } },
+  }) as SuperAbility;
+  const wide = [undefined, 1.5].map((size) => {
+    const { world, me } = duel(OPEN, { super: special(size) });
+    me.charge = 1;
+    world.command(me, superAttack(0, 2));
+    world.step();
+    return world.structures[0].radius;
+  });
+  expect(wide[1]).toBeCloseTo(wide[0] * 1.5);
+});
+
 test('helpers dig themselves out of the ground side by side, and only then start to fight', () => {
   const super_ = {
     kind: 'summon', name: '', description: '', range: 3, hp: 1000, seconds: 4, color: '#ffffff', charge: 1000, walks: 2, count: 2, digs: true,

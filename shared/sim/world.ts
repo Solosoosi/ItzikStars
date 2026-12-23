@@ -836,7 +836,7 @@ export class World {
       team: owner.team,
       x: spot.x,
       y: spot.y,
-      radius: kind === 'house' ? 0.75 : 0.45,
+      radius: kind === 'house' ? 0.75 : 0.45 * (spec.size ?? 1),
       hp,
       maxHp: hp,
       alive: true,
