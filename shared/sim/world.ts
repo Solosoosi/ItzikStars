@@ -23,7 +23,7 @@ import {
 import type { GameMap, Point } from '../maps/types.ts';
 import { angleDelta, clamp, createRandom, distance, distanceToSegment, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { ModeDef, ModeRules } from '../modes/types.ts';
-import { castAbility } from './abilities.ts';
+import { castAbility, hopOn } from './abilities.ts';
 import type { GameEvent, PickupKind, Source } from './events.ts';
 import {
   canWalk,
@@ -37,7 +37,7 @@ import {
   type Slot,
   walkingSpeed,
 } from './fighter.ts';
-import { blocksClimbing, blocksShots, blocksWalking, Grid, isBreakable, slide, Tile } from './grid.ts';
+import { blocksClimbing, blocksShots, blocksWalking, Grid, isBreakable, slide, teleportSpot, Tile } from './grid.ts';
 
 /** A power box, or a helper placed by a brawler. */
 export interface Structure {
@@ -187,7 +187,8 @@ export class World {
       // Keep looking at the target for a moment after attacking.
       if (this.tick - f.lastAttack > ticks(0.35)) f.facing = command.move;
     }
-    if (command.gadget) this.useGadget(f);
+    if (f.motion?.kind === 'jump') f.motion.steer = command.move;
+    if (command.gadget !== undefined) this.useGadget(f, command.gadget);
     if (command.fire && !this.fire(f, command.fire)) {
       f.queued = { ...command.fire, until: this.tick + ticks(FIRE_BUFFER) };
     }
@@ -197,14 +198,15 @@ export class World {
     return isClimbing(f, this.tick) ? blocksClimbing : blocksWalking;
   }
 
-  private useGadget(f: Fighter): void {
+  private useGadget(f: Fighter, angle: number): void {
     const { gadget } = f.def;
     if (!gadget || f.gadgets < 1 || f.motion || isStunned(f, this.tick) || isClimbing(f, this.tick)) return;
     f.gadgets--;
-    f.climbUntil = this.tick + ticks(gadget.seconds);
-    // A football would get stuck up there.
+    this.events.push({ t: 'gadget', id: f.id, x: round(f.x), y: round(f.y) });
+    // The football stays behind: it would get stuck on a wall, and a teleport into the goal is no fun.
     this.rules.dropBall?.(f);
-    this.events.push({ t: 'gadget', id: f.id });
+    if (gadget.kind === 'climb') f.climbUntil = this.tick + ticks(gadget.seconds);
+    else Object.assign(f, teleportSpot(this.grid, f.x, f.y, angle, gadget.tiles, BODY_RADIUS));
   }
 
   /** The time on the walls is over: down to the closest free spot. */
@@ -301,6 +303,7 @@ export class World {
         f.motion = null;
         const { ability, slot } = motion;
         this.explode(f, slot, f.x, f.y, ability.radius ?? 1.5, ability.damage, ability.effects, ability.breaksWalls);
+        if (motion.hops > 0 && f.alive && !this.rules.result) hopOn(this, f, motion);
       }
       return;
     }

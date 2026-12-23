@@ -8,7 +8,7 @@ import type { Slot } from './sim/fighter.ts';
 
 // ------------------------------------------------------------ player → server
 
-/** [seq, move], [seq, move, slot, angle × 10, distance × 100], or [seq, move, 2, 0, 0] for the gadget */
+/** [seq, move], [seq, move, slot, angle × 10, distance × 100], or [seq, move, 2, angle × 10, 0] for the gadget */
 export type WireCommand = [number, number] | [number, number, Slot | 2, number, number];
 
 export type BotSetting = BotLevel | 'off';

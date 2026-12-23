@@ -92,7 +92,7 @@ export class Match {
     for (const [seq, move, slot, angle, distance] of commands) {
       if (seq <= player.lastSeq || (player.commands.at(-1)?.seq ?? 0) >= seq) continue;
       const command: Command = { seq, move };
-      if (slot === 2) command.gadget = true;
+      if (slot === 2) command.gadget = (angle ?? 0) / 10;
       else if (slot !== undefined) command.fire = { slot, angle: (angle ?? 0) / 10, distance: (distance ?? 0) / 100 };
       player.commands.push(command);
     }

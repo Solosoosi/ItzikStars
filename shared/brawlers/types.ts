@@ -173,6 +173,8 @@ export interface DashAbility extends AbilityText {
   height?: number;
   /** A jump that comes down on the enemy closest to the chosen spot, even if they walk away. */
   hunts?: boolean;
+  /** How many jumps in a row. The next ones go to the closest enemy, or where you steer. */
+  hops?: number;
   /** A jump that turns around in the air and comes down sitting. */
   sits?: boolean;
   /** Flies feet first and kicks with both legs instead of running. */
@@ -225,15 +227,21 @@ export type SuperAbility = Ability & {
  * A trick with its own small button, next to the attack and the super. It is always ready, but
  * only a few times in a match. Most brawlers have none.
  */
-export interface Gadget {
-  /** `climb` walks on top of walls and crates. */
-  kind: 'climb';
-  name: string;
-  description: string;
-  seconds: number;
+export type Gadget = AbilityText & {
   /** How many times in one match. */
   uses: number;
-}
+} & (
+    | {
+        /** Walks on top of walls and crates. */
+        kind: 'climb';
+        seconds: number;
+      }
+    | {
+        /** Is suddenly somewhere else: this many tiles ahead, even behind a wall. */
+        kind: 'teleport';
+        tiles: number;
+      }
+  );
 
 // -------------------------------------------------------------------- looks
 

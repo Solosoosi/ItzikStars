@@ -3,8 +3,8 @@
 
 import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
-import { distance, toRad } from '../math.ts';
-import type { Fighter, Slot } from './fighter.ts';
+import { distance, toDeg, toRad } from '../math.ts';
+import type { Fighter, Motion, Slot } from './fighter.ts';
 import { blocksShots } from './grid.ts';
 import type { World } from './world.ts';
 
@@ -25,6 +25,37 @@ function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Slot, a
       world.throwAt(f, slot, ability, target.x + Math.cos(turn) * reach, target.y + Math.sin(turn) * reach),
     );
   }
+}
+
+function jumpTo(world: World, f: Fighter, ability: DashAbility, slot: Slot, goal: { x: number; y: number }, prey: Fighter | null, hops: number): void {
+  const target = world.grid.nearestFit(goal.x, goal.y, BODY_RADIUS);
+  const flight = ticks(airTime(ability, distance(f.x, f.y, target.x, target.y)));
+  f.motion = {
+    kind: 'jump',
+    fromX: f.x,
+    fromY: f.y,
+    toX: target.x,
+    toY: target.y,
+    start: world.tick,
+    until: world.tick + flight,
+    ability,
+    slot,
+    prey,
+    hops,
+    steer: -1,
+  };
+  world.events.push({ t: 'jump', id: f.id, tx: target.x, ty: target.y, n: flight });
+  if (ability.hunts && !prey) world.events.push({ t: 'land', id: f.id, x: target.x, y: target.y, n: flight });
+}
+
+/** The next one of many jumps: where the player steers, or to the closest enemy, or just further ahead. */
+export function hopOn(world: World, f: Fighter, last: Motion & { kind: 'jump' }): void {
+  const { ability, slot, steer } = last;
+  const ahead = steer >= 0 ? toRad(steer) : Math.atan2(last.toY - last.fromY, last.toX - last.fromX);
+  const reach = steer >= 0 ? ability.range * 0.7 : 1.5;
+  const spot = world.aimedSpot(f, toDeg(ahead), reach, ability.range);
+  const prey = steer >= 0 ? world.closestSeen(f, spot.x, spot.y, 2.2) : world.closestSeen(f, f.x, f.y, ability.range);
+  jumpTo(world, f, ability, slot, prey ?? spot, ability.hunts ? prey : null, last.hops - 1);
 }
 
 export function castAbility(world: World, f: Fighter, ability: Ability, slot: Slot, angle: number, away: number): void {
@@ -69,23 +100,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
       if (ability.jump) {
         const aimed = world.aimedSpot(f, angle, away, ability.range);
         const prey = ability.hunts ? world.closestSeen(f, aimed.x, aimed.y, HUNTING) : null;
-        if (prey) Object.assign(aimed, { x: prey.x, y: prey.y });
-        const target = world.grid.nearestFit(aimed.x, aimed.y, BODY_RADIUS);
-        const flight = ticks(airTime(ability, distance(f.x, f.y, target.x, target.y)));
-        f.motion = {
-          kind: 'jump',
-          fromX: f.x,
-          fromY: f.y,
-          toX: target.x,
-          toY: target.y,
-          start: world.tick,
-          until: world.tick + flight,
-          ability,
-          slot,
-          prey,
-        };
-        world.events.push({ t: 'jump', id: f.id, tx: target.x, ty: target.y, n: flight });
-        if (ability.hunts && !prey) world.events.push({ t: 'land', id: f.id, x: target.x, y: target.y, n: flight });
+        jumpTo(world, f, ability, slot, prey ?? aimed, prey, (ability.hops ?? 1) - 1);
         return;
       }
       f.motion = {

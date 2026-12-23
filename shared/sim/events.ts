@@ -24,7 +24,8 @@ export type GameEvent =
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
   | { t: 'buff'; id: number; slot: Slot }
-  | { t: 'gadget'; id: number }
+  /** `x`, `y` is where it was used. A teleport is somewhere else after that. */
+  | { t: 'gadget'; id: number; x: number; y: number }
   | { t: 'hit'; id: number; n: number; by: number }
   | { t: 'heal'; id: number; n: number }
   | { t: 'ko'; id: number; by: number }

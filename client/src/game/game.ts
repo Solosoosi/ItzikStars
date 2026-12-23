@@ -325,6 +325,18 @@ export class Game {
     else this.options.sound.play('empty');
   }
 
+  /** `x`, `y` is where the gadget was used. */
+  private showGadget(view: FighterView, x: number, y: number): void {
+    const { effects } = this;
+    effects.wave(x, y, 0.9, '#5fe07a');
+    const teleport = view.def.gadget?.kind === 'teleport';
+    this.noise(teleport ? 'spawn' : 'jump', x, y);
+    if (!teleport) return;
+    effects.sparkle(x, y, view.color, 10);
+    const spot = view === this.me ? { x: this.self.atX, y: this.self.atY } : view.track.newest;
+    if (spot) effects.arrive(spot.x, spot.y, view.color);
+  }
+
   private pickTarget(ability: Ability): { angle: number; distance: number } {
     const facing = toDeg(this.me.heading);
     if (this.hasBall) {
@@ -362,13 +374,17 @@ export class Game {
       return;
     }
     // One thing at a time: an attack goes first, the gadget a step later.
-    const gadget = this.wantsGadget && !this.wanted;
-    const seq = this.self.walk(move, gadget ? (this.me.def.gadget?.seconds ?? 0) : 0);
-    if (gadget) {
+    const { gadget } = this.me.def;
+    if (gadget && this.wantsGadget && !this.wanted) {
       this.wantsGadget = false;
-      this.options.send({ t: 'in', c: [[seq, move, 2, 0, 0]] });
+      const angle = (Math.round((move >= 0 ? move : toDeg(this.me.heading)) * 10) + 3600) % 3600;
+      const { x, y } = this.self;
+      const uses = this.self.gadgets;
+      this.options.send({ t: 'in', c: [[this.self.walk(move, { gadget, angle: angle / 10 }), move, 2, angle, 0]] });
+      if (this.self.gadgets < uses) this.showGadget(this.me, x, y);
       return;
     }
+    const seq = this.self.walk(move);
     const command: WireCommand = [seq, move];
     if (this.wanted) {
       const { slot, angle, distance: away } = this.wanted;
@@ -516,13 +532,10 @@ export class Game {
         if (spot && ability.kind === 'buff') effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
         return;
       }
-      case 'gadget': {
-        const spot = this.spotOf(event.id);
-        if (!spot) return;
-        effects.wave(spot.x, spot.y, 0.9, '#5fe07a');
-        this.noise('jump', spot.x, spot.y);
+      case 'gadget':
+        // Your own one was on the screen the moment you pressed.
+        if (event.id !== this.match.you) this.showGadget(this.fighters[event.id], event.x, event.y);
         return;
-      }
       case 'hit':
         this.onHit(event);
         return;
@@ -682,7 +695,7 @@ export class Game {
     this.plates.update(dt);
 
     this.controls.setCharge(self.charge);
-    this.controls.setGadget(self.gadgets, me.alive ? self.climbing / ticks(me.def.gadget?.seconds ?? 1) : 0);
+    this.controls.setGadget(self.gadgets, me.alive ? self.climbing / ticks(me.def.gadget?.kind === 'climb' ? me.def.gadget.seconds : 1) : 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
     this.wasReady = ready;

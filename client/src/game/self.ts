@@ -1,11 +1,19 @@
 // Your own brawler moves the moment you push the stick, without waiting for the
 // server. When the server's answer arrives, small differences are smoothed out.
 
+import type { Gadget } from '../../../shared/brawlers/types.ts';
 import { BODY_RADIUS, DT, MAX_AMMO, ticks } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
-import { blocksClimbing, blocksWalking, type Grid, slide } from '../../../shared/sim/grid.ts';
+import { blocksClimbing, blocksWalking, type Grid, slide, teleportSpot } from '../../../shared/sim/grid.ts';
 import { Track } from './track.ts';
+
+interface Step {
+  seq: number;
+  move: number;
+  /** The gadget was used, in this direction in degrees. */
+  use?: { gadget: Gadget; angle: number };
+}
 
 /** Differences smaller than this come from rounding and do not matter. */
 const TINY = 0.03;
@@ -31,10 +39,10 @@ export class Self {
   private readonly grid: Grid;
   private readonly track = new Track();
   /** Where the last command took you. */
-  private atX = 0;
-  private atY = 0;
-  /** Commands the server has not answered yet. `climb`: the gadget was used, for that many steps. */
-  private waiting: { seq: number; move: number; climb: number }[] = [];
+  atX = 0;
+  atY = 0;
+  /** Commands the server has not answered yet. */
+  private waiting: Step[] = [];
   private seq = 0;
   private gapX = 0;
   private gapY = 0;
@@ -51,25 +59,26 @@ export class Self {
     this.placed = false;
   }
 
-  /** Takes one step. Returns the number of the command, for the server. `climb`: seconds on the walls, when the gadget is used. */
-  walk(move: number, climb = 0): number {
+  /** Takes one step. Returns the number of the command, for the server. */
+  walk(move: number, use?: Step['use']): number {
     this.seq++;
-    const command = { seq: this.seq, move, climb: ticks(climb) };
+    const command = { seq: this.seq, move, use };
     this.waiting.push(command);
     if (this.waiting.length > 90) this.waiting.shift();
     this.apply(command);
     return this.seq;
   }
 
-  private apply({ move, climb }: { move: number; climb: number }): void {
+  private apply({ move, use }: Step): void {
     if (this.free) ({ x: this.atX, y: this.atY } = this.ahead(move, DT));
     if (this.climbing > 0) {
       this.climbing--;
       // Time is over: down to the closest free spot.
       if (this.climbing === 0 && this.free) ({ x: this.atX, y: this.atY } = this.grid.nearestFit(this.atX, this.atY, BODY_RADIUS));
-    } else if (climb > 0 && this.gadgets > 0 && this.free) {
+    } else if (use && this.gadgets > 0 && this.free) {
       this.gadgets--;
-      this.climbing = climb;
+      if (use.gadget.kind === 'climb') this.climbing = ticks(use.gadget.seconds);
+      else ({ x: this.atX, y: this.atY } = teleportSpot(this.grid, this.atX, this.atY, use.angle, use.gadget.tiles, BODY_RADIUS));
     }
   }
 

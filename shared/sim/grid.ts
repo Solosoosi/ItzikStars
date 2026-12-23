@@ -2,6 +2,8 @@
 // Both the server and the player's own screen use this same code, which is why
 // your brawler moves instantly on your phone and still agrees with the server.
 
+import { toRad } from '../math.ts';
+
 export const Tile = {
   Floor: 0,
   /** Stone. Some supers can break it. */
@@ -155,6 +157,17 @@ export class Grid {
       this.cast(ax - sideX, ay - sideY, bx - sideX, by - sideY, blocksWalking) === null
     );
   }
+}
+
+/** Where a teleport ends: `tiles` ahead, or closer when the map ends before that. */
+export function teleportSpot(grid: Grid, x: number, y: number, degrees: number, tiles: number, radius: number): { x: number; y: number } {
+  const dx = Math.cos(toRad(degrees));
+  const dy = Math.sin(toRad(degrees));
+  for (let away = tiles; away > 0.4; away -= 0.2) {
+    const [toX, toY] = [x + dx * away, y + dy * away];
+    if (toX > radius && toY > radius && toX < grid.width - radius && toY < grid.height - radius) return grid.nearestFit(toX, toY, radius);
+  }
+  return { x, y };
 }
 
 /** Longest move checked at once. Smaller than a body, so nothing jumps through a wall. */

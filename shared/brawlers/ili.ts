@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Never goes anywhere without a sandwich. */
+/** Never goes anywhere without a sandwich, and never stands still. */
 export const ili: BrawlerDef = {
   id: 'ili',
   name: 'Ili',
@@ -25,14 +25,26 @@ export const ili: BrawlerDef = {
     look: { shape: 'sandwich', color: '#e0a14f' },
   },
   super: {
-    kind: 'buff',
-    name: 'Lunch Break',
-    description: 'A sandwich for everybody, and the whole team is full of energy again.',
-    charge: 5400,
-    radius: 5.5,
-    heal: 2400,
-    speed: { percent: 15, seconds: 4 },
-    color: '#ffd08a',
+    kind: 'dash',
+    name: 'Boing Boing Boing',
+    description: 'Hops four times in a row, from enemy to enemy. Steer with the walking stick.',
+    charge: 6000,
+    damage: 620,
+    range: 5,
+    speed: 8.5,
+    jump: true,
+    height: 1.7,
+    hops: 4,
+    hunts: true,
+    radius: 1.6,
+    color: '#ffb14a',
+  },
+  gadget: {
+    kind: 'teleport',
+    name: 'Teleport',
+    description: 'Is suddenly somewhere else, even behind a wall.',
+    tiles: 4.5,
+    uses: 3,
   },
   look: {
     skin: '#dda983',
@@ -63,6 +75,7 @@ export const ili: BrawlerDef = {
     name: 'עילי',
     title: 'תמיד עם כריך ביד',
     attack: { name: 'כריכים מעופפים', description: 'שלושה כריכים שעוברים דרך יריבים ומאכילים חברים.' },
-    super: { name: 'הפסקת אוכל', description: 'כריך לכולם, ולכל הקבוצה שוב יש כוח.' },
+    super: { name: 'קופץ קופץ קופץ', description: 'ארבע קפיצות ברצף מיריב ליריב. מכוונים עם הכפתור של ההליכה.' },
+    gadget: { name: 'טלפורט', description: 'פתאום במקום אחר, גם מאחורי קיר.' },
   },
 };

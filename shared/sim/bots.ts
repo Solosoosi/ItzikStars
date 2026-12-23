@@ -66,7 +66,7 @@ export class Bot {
       this.plan();
     }
     command.fire = this.attack();
-    command.gadget = this.wantsToClimb();
+    command.gadget = this.gadget();
     if (canWalk(f, world.tick)) command.move = this.walk();
     return command;
   }
@@ -131,12 +131,21 @@ export class Bot {
 
   // ----------------------------------------------------------------- walking
 
-  /** Over the wall, straight to an enemy on the other side. */
-  private wantsToClimb(): boolean {
+  /** The direction to use the gadget in, or nothing. */
+  private gadget(): number | undefined {
     const { world, fighter: f, target } = this;
-    if (f.gadgets < 1 || isClimbing(f, world.tick) || target?.kind !== 'fighter') return false;
+    const { gadget } = f.def;
+    if (!gadget || f.gadgets < 1 || f.hasBall || isClimbing(f, world.tick) || target?.kind !== 'fighter') return undefined;
     const away = distance(f.x, f.y, target.x, target.y);
-    return away > 2.5 && away < 6 && f.hp > f.maxHp * 0.5 && !world.grid.clearShot(f.x, f.y, target.x, target.y);
+    const toward = headingTo(f.x, f.y, target.x, target.y);
+    const strong = f.hp > f.maxHp * 0.5;
+    if (gadget.kind === 'climb') {
+      // Over the wall, straight to an enemy on the other side.
+      return strong && away > 2.5 && away < 6 && !world.grid.clearShot(f.x, f.y, target.x, target.y) ? toward : undefined;
+    }
+    // Away from somebody who is winning, or next to somebody who is losing.
+    if (f.hp < f.maxHp * 0.3 && away < 4) return wrapDeg(toward + 180);
+    return strong && target.hp < target.maxHp * 0.4 && away > gadget.tiles && away < gadget.tiles + 3 ? toward : undefined;
   }
 
   private walk(): number {

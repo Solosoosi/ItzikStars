@@ -326,7 +326,7 @@ test('some bullets hurt more from far away', () => {
 describe('walking on walls', () => {
   const rows = ['..............', '.1..###.....2.', '..............'];
   const climb = { kind: 'climb', name: 'Climb', description: '', seconds: 3, uses: 1 } as const;
-  const use = () => press({ gadget: true });
+  const use = () => press({ gadget: 0 });
 
   test('goes over walls until the time is up', () => {
     const { world, me } = duel(rows, { gadget: climb });
@@ -366,4 +366,41 @@ describe('walking on walls', () => {
     expect(foe.hp).toBeLessThan(foe.maxHp);
     expect(me.hp).toBeLessThan(me.maxHp);
   });
+});
+
+describe('a teleport', () => {
+  const blink = { kind: 'teleport', name: 'Blink', description: '', tiles: 4, uses: 2 } as const;
+
+  test('goes to the other side of a wall', () => {
+    const { world, me } = duel(['..........', '.1.##...2.', '..........'], { gadget: blink });
+    world.command(me, press({ gadget: 0 }));
+    expect(me.x).toBeCloseTo(5.5);
+    expect(me.y).toBeCloseTo(1.5);
+  });
+
+  test('stays on the map and never ends inside a wall', () => {
+    const { world, me } = duel(['.....#....', '.1...#..2.', '.....#....'], { gadget: blink });
+    world.command(me, press({ gadget: 180 }));
+    expect(world.grid.fits(me.x, me.y, BODY_RADIUS)).toBe(true);
+    expect(me.x).toBeLessThan(1.5);
+    me.x = 1.5;
+    world.command(me, press({ gadget: 0 }));
+    expect(world.grid.fits(me.x, me.y, BODY_RADIUS)).toBe(true);
+    expect(me.gadgets).toBe(0);
+  });
+});
+
+test('a super can hop many times, from enemy to enemy', () => {
+  const special = { kind: 'dash', name: 'Hop', description: '', charge: 1000, damage: 300, range: 5, speed: 9, jump: true, hunts: true, hops: 3, radius: 1.2, color: '#ffffff' } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  me.charge = 1;
+  world.command(me, superAttack(0, 4));
+  let jumps = 0;
+  run(world, 3, () => {
+    jumps += world.events.filter((e) => e.t === 'jump').length;
+    world.events = [];
+  });
+  expect(jumps).toBe(3);
+  expect(foe.maxHp - foe.hp).toBe(900);
+  expect(me.motion).toBeNull();
 });

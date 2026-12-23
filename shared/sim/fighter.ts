@@ -19,8 +19,8 @@ export interface Command {
   /** Walking direction in whole degrees, or -1 to stand still. */
   move: number;
   fire?: Fire;
-  /** Uses the gadget. */
-  gadget?: boolean;
+  /** Uses the gadget in this direction, in degrees. */
+  gadget?: number;
 }
 
 /** Movement that the player does not control. */
@@ -39,6 +39,9 @@ export type Motion =
       slot: Slot;
       /** Whoever this jump follows until shortly before it comes down. */
       prey: Fighter | null;
+      /** How many more jumps come after this one, and where the player steers them (-1: nowhere). */
+      hops: number;
+      steer: number;
     };
 
 export interface FighterStats {
