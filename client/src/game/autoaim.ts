@@ -41,8 +41,9 @@ export function reachOf(ability: Ability): number {
 /** Seconds until the attack arrives at a spot this far away. */
 function flightTime(ability: Ability, away: number): number {
   if (ability.kind === 'shoot') return away / ability.speed;
-  if (ability.kind === 'throw') return Math.max(0.4, 0.25 + away / (ability.speed ?? 9));
-  if (ability.kind === 'dash') return away / ability.speed;
+  if (ability.kind === 'throw') return (ability.shake ?? 0) + Math.max(0.4, 0.25 + away / (ability.speed ?? 9));
+  // A jump that hunts finds its way by itself.
+  if (ability.kind === 'dash') return ability.hunts ? 0 : away / ability.speed;
   return 0;
 }
 

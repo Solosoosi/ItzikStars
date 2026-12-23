@@ -194,6 +194,39 @@ describe('supers', () => {
     expect(foe.hp).toBe(foe.maxHp - 500);
   });
 
+  test('a jump that hunts lands on somebody who walks away', () => {
+    const jump = { kind: 'dash', name: '', description: '', damage: 500, range: 6, speed: 7, jump: true, height: 8, hunts: true, radius: 1, color: '#ffffff', charge: 1000 } as SuperAbility;
+    const { world, me, foe } = duel(['..........', '.1..2.....', '..........'], { super: jump });
+    me.charge = 1;
+    const landings: number[] = [];
+    world.command(me, superAttack(0, 3));
+    // Walks for the first half second, then stands still.
+    for (let i = 0; i < 45; i++) {
+      if (i < 15) world.command(foe, press({ move: 0 }));
+      world.step();
+      for (const event of world.events) if (event.t === 'land') landings.push(event.x);
+      world.events = [];
+    }
+    expect(foe.x).toBeGreaterThan(5.4);
+    expect(foe.hp).toBe(foe.maxHp - 500);
+    expect(landings).toHaveLength(1);
+    expect(landings[0]).toBeCloseTo(foe.x, 1);
+  });
+
+  test('a carton is shaken before it flies, and a stun stops that', () => {
+    const milk = { kind: 'throw', name: '', description: '', damage: 500, range: 6, radius: 1.5, shake: 0.7, look: { shape: 'milk', color: '#ffffff' }, color: '#ffffff', charge: 1000 } as unknown as SuperAbility;
+    for (const stunned of [false, true]) {
+      const { world, me, foe } = duel(['.1..2....'], { super: milk });
+      me.charge = 1;
+      world.command(me, superAttack(0, 3));
+      run(world, 0.5);
+      expect(foe.hp).toBe(foe.maxHp);
+      if (stunned) me.stunUntil = world.tick + 15;
+      run(world, 1.2);
+      expect(foe.hp).toBe(foe.maxHp - (stunned ? 0 : 500));
+    }
+  });
+
   test('a dash stops at walls and hits each enemy once', () => {
     const dash = { kind: 'dash', name: '', description: '', damage: 500, range: 7, speed: 14, color: '#ffffff', charge: 1000 } as SuperAbility;
     const { world, me, foe } = duel(['.1...2.X..'], { super: dash });

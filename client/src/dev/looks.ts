@@ -23,7 +23,7 @@ import type {
 } from '../../../shared/brawlers/types.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import { Character } from '../view/character.ts';
-import { projectileShape } from '../view/looks/items.ts';
+import { flyingThing } from '../view/flying.ts';
 import { outlineMaterial, skinMaterial } from '../view/materials.ts';
 import { studio } from '../view/portraits.ts';
 
@@ -174,7 +174,7 @@ const PARTS: Part[] = [
     shots: all<ProjectileShape>({
       bullet: '#ffd23f', laser: '#ff4d6d', ball: '#2f7bff', football: '#ffffff', star: '#ffd23f', wave: '#b06bff', note: '#7a42ea',
       bottle: '#2fa36b', bomb: '#2b2b38', rocket: '#e5484d', card: '#ffffff', pizza: '#ffb347', book: '#e5484d',
-      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8',
+      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', friend: '#ffb3a7',
     }).map(([thing, color]) => ({ name: thing, thing, color })),
   },
 ];
@@ -190,7 +190,7 @@ function photograph(shot: Shot, part: Part): HTMLCanvasElement {
   const { scene } = studio();
   const camera = new PerspectiveCamera(22, 1, 0.1, 30);
   if ('thing' in shot) {
-    const shape = projectileShape(shot.thing, shot.color);
+    const shape = flyingThing({ shape: shot.thing, color: shot.color, friend: 'avner' }, 1);
     shape.computeBoundingSphere();
     const { center, radius } = shape.boundingSphere ?? { center: { x: 0, y: 0, z: 0 }, radius: 1 };
     const line = outlineMaterial(0.05 * radius);

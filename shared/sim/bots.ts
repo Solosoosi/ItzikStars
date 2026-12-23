@@ -245,7 +245,8 @@ export class Bot {
     let { x, y } = target;
     if (target.kind === 'fighter' && this.skill.lead > 0) {
       const speed = 'speed' in ability && typeof ability.speed === 'number' ? ability.speed : 10;
-      const seconds = (away / speed) * this.skill.lead;
+      const waits = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
+      const seconds = (away / speed + waits) * this.skill.lead;
       const heading = toRad(target.facing);
       const pace = canWalk(target, world.tick) && target.lastAttack < world.tick - 12 ? walkingSpeed(target, world.tick) : 0;
       x += Math.cos(heading) * pace * seconds * 0.7;

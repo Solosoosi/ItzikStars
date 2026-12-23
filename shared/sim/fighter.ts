@@ -35,6 +35,8 @@ export type Motion =
       until: number;
       ability: DashAbility;
       slot: Slot;
+      /** Whoever this jump follows until shortly before it comes down. */
+      prey: Fighter | null;
     };
 
 export interface FighterStats {

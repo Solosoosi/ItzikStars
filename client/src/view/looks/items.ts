@@ -1,7 +1,7 @@
 // What brawlers hold. Everything is drawn pointing forward (+z) with its handle at
 // the middle, then put into the right hand.
 
-import type { BufferGeometry, ColorRepresentation } from 'three';
+import type { BufferGeometry, ColorRepresentation, Vector3 } from 'three';
 import type { ItemStyle } from '../../../../shared/brawlers/types.ts';
 import { ball, bend, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
 import { Bone, type Body } from './parts.ts';
@@ -197,7 +197,10 @@ function buildCart({ model, chest, legs }: Body, color: ColorRepresentation, acc
   put(tube(0.04, 0.045, 0.2, 10), '#f4f8ff', [0.1, 0.4, 0.14], { shine: 0.5 });
 }
 
-/** Shapes that fly through the air, also drawn pointing forward. */
+/**
+ * Shapes that fly through the air, also drawn pointing forward. A 'friend' is not here, that one
+ * is made in view/flying.ts.
+ */
 export function projectileShape(shape: string, color: ColorRepresentation): BufferGeometry {
   const model = new Sculpture();
   const put = (part: BufferGeometry, tint: ColorRepresentation, place?: Placement) => model.add(0, part, tint, { shine: 0.5, ...place });
@@ -329,6 +332,38 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(ball(0.3, 10), '#ffffff', { at: [-0.35, 0.68, 0.55], size: [1.3, 0.5, 0.8], shine: 0, shade: 0, line: 0 });
       for (const [x, z, size] of [[0.85, -0.75, 0.24], [-0.8, -1.05, 0.2], [0.35, -1.7, 0.17]]) put(ball(size, 8), lighter(color, 0.3), { at: [x, 0.1, z], shine: 1 });
       break;
+    case 'milk':
+      // It flies top first. The roof is pinched together like on every carton.
+      put(block(1.3, 1.3, 1.7, 0.08), '#fbfbf7', { at: [0, 0, -0.35] });
+      put(block(1.33, 1.33, 0.5, 0.08), '#3f8fd6', { at: [0, 0, -0.75], line: 0 });
+      put(bend(block(1.3, 1.3, 0.62, 0.02), (p) => p.set(p.x, p.y * (p.z > 0 ? 0.14 : 1), p.z)), '#3f8fd6', { at: [0, 0, 0.78] });
+      put(block(1.3, 0.16, 0.34, 0.03), '#fbfbf7', { at: [0, 0, 1.2] });
+      // A cow spot on each side, and a drop that got out.
+      for (const y of [-0.66, 0.66]) {
+        put(ball(0.26, 10), '#2b2b38', { at: [0.22, y, 0.05], size: [1.2, 0.12, 0.9], line: 0 });
+        put(ball(0.16, 8), '#2b2b38', { at: [-0.3, y, -0.2], size: [1, 0.2, 1.3], line: 0 });
+      }
+      put(ball(0.2, 8), color, { at: [0.5, 0.2, 1.25], shine: 1 });
+      break;
+    case 'jelly': {
+      // Meat jelly, fresh out of its bowl: a shiny golden block with waves down the sides.
+      const waves = (p: Vector3) => {
+        const wave = 1 + Math.cos(Math.atan2(p.x, p.z) * 7) * 0.07 * (p.y < 0.4 ? 1 : 0);
+        return p.set(p.x * wave, p.y, p.z * wave);
+      };
+      put(bend(tube(0.78, 1.04, 0.95, 28), waves), color, { at: [0, -0.1, 0], shine: 1 });
+      put(ball(0.78, 18), lighter(color, 0.22), { at: [0, 0.36, 0], size: [1, 0.24, 1], shine: 1, line: 0 });
+      // What is in it: meat, a slice of carrot and something green. Only the top looks out.
+      for (const [x, z, size, turn] of [[-0.36, 0.2, 0.21, 20], [0.34, -0.3, 0.23, 70], [-0.12, -0.46, 0.16, 130]]) {
+        put(ball(size, 8), '#9a4a34', { at: [x, 0.5, z], turn: [0, turn, 0], size: [1.3, 0.3, 0.8], shine: 1, line: 0 });
+      }
+      put(tube(0.23, 0.23, 0.07, 14), '#ff7f22', { at: [0.18, 0.55, 0.24], shine: 1, line: 0 });
+      put(ball(0.13, 6), '#3f9b3c', { at: [0.02, 0.56, -0.06], turn: [0, 40, 0], size: [1.6, 0.3, 0.6], line: 0 });
+      // The light on it, and pieces of meat at the sides.
+      put(ball(0.2, 8), '#ffffff', { at: [-0.42, 0.5, -0.2], size: [0.7, 0.25, 1.4], turn: [0, 30, 0], line: 0 });
+      for (const turn of [0.5, 1.9, 3.6, 5.1]) put(ball(0.22, 8), '#a9563a', { at: [Math.sin(turn) * 0.86, -0.05, Math.cos(turn) * 0.86], turn: [0, (turn * 180) / Math.PI, 0], size: [1.2, 0.8, 0.35], shine: 1, line: 0 });
+      break;
+    }
     default:
       put(ball(1, 12), color, { size: [0.82, 0.82, 1.45] });
       put(ball(0.62, 8), lighter(color, 0.65), { at: [0, 0.3, 0.15], size: [0.8, 0.8, 1.45] });

@@ -1,11 +1,30 @@
 // The building blocks every attack and super is made of. To invent a new kind of
 // ability: describe it in `brawlers/types.ts`, then teach the game what it does here.
 
-import type { Ability } from '../brawlers/types.ts';
+import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
 import { distance, toRad } from '../math.ts';
 import type { Fighter, Slot } from './fighter.ts';
 import type { World } from './world.ts';
+
+/** Seconds from the start of a jump until it lands this many tiles away. */
+export const airTime = (jump: DashAbility, away: number): number =>
+  Math.max(0.45, 0.42 * Math.sqrt(jump.height ?? 0), away / jump.speed);
+
+/** A jump that hunts looks this far around the chosen spot, in tiles. */
+const HUNTING = 3;
+
+function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Slot, angle: number, away: number): void {
+  const target = world.aimedSpot(f, angle, away, ability.range);
+  world.throwAt(f, slot, ability, target.x, target.y);
+  for (let n = 1; n < (ability.count ?? 1); n++) {
+    const turn = (n / ((ability.count ?? 1) - 1)) * Math.PI * 2 + world.random() * 0.6;
+    const reach = ability.scatter ?? 1.5;
+    world.later(f, n * 0.08, () =>
+      world.throwAt(f, slot, ability, target.x + Math.cos(turn) * reach, target.y + Math.sin(turn) * reach),
+    );
+  }
+}
 
 export function castAbility(world: World, f: Fighter, ability: Ability, slot: Slot, angle: number, away: number): void {
   switch (ability.kind) {
@@ -29,15 +48,11 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
     }
 
     case 'throw': {
-      const target = world.aimedSpot(f, angle, away, ability.range);
-      world.throwAt(f, slot, ability, target.x, target.y);
-      for (let n = 1; n < (ability.count ?? 1); n++) {
-        const turn = (n / ((ability.count ?? 1) - 1)) * Math.PI * 2 + world.random() * 0.6;
-        const reach = ability.scatter ?? 1.5;
-        world.later(f, n * 0.08, () =>
-          world.throwAt(f, slot, ability, target.x + Math.cos(turn) * reach, target.y + Math.sin(turn) * reach),
-        );
+      if (ability.shake) {
+        world.later(f, ability.shake, () => throwAll(world, f, ability, slot, angle, away));
+        return;
       }
+      throwAll(world, f, ability, slot, angle, away);
       return;
     }
 
@@ -52,8 +67,10 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
       const heading = toRad(angle);
       if (ability.jump) {
         const aimed = world.aimedSpot(f, angle, away, ability.range);
+        const prey = ability.hunts ? world.closestSeen(f, aimed.x, aimed.y, HUNTING) : null;
+        if (prey) Object.assign(aimed, { x: prey.x, y: prey.y });
         const target = world.grid.nearestFit(aimed.x, aimed.y, BODY_RADIUS);
-        const flight = ticks(Math.max(0.45, distance(f.x, f.y, target.x, target.y) / ability.speed));
+        const flight = ticks(airTime(ability, distance(f.x, f.y, target.x, target.y)));
         f.motion = {
           kind: 'jump',
           fromX: f.x,
@@ -64,8 +81,10 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
           until: world.tick + flight,
           ability,
           slot,
+          prey,
         };
         world.events.push({ t: 'jump', id: f.id, tx: target.x, ty: target.y, n: flight });
+        if (ability.hunts && !prey) world.events.push({ t: 'land', id: f.id, x: target.x, y: target.y, n: flight });
         return;
       }
       f.motion = {

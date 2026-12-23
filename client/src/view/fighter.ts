@@ -1,7 +1,7 @@
 // One player on your screen: the 3D character, the ring under the feet, the name
 // plate and everything that shows what state they are in.
 
-import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, DashAbility } from '../../../shared/brawlers/types.ts';
 import { DT, TICK_RATE } from '../../../shared/config.ts';
 import { Flag, type PlayerView, type WireFighter } from '../../../shared/protocol.ts';
 import { Track } from '../game/track.ts';
@@ -24,6 +24,8 @@ const LEAN = 0.32;
 const SIZE = 1.2;
 /** Seconds it takes to fall over after a knockout. */
 const FALL = 0.6;
+/** Seconds somebody stays seated after landing on their behind. */
+const SEATED = 0.6;
 
 export class FighterView {
   readonly player: PlayerView;
@@ -58,6 +60,8 @@ export class FighterView {
   /** From 0 to 1 while falling over, or -1. */
   private fallen = -1;
   private hop: { age: number; seconds: number; height: number } | null = null;
+  /** Seconds left to sit. */
+  private seated = 0;
   private time = Math.random() * 10;
   private nextDust = 0;
   private nextFlame = 0;
@@ -123,8 +127,16 @@ export class FighterView {
     this.character.act(ability);
   }
 
-  jump(steps: number, tiles: number): void {
-    this.hop = { age: 0, seconds: steps * DT, height: 1.2 + tiles * 0.14 };
+  /** Where the hands are, or null when they cannot hold anything. */
+  hands(): { x: number; y: number; z: number } | null {
+    if (!this.present || this.has(Flag.Stunned)) return null;
+    const { x, y, z } = this.character.hands();
+    return { x, y: z, z: y };
+  }
+
+  jump(steps: number, tiles: number, how?: DashAbility): void {
+    this.hop = { age: 0, seconds: steps * DT, height: how?.height ?? 1.2 + tiles * 0.14 };
+    if (how?.sits) this.seated = steps * DT + SEATED;
   }
 
   /** Moves to where the server saw them at this step. */
@@ -171,12 +183,16 @@ export class FighterView {
     }
 
     const speed = Math.hypot(this.dx, this.dy);
+    this.seated -= dt;
+    // Getting up early to walk is fine.
+    if (!this.hop && speed > 1) this.seated = 0;
     character.root.position.set(this.x, 0, this.y);
     character.fade = this.fade;
     character.update(dt, {
       speed: this.hop ? 0 : speed,
       heading: this.heading,
       lift,
+      seated: this.seated > 0,
       dizzy: this.has(Flag.Stunned),
       cheering: this.cheering,
       falling: Math.max(0, this.fallen),

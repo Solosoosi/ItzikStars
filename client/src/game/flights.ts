@@ -2,15 +2,15 @@
 // they start and stop. The way in between is worked out right here.
 
 import type { Group } from 'three';
-import type { BrawlerDef, Bullet, ProjectileLook, ThrowAbility } from '../../../shared/brawlers/types.ts';
+import type { BrawlerDef, Bullet, DashAbility, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
-import { projectileShape } from '../view/looks/items.ts';
-import { FAR, withDetail } from '../view/sculpt.ts';
+import { flyingThing } from '../view/flying.ts';
+import { FAR } from '../view/sculpt.ts';
 import { type Particles, Shape } from '../view/particles.ts';
 
 type Shot = Extract<GameEvent, { t: 'shot' }>;
@@ -44,6 +44,8 @@ interface FlyingLob {
 /** Bullets fly at about the height of a hand. */
 export const HAND = 0.55;
 const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note']);
+/** These kick and shake in the air. */
+const WOBBLING = new Set(['friend', 'jelly']);
 
 /** What a brawler shoots or throws with their attack (0), super (1) or helper (2). */
 export function bulletOf(def: BrawlerDef, src: Source): Bullet | null {
@@ -57,18 +59,36 @@ export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
   return ability.kind === 'throw' ? ability : null;
 }
 
+/** The jump in a brawler's super or attack. */
+export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
+  [def.super, def.attack].find((ability): ability is SuperAbility & DashAbility => ability.kind === 'dash' && !!ability.jump);
+
+/** Finds the hands of somebody, or null when they had to let go. */
+type Hands = () => { x: number; y: number; z: number } | null;
+
 export class Flights {
   private readonly grid: Grid;
   private readonly layer: Group;
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number }[] = [];
   private readonly batches = new Map<string, Batch>();
 
   constructor(grid: Grid, layer: Group, particles: Particles) {
     this.grid = grid;
     this.layer = layer;
     this.particles = particles;
+  }
+
+  /** Builds what these brawlers shoot now, because a new model in the middle of a fight stops the picture for a moment. */
+  prepare(defs: Iterable<BrawlerDef>): void {
+    for (const def of defs) {
+      for (const ability of [def.attack, def.super]) {
+        const flies = ability.kind === 'summon' ? ability.weapon : ability;
+        if ('look' in flies) this.batchFor(flies.look);
+      }
+    }
   }
 
   shoot(event: Shot, spec: Bullet, tint: string): void {
@@ -100,6 +120,11 @@ export class Flights {
     });
   }
 
+  /** Shakes something in the hands before it flies. */
+  shake(spec: ThrowAbility, hands: Hands, heading: number): void {
+    this.held.push({ look: spec.look, hands, heading, left: spec.shake ?? 0 });
+  }
+
   /** How many bullets are in the air. */
   get count(): number {
     return this.bullets.size;
@@ -128,6 +153,13 @@ export class Flights {
       l.age += dt;
       if (l.age < l.seconds) this.drawLob(l);
       return l.age < l.seconds;
+    });
+    this.held = this.held.filter((held) => {
+      held.left -= dt;
+      const spot = held.left > 0 ? held.hands() : null;
+      // Standing up, with the top above the hands.
+      if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
+      return spot !== null;
     });
     for (const batch of this.batches.values()) batch.end();
   }
@@ -158,10 +190,10 @@ export class Flights {
   }
 
   private batchFor(look: ProjectileLook): Batch {
-    const key = `${look.shape} ${look.color}`;
+    const key = `${look.shape} ${look.friend ?? look.color}`;
     let batch = this.batches.get(key);
     if (!batch) {
-      batch = new Batch(withDetail(FAR, () => projectileShape(look.shape, look.color)), { capacity: 64, outline: 0.16 });
+      batch = new Batch(flyingThing(look, FAR), { capacity: 64, outline: look.friend ? 0.1 : 0.16 });
       this.batches.set(key, batch);
       this.layer.add(batch.root);
       batch.begin();
@@ -171,12 +203,14 @@ export class Flights {
 
   private draw(b: FlyingBullet): void {
     const { spec } = b;
-    const size = (spec.size ?? 0.18) * 1.05;
+    const { friend } = spec.look;
+    const size = (spec.size ?? 0.18) * (friend ? 1.25 : 1.05);
     const heading = Math.atan2(b.dy, b.dx);
     // It grows out of the muzzle instead of popping up.
     const scale = size * Math.min(1, 0.45 + b.age * 9);
     const roll = SPINNING.has(spec.look.shape) ? b.age * 14 : 0;
-    this.batchFor(spec.look).put({ x: b.x, y: b.y, z: HAND, size: scale, heading, roll });
+    const tilt = WOBBLING.has(spec.look.shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
+    this.batchFor(spec.look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading, roll, tilt });
     const length = Math.min(b.age * spec.speed, 0.5 + spec.speed * 0.085);
     this.particles.draw({
       shape: Shape.Trail,

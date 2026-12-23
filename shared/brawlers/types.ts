@@ -47,11 +47,19 @@ export type ProjectileShape =
   | 'heart'
   | 'cup'
   | 'sandwich'
-  | 'drop';
+  | 'drop'
+  /** A wobbly slice of cold jelly with meat and carrots in it. */
+  | 'jelly'
+  /** A carton of milk. `color` is what the milk looks like by now. */
+  | 'milk'
+  /** Another brawler, head first! `friend` says who. */
+  | 'friend';
 
 export interface ProjectileLook {
   shape: ProjectileShape;
   color: Color;
+  /** Only for the shape 'friend': the `id` of the brawler who flies. */
+  friend?: string;
 }
 
 interface AbilityText {
@@ -118,6 +126,8 @@ export interface ThrowAbility extends AbilityText {
   radius: number;
   /** Tiles per second in the air. Default 9. */
   speed?: number;
+  /** Seconds to shake it over the head first. Give the ability a longer `cooldown` as well. */
+  shake?: number;
   /** Throw several, landing around the target. Default 1. */
   count?: number;
   /** How far apart several throws land, in tiles. */
@@ -155,6 +165,14 @@ export interface DashAbility extends AbilityText {
   speed: number;
   /** Jump over walls and land on the chosen spot instead of running. */
   jump?: boolean;
+  /** How high a jump goes, in tiles. Out of the picture is 7, and it takes longer to come down. */
+  height?: number;
+  /** A jump that comes down on the enemy closest to the chosen spot, even if they walk away. */
+  hunts?: boolean;
+  /** A jump that turns around in the air and comes down sitting. */
+  sits?: boolean;
+  /** Flies feet first and kicks with both legs instead of running. */
+  kick?: boolean;
   /** Size of the hit around you when you land, in tiles. */
   radius?: number;
   breaksWalls?: boolean;

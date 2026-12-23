@@ -111,13 +111,14 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
-  if (ability.kind === 'dash') return ability.jump ? 'raise' : 'dash';
+  if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : 'dash';
   if (ability.kind === 'punch') return grip === 'fists' ? 'punch' : 'swing';
   if (ability.kind === 'throw') return 'throw';
-  if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : 'throw';
+  // Without a gun, lasers come out of the muscles.
+  if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
   return 'raise';
 };
 
@@ -128,6 +129,8 @@ export interface Motion {
   heading: number;
   /** Height above the ground while jumping. */
   lift?: number;
+  /** Sits, with the back to where they were looking. */
+  seated?: boolean;
   dizzy?: boolean;
   cheering?: boolean;
   sad?: boolean;
@@ -275,12 +278,18 @@ export class Character {
   /** Seconds until a thrown head is back, and how big the head is right now. */
   private headless = 0;
   private headSize = 1;
+  /** From 0 to 1 while lying in the air, feet first. */
+  private flat = 0;
+  /** Seconds of shaking before the throw. */
+  private shaking = 0;
+  /** From 0 to 1 while sitting down. */
+  private seat = 0;
   private readonly bounce = new Spring(420, 17);
   private readonly tail = new Spring(120, 9);
   private readonly tailSide = new Spring(120, 8);
   private readonly cape = new Spring(70, 9);
 
-  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number; detail?: number } = {}) {
+  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number; detail?: number; plain?: boolean } = {}) {
     this.def = def;
     this.grip = gripOf(def.look.item?.style);
     const model = modelOf(def, options.detail ?? 1);
@@ -315,7 +324,7 @@ export class Character {
     }
     this.root.add(this.spin);
     this.spin.add(this.body);
-    this.addLabel();
+    if (!options.plain) this.addLabel();
     this.update(0, { speed: 0, heading: PI / 2 });
   }
 
@@ -364,9 +373,16 @@ export class Character {
           : ability.kind === 'dash'
             ? ability.range / ability.speed
             : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2 }[this.move];
-    this.moveLength = max(shortest, seconds);
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4 }[this.move];
+    this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
+    this.moveLength = max(shortest, seconds) + this.shaking;
     this.bounce.kick(this.big ? 5 : 2.2);
+  }
+
+  /** The place between the two hands. */
+  hands(): Vector3 {
+    const [a, b] = [Bone.HandR, Bone.HandL].map((bone) => this.bones[bone].getWorldPosition(new Vector3()));
+    return a.add(b).multiplyScalar(0.5);
   }
 
   hurt(): void {
@@ -485,6 +501,7 @@ export class Character {
     }
 
     const acting = this.moveAge < this.moveLength + 0.14;
+    this.flat = 0;
     if (acting) twist += this.playMove(chest, hips);
     if (lift > 0) {
       legR.rotation.set(-1.15, 0, -0.12);
@@ -492,6 +509,21 @@ export class Character {
       shinR.rotation.x = 1.5;
       shinL.rotation.x = 1.1;
       chest.rotation.x = 0.4;
+    }
+    this.seat = MathUtils.damp(this.seat, motion.seated ? 1 : 0, 14, dt);
+    const { seat } = this;
+    if (seat > 0.01) {
+      // Legs out in front, hands on the knees, and very pleased about it.
+      for (const [leg, shin, side] of [[legR, shinR, -1], [legL, shinL, 1]] as const) {
+        leg.rotation.set(MathUtils.lerp(leg.rotation.x, -1.5, seat), 0, side * 0.24 * seat);
+        shin.rotation.x = MathUtils.lerp(shin.rotation.x, 0.25, seat);
+      }
+      hips.rotation.set(0, 0, 0);
+      chest.rotation.set(-0.12 * seat, 0, 0);
+      head.rotation.set(-0.1, sin(time * 5) * 0.14 * seat, 0);
+      right.blend(seat, -h - 0.1, c * 0.2, 0.27, 0.35, 0.2);
+      left.blend(seat, h + 0.1, c * 0.2, 0.27, 0.35, -0.2);
+      twist *= 1 - seat;
     }
     if (joy > 0.01) this.celebrate(chest, head, hips);
     if (motion.sad) {
@@ -533,19 +565,31 @@ export class Character {
     // ------------------------------------------------------ the whole body
     const squash = MathUtils.clamp(this.bounce.update(0, dt), -0.35, 0.35);
     const gone = motion.falling ?? 0;
-    this.body.position.set(0, lift + arch(gone) * 0.75, 0);
-    this.body.rotation.set(-gone * 1.5, gone * 7, 0);
+    this.body.position.set(0, lift + arch(gone) * 0.75 + this.flat * 0.62 - seat * (this.rest[Bone.Hips].y - 0.13), this.flat * 0.5);
+    this.body.rotation.set(-gone * 1.5 - this.flat * 1.28, gone * 7 + seat * PI, 0);
     const size = 1 - gone ** 3;
     this.body.scale.set((1 + squash * 0.45) * size, (1 - squash * 0.6) * size, (1 + squash * 0.45) * size);
   }
 
   /** Attack poses. Returns how much further the upper body turns. */
   private playMove(chest: SceneBone, hips: SceneBone): number {
-    const { moveAge: age, moveLength: length, right, left, big } = this;
+    const { right, left, big } = this;
+    const [age, length] = [this.moveAge - this.shaking, this.moveLength - this.shaking];
     const { half: h, deep } = this.model;
     const { chest: c } = this.model.frame;
     const out = MathUtils.clamp(1 - (age - length) / 0.14, 0, 1);
     const power = big ? 1.4 : 1;
+    if (age < 0) {
+      // Both hands up next to the head, like somebody who mixes drinks.
+      const beat = sin(this.moveAge * 34);
+      const x = -h - 0.13;
+      right.aim(x - 0.03, c * 1.34 + beat * 0.07, 0.2, -1.4 + beat * 0.2, 0.2);
+      left.aim(x + 0.13, c * 1.16 + beat * 0.07, 0.24, -1.2 + beat * 0.2, -0.4);
+      chest.rotation.y -= 0.3;
+      chest.rotation.z += beat * 0.03;
+      hips.position.y += abs(beat) * 0.02;
+      return 0;
+    }
     switch (this.move) {
       case 'recoil': {
         // Shakes for as long as a burst lasts.
@@ -612,6 +656,33 @@ export class Character {
         left.blend(out, h + 0.16, c * 0.62, -0.2, 2.6, -0.3);
         chest.rotation.x += 0.5 * out;
         return 0;
+      case 'kick': {
+        // Both knees up first, then both feet out, lying in the air.
+        const { bones } = this;
+        const reach = ease(age / length - 0.12, 0.25);
+        this.flat = snap(MathUtils.clamp(age / 0.12, 0, 1)) * out;
+        const bend = (1 - reach) * this.flat;
+        for (const [leg, shin, side] of [[Bone.LegR, Bone.ShinR, -1], [Bone.LegL, Bone.ShinL, 1]] as const) {
+          bones[leg].rotation.set(MathUtils.lerp(bones[leg].rotation.x, -0.12 - bend * 1.7, this.flat), 0, side * 0.05);
+          bones[shin].rotation.x = MathUtils.lerp(bones[shin].rotation.x, 0.04 + bend * 2, this.flat);
+        }
+        right.blend(out, -h - 0.24, c * 0.95, -0.06, -1.2, 0.3, 0.5);
+        left.blend(out, h + 0.24, c * 0.95, -0.06, -1.2, -0.3, -0.5);
+        hips.rotation.set(0, 0, 0);
+        chest.rotation.set(0.24 * this.flat, 0, 0);
+        bones[Bone.Head].rotation.set(0.62 * this.flat, 0, 0);
+        return 0;
+      }
+      case 'flex': {
+        // Shows both arms, and squeezes once more for every shot.
+        const show = snap(MathUtils.clamp(age / 0.1, 0, 1)) * out;
+        const squeeze = abs(sin(age * 13)) * 0.05;
+        right.blend(show, -h - 0.17, c * 1.12 - squeeze, 0.05, -1.5, 0.5, 0.35);
+        left.blend(show, h + 0.17, c * 1.12 - squeeze, 0.05, -1.5, -0.5, -0.35);
+        chest.rotation.x -= 0.14 * show;
+        hips.position.z += 0.04 * show;
+        return 0;
+      }
     }
   }
 
@@ -639,6 +710,52 @@ export class Character {
     bones[Bone.LegL].rotation.x = -tuck * (0.5 - 0.5 * sway) - 0.05;
     bones[Bone.ShinR].rotation.x = tuck * 1.5 + 0.1;
     bones[Bone.ShinL].rotation.x = tuck * 1.5 + 0.1;
+  }
+
+  /**
+   * Freezes the character in the air, shot out of a cannon: head first and on the back, so the
+   * camera above sees the face. The result is one shape that flies along +z, as all flying things
+   * do. It is about 1 wide and 3 long.
+   */
+  frozen(): BufferGeometry {
+    const { bones, body, model } = this;
+    this.update(0, { speed: 0, heading: PI / 2 });
+    bones[Bone.Hips].rotation.set(0, 0, 0);
+    bones[Bone.Chest].rotation.set(-0.12, 0, 0);
+    bones[Bone.Head].rotation.set(0.12, 0, 0);
+    bones[Bone.ArmR].rotation.set(0.2, 0, -2.3);
+    bones[Bone.ArmL].rotation.set(0.2, 0, 1.2);
+    for (const bone of [Bone.ForeR, Bone.ForeL, Bone.HandR, Bone.HandL]) bones[bone].rotation.set(0, 0, 0);
+    bones[Bone.LegR].rotation.set(-0.75, 0, -0.2);
+    bones[Bone.LegL].rotation.set(0.05, 0, 0.25);
+    bones[Bone.ShinR].rotation.set(1.1, 0, 0);
+    bones[Bone.ShinL].rotation.set(0.25, 0, 0);
+    this.spin.rotation.set(0, 0, 0);
+    this.root.updateMatrixWorld(true);
+    const mesh = body.children.find((child): child is SkinnedMesh => child instanceof SkinnedMesh);
+    if (!mesh) throw new Error('A character without a body');
+    mesh.skeleton.update();
+    const shape = model.geometry.clone();
+    const [spots, ways] = [shape.getAttribute('position'), shape.getAttribute('normal')];
+    const [spot, tip] = [new Vector3(), new Vector3()];
+    for (let i = 0; i < spots.count; i++) {
+      spot.fromBufferAttribute(spots, i);
+      tip.fromBufferAttribute(ways, i).multiplyScalar(0.01).add(spot);
+      mesh.applyBoneTransform(i, spot);
+      mesh.applyBoneTransform(i, tip).sub(spot).normalize();
+      spots.setXYZ(i, spot.x, spot.y, spot.z);
+      ways.setXYZ(i, tip.x, tip.y, tip.z);
+    }
+    shape.deleteAttribute('skinIndex');
+    shape.deleteAttribute('skinWeight');
+    shape.rotateX(PI / 2);
+    shape.rotateZ(PI);
+    shape.center();
+    shape.computeBoundingBox();
+    const long = shape.boundingBox?.getSize(tip).z ?? 1;
+    shape.scale(3 / long, 3 / long, 3 / long);
+    shape.computeBoundingSphere();
+    return shape;
   }
 
   dispose(): void {

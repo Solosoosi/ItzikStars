@@ -32,6 +32,7 @@ import {
   type Fire,
   isAirborne,
   isStunned,
+  type Motion,
   type Slot,
   walkingSpeed,
 } from './fighter.ts';
@@ -267,6 +268,7 @@ export class World {
     const motion = f.motion;
     if (!motion) return;
     if (motion.kind === 'jump') {
+      this.hunt(f, motion);
       const t = clamp((this.tick - motion.start) / (motion.until - motion.start), 0, 1);
       f.x = motion.fromX + (motion.toX - motion.fromX) * t;
       f.y = motion.fromY + (motion.toY - motion.fromY) * t;
@@ -300,6 +302,35 @@ export class World {
         this.explode(f, slot, f.x, f.y, motion.ability.radius, ability.damage, ability.effects, ability.breaksWalls);
       }
     }
+  }
+
+  /** Steers a jump after its prey. The last moment is fixed, so whoever is quick can get away. */
+  private hunt(f: Fighter, jump: Motion & { kind: 'jump' }): void {
+    const { prey, ability } = jump;
+    if (!prey) return;
+    const spot = this.grid.nearestFit(prey.x, prey.y, BODY_RADIUS);
+    const far = distance(jump.fromX, jump.fromY, spot.x, spot.y) > ability.range + 2;
+    const lost = far || !prey.alive || !this.isVisible(f.team, prey);
+    if (!lost) {
+      jump.toX = spot.x;
+      jump.toY = spot.y;
+    }
+    if (!lost && jump.until - this.tick > ticks(0.5)) return;
+    jump.prey = null;
+    this.events.push({ t: 'land', id: f.id, x: jump.toX, y: jump.toY, n: jump.until - this.tick });
+  }
+
+  /** The closest enemy brawler to a spot who is not hidden from this fighter. */
+  closestSeen(f: Fighter, x: number, y: number, reach: number): Fighter | null {
+    let best: Fighter | null = null;
+    for (const enemy of this.fighters) {
+      if (!enemy.alive || enemy.team === f.team || !this.isVisible(f.team, enemy)) continue;
+      const away = distance(x, y, enemy.x, enemy.y);
+      if (away > reach) continue;
+      best = enemy;
+      reach = away;
+    }
+    return best;
   }
 
   /** Puts a fighter on their starting place, healthy and ready. */

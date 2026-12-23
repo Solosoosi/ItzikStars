@@ -46,7 +46,7 @@ import { boxModel, helperModel, powerModel, starModel } from '../view/things.ts'
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
-import { bulletOf, Flights, throwOf } from './flights.ts';
+import { bulletOf, Flights, jumpOf, throwOf } from './flights.ts';
 import { Self } from './self.ts';
 import { Track } from './track.ts';
 
@@ -173,6 +173,7 @@ export class Game {
       superReady: () => this.self.charge >= 1 && this.me.alive,
       onAttack: (request) => this.attack(request),
     });
+    this.flights.prepare(this.fighters.map((view) => view.def));
     this.hud = new Hud({
       match,
       portraits: options.portraits,
@@ -408,6 +409,14 @@ export class Game {
     this.numbers.clear();
   }
 
+  /** The circle on the floor where somebody is about to come down, after `steps` steps. */
+  private markLanding(view: FighterView, x: number, y: number, steps: number): void {
+    const size = jumpOf(view.def)?.radius ?? 1.5;
+    const ring = { flat: true, x, y, color: view.color, life: steps * DT, solid: true } as const;
+    this.particles.emit({ ...ring, shape: Shape.Dashes, param: 0.08, z: 0.04, size });
+    if (jumpOf(view.def)?.hunts) this.particles.emit({ ...ring, shape: Shape.Area, param: 0.02, z: 0.035, size: 0.2, grow: size });
+  }
+
   private colorOf(def: BrawlerDef, slot: number): string {
     const ability = slot === 0 ? def.attack : def.super;
     return 'look' in ability ? ability.look.color : ability.color;
@@ -423,6 +432,7 @@ export class Game {
         if (shown) this.early[event.slot] = -9;
         else {
           view.act(ability);
+          if (ability.kind === 'throw' && ability.shake) this.flights.shake(ability, () => view.hands(), toRad(event.a));
           const spot = this.spotOf(event.id);
           if (spot) this.noise(event.slot === 1 ? 'super' : soundOf(ability), spot.x, spot.y, view === this.me ? 1 : 0.75);
           if (view === this.me) this.look = { degrees: event.a, until: this.now + 0.35 };
@@ -468,15 +478,17 @@ export class Game {
       }
       case 'jump': {
         const spot = this.spotOf(event.id);
-        this.fighters[event.id].jump(event.n, spot ? distance(spot.x, spot.y, event.tx, event.ty) : 4);
-        const { def, color } = this.fighters[event.id];
-        const ability = [def.super, def.attack].find((a) => a.kind === 'dash' && a.jump);
-        this.particles.emit({
-          shape: Shape.Dashes, flat: true, param: 0.08, x: event.tx, y: event.ty, z: 0.04,
-          size: ability?.kind === 'dash' ? (ability.radius ?? 1.5) : 1.5, color, life: event.n * DT, solid: true,
-        });
+        const view = this.fighters[event.id];
+        const jump = jumpOf(view.def);
+        view.jump(event.n, spot ? distance(spot.x, spot.y, event.tx, event.ty) : 4, jump);
+        if (jump?.height && spot) effects.boom(spot.x, spot.y, 0.9, view.color);
+        // A hunting jump does not know yet where it comes down.
+        if (!jump?.hunts) this.markLanding(view, event.tx, event.ty, event.n);
         return;
       }
+      case 'land':
+        this.markLanding(this.fighters[event.id], event.x, event.y, event.n);
+        return;
       case 'buff': {
         const { def } = this.fighters[event.id];
         const ability = event.slot === 1 ? def.super : def.attack;

@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Ten things at once, all of them bouncing. */
+/** Ten things at once, all of them bouncing. Then a flying kick, because why not. */
 export const yotkay: BrawlerDef = {
   id: 'yotkay',
   name: 'Yotkay',
@@ -24,18 +24,17 @@ export const yotkay: BrawlerDef = {
     look: { shape: 'ball', color: '#ffbf3f' },
   },
   super: {
-    kind: 'shoot',
-    name: 'Everything at Once',
-    description: 'Fourteen balls in all directions. Then on to the next thing.',
-    charge: 5400,
-    damage: 420,
-    bullets: 14,
-    spread: 334,
-    range: 11,
-    speed: 12.5,
-    size: 0.24,
-    bounces: 5,
-    look: { shape: 'ball', color: '#ff6f3c' },
+    kind: 'dash',
+    name: 'Both Feet',
+    description: 'Forgets everything else, takes off and kicks everyone in the way with both legs.',
+    charge: 5200,
+    damage: 1500,
+    range: 6.5,
+    speed: 13,
+    kick: true,
+    radius: 1.2,
+    effects: { knockback: 3, stun: 0.5 },
+    color: '#ff9f1c',
   },
   look: {
     skin: '#e2ae8c',
@@ -57,6 +56,6 @@ export const yotkay: BrawlerDef = {
     name: 'יותקיי',
     title: 'רגע, מה עשיתי עכשיו?',
     attack: { name: 'מוח פינג פונג', description: 'שלושה כדורים שקופצים לכל מקום. אף אחד לא יודע לאן.' },
-    super: { name: 'הכול בבת אחת', description: 'ארבעה־עשר כדורים לכל הכיוונים. ואז ממשיכים לדבר הבא.' },
+    super: { name: 'בעיטה כפולה', description: 'שוכח מהכול, ממריא ובועט עם שתי הרגליים בכל מי שבדרך.' },
   },
 };

@@ -134,6 +134,8 @@ try {
   // Simulated phones have no graphics chip and sometimes give up in a match. So the rest of the test
   // uses the simple picture on a screen with a quarter of the dots. Everything keeps its place.
   await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), quality: 'low' }))`);
+  // Android writes it down a moment later. Without the pause, `stop` is faster and it is gone.
+  await pause(3);
   stop();
   if (adb('shell', 'getprop', 'ro.kernel.qemu') === '1' || adb('shell', 'getprop', 'ro.boot.qemu') === '1') {
     const [, wide, tall] = /(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size'))!.map(Number);
@@ -180,6 +182,7 @@ try {
   // -------------------------------------------- the website and playing online
   site = await website('newer');
   await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), server: '${SITE}' }))`);
+  await pause(3);
   stop();
   start();
   check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));

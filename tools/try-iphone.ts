@@ -68,6 +68,17 @@ async function tap(selector: string): Promise<void> {
   await finger(x, y);
 }
 
+/** Taps until something happens. The first tap may only close a hint from Safari, and slow phones miss some. */
+async function press(selector: string, code: string): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    // The button may be gone because the tap before worked after all.
+    await tap(selector).catch(() => {});
+    if (await until(code, 12)) return true;
+    console.log(`      tapping ${selector} again`);
+  }
+  return false;
+}
+
 /** Buttons that stick out of the part of the page you can see. */
 const outside = `[...document.querySelectorAll('.screen button, .screen input, .hud > button')].filter((n) => {
   const b = n.getBoundingClientRect();
@@ -82,22 +93,19 @@ async function tour(shape: string): Promise<void> {
   picture(`${shape}-1-start`);
   check(`${shape}: every button is on the screen`, (await ask(outside)) === '', await ask(outside));
 
-  await tap('.tools .chip.words');
-  check(`${shape}: Hebrew runs from right to left`, await until("document.documentElement.dir === 'rtl' && document.querySelector('.launch .sun').textContent.includes('שחקו')", 5));
+  check(`${shape}: Hebrew runs from right to left`, await press('html:not([dir=rtl]) .tools .chip.words', "document.documentElement.dir === 'rtl' && document.querySelector('.launch .sun').textContent.includes('שחקו')"));
   await pause(1);
   picture(`${shape}-2-hebrew`);
   check(`${shape}: every button is on the screen in Hebrew`, (await ask(outside)) === '', await ask(outside));
 
-  await tap('.sign');
-  check(`${shape}: the brawlers open`, await until("document.querySelector('.cards')", 15));
+  check(`${shape}: the brawlers open`, await press('.sign', "document.querySelector('.cards')"));
   await pause(1.2);
   picture(`${shape}-3-brawlers`);
-  await tap('.brawlers > .btn');
+  await press('.brawlers > .btn', "document.querySelector('.launch')");
 
   await until("document.querySelector('.launch')", 15);
   await pause(0.5);
-  await tap('.launch .btn.ink');
-  check(`${shape}: a match starts`, await until("document.querySelector('.match')", 20));
+  check(`${shape}: a match starts`, await press('.launch .btn.ink', "document.querySelector('.match')"));
   await pause(5);
   const [w, h] = await ask<[number, number]>('[innerWidth, innerHeight]');
   await finger(w * 0.2, h * 0.75, 0, -40, false);
@@ -114,10 +122,8 @@ async function tour(shape: string): Promise<void> {
     args: [],
   });
   console.log(`      ${frames} pictures per second (simulated phones are slow)`);
-  await tap('.exit');
-  check(`${shape}: leaving asks first`, await until("document.querySelector('.window .btn.red')", 15));
-  await tap('.window .btn.red');
-  check(`${shape}: back home`, await until("document.querySelector('.home')", 25));
+  check(`${shape}: leaving asks first`, await press('.exit', "document.querySelector('.window .btn.red')"));
+  check(`${shape}: back home`, await press('.window .btn.red', "document.querySelector('.home')"));
   // The next round starts in English again.
   await ask("localStorage.removeItem('itzikstars')");
 }

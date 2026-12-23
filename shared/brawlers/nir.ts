@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** A king needs people. Small ones will do. */
+/** A king needs people, and people need cold meat jelly. */
 export const nir: BrawlerDef = {
   id: 'nir',
   name: 'Nir',
@@ -12,15 +12,16 @@ export const nir: BrawlerDef = {
   reload: 1.6,
   attack: {
     kind: 'shoot',
-    name: 'Royal Orders',
-    description: 'Three royal cards, sharp at the edges.',
+    name: 'Kholodets',
+    description: 'Three wobbly portions of cold meat jelly. So sticky that you walk slower.',
     damage: 480,
     bullets: 3,
-    spread: 16,
+    spread: 20,
     range: 8.2,
-    speed: 12.5,
-    size: 0.22,
-    look: { shape: 'card', color: '#ffe9a8' },
+    speed: 12,
+    size: 0.3,
+    effects: { slow: { percent: 25, seconds: 1 } },
+    look: { shape: 'jelly', color: '#f0b340' },
   },
   super: {
     kind: 'summon',
@@ -50,7 +51,7 @@ export const nir: BrawlerDef = {
   hebrew: {
     name: 'ניר',
     title: 'מלך העידורניקים',
-    attack: { name: 'צו מלכותי', description: 'שלושה קלפים של המלך, עם קצוות חדים.' },
+    attack: { name: 'חלדייץ', description: "שלוש מנות של ג'לי בשר קר ורועד. כל כך דביק שהולכים לאט." },
     super: { name: 'עידורניק!', description: 'קורא לעידורניק נאמן שרץ אחרי יריבים ויורה.' },
   },
 };

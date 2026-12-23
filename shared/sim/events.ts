@@ -21,6 +21,8 @@ export type GameEvent =
   | { t: 'boom'; by: number; src: Source; x: number; y: number; r: number }
   /** A fighter jumps and lands after `n` steps. */
   | { t: 'jump'; id: number; tx: number; ty: number; n: number }
+  /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
+  | { t: 'land'; id: number; x: number; y: number; n: number }
   | { t: 'buff'; id: number; slot: Slot }
   | { t: 'hit'; id: number; n: number; by: number }
   | { t: 'heal'; id: number; n: number }

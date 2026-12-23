@@ -30,6 +30,8 @@ test('knows what every attack and super looks like in the air', () => {
       if (ability.kind === 'shoot') expect(bulletOf(def, src)).toBe(ability);
       if (ability.kind === 'throw') expect(throwOf(def, src)).toBe(ability);
       if (ability.kind === 'summon') expect(bulletOf(def, 2)).toBe(ability.weapon);
+      const flies = ability.kind === 'summon' ? ability.weapon : ability;
+      if ('look' in flies && flies.look.shape === 'friend') expect(BRAWLERS.map((b) => b.id)).toContain(flies.look.friend);
     }
   }
 });
