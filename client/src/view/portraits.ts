@@ -9,6 +9,31 @@ import type { Screen } from './stage.ts';
 
 const SIZE = 384;
 
+/** Where the pictures wait for the next start. They stay until there is a new version of the game. */
+const SHELF = 'itzikstars-portraits';
+const BUILD = import.meta.env.VITE_BUILD as string | undefined;
+
+async function fromShelf(): Promise<Record<string, string> | null> {
+  if (!BUILD) return null;
+  try {
+    const found = await (await caches.open(SHELF)).match(`/${BUILD}`);
+    return found ? ((await found.json()) as Record<string, string>) : null;
+  } catch {
+    // No shelf here. Then the pictures are made again every time.
+    return null;
+  }
+}
+
+async function toShelf(pictures: Record<string, string>): Promise<void> {
+  if (!BUILD) return;
+  try {
+    await caches.delete(SHELF);
+    await (await caches.open(SHELF)).put(`/${BUILD}`, new Response(JSON.stringify(pictures)));
+  } catch {
+    // It works without.
+  }
+}
+
 /** The light of the menus: soft and warm. */
 export function studio(): { scene: Scene; sun: DirectionalLight } {
   const scene = new Scene();
@@ -24,6 +49,11 @@ export class Portraits {
 
   /** Takes all pictures, behind the loading screen. Tells how much is done, from 0 to 1. */
   async shoot(screen: Screen, progress: (done: number) => void): Promise<void> {
+    const before = await fromShelf();
+    if (before && BRAWLERS.every(({ id }) => before[id])) {
+      for (const [id, picture] of Object.entries(before)) this.pictures.set(id, picture);
+      return;
+    }
     const { renderer } = screen;
     const { scene } = studio();
     const camera = new PerspectiveCamera(22, 1, 0.1, 30);
@@ -55,6 +85,7 @@ export class Portraits {
       }
     }
     screen.measure();
+    void toShelf(Object.fromEntries(this.pictures));
   }
 
   private pose(def: BrawlerDef): Character {

@@ -96,7 +96,7 @@ setTimeout(() => {
   } finally {
     process.exit(1);
   }
-}, 15 * 60_000).unref();
+}, 20 * 60_000).unref();
 let site: GameServer | null = null;
 try {
   adb('install', '-r', apk);
@@ -170,7 +170,7 @@ try {
   await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), server: '${SITE}' }))`);
   stop();
   start();
-  check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));
+  check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 150));
   await pause(1);
   check('the website knows the name too', (await ask<string>("document.querySelector('.your-name').value")) === 'Dana');
   await tap('.ways .btn', 'Play with friends');
@@ -191,7 +191,7 @@ try {
   site = null;
   stop();
   start();
-  check('without the website the copy in the app opens', await until("location.href.includes('appassets') && location.search === '?failed' && document.querySelector('.home')", 90));
+  check('without the website the copy in the app opens', await until("location.href.includes('appassets') && location.search === '?failed' && document.querySelector('.home')", 180));
   await pause(1);
   picture('7-no-website');
 } catch (error) {

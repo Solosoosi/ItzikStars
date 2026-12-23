@@ -14,10 +14,13 @@ export const SERVER = '';
 /** Where two devices find each other before they play. A free public service of the PeerJS project. */
 export const MEETING_POINT = 'wss://0.peerjs.com/peerjs';
 
-/** They help devices behind different routers to reach each other, and pass the match on when there is no other way. */
-export const PATHFINDERS = [
-  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+/**
+ * They tell a device its own address on the internet, so that devices behind different routers find
+ * a way to each other. Some networks (mobile data, schools) let nobody in. For those, add a server
+ * that passes the match on: { urls: ['turn:…'], username: '…', credential: '…' }.
+ */
+export const PATHFINDERS: { urls: string[]; username?: string; credential?: string }[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
 ];
 
 /** Where people get the Android app. GitHub builds it after every change. */
