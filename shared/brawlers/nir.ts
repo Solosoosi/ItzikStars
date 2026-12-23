@@ -4,7 +4,7 @@ import type { BrawlerDef } from './types.ts';
 export const nir: BrawlerDef = {
   id: 'nir',
   name: 'Nir',
-  title: 'King of the Idorniks',
+  title: 'King of the Eindorniks',
   role: 'Builder',
   color: '#e0a526',
   hp: 4700,
@@ -25,8 +25,8 @@ export const nir: BrawlerDef = {
   },
   super: {
     kind: 'summon',
-    name: 'Two Idorniks!',
-    description: 'Two loyal Idorniks climb out of the ground, run after enemies and throw jelly.',
+    name: 'Two Eindorniks!',
+    description: 'Two loyal Eindorniks climb out of the ground, run after enemies and throw jelly.',
     charge: 5600,
     range: 4,
     hp: 1900,
@@ -66,8 +66,8 @@ export const nir: BrawlerDef = {
   },
   hebrew: {
     name: 'ניר',
-    title: 'מלך העידורניקים',
+    title: 'מלך העינדורניקים',
     attack: { name: 'חלדייץ', description: "שלוש מנות של ג'לי בשר קר ורועד. כל כך דביק שהולכים לאט." },
-    super: { name: 'שני עינקורניקים!', description: "שניים בוקעים מהאדמה, רצים אחרי יריבים וזורקים עליהם ג'לי." },
+    super: { name: 'שני עינדורניקים!', description: "שניים בוקעים מהאדמה, רצים אחרי יריבים וזורקים עליהם ג'לי." },
   },
 };
