@@ -23,7 +23,7 @@ From then on every change here updates the website by itself.
 How playing together works there:
 
 - Whoever makes a room runs it on their own phone or computer, and the friends connect straight to it. So that person has to keep the game open. When they leave, the room closes.
-- To find each other, the devices use the free public meeting point of [PeerJS](https://peerjs.com). The match itself does not go through it, except when a strict network allows no other way.
+- To find each other, the devices use the free public meeting point of [PeerJS](https://peerjs.com). The match itself does not go through it.
 - Devices that play together can see each other's internet address, like in most games without a server. "Play online" can bring you together with people you don't know.
 - On the same Wi-Fi it works best, and from home to home it usually does. Some networks let nobody in, often mobile internet and the Wi-Fi of schools. Then the game says so. Go on the same Wi-Fi, or use your own server (below).
 

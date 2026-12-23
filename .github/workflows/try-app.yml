@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       gpu:
-        description: Who draws the picture of the simulated phone (swiftshader_indirect, swangle_indirect, guest)
-        default: swiftshader_indirect
+        description: Who draws the picture of the simulated phone. swiftshader_indirect is faster, but the phone often dies in a match
+        default: guest
       android:
         description: Version of Android (35 is Android 15)
         default: '35'
@@ -23,7 +23,7 @@ jobs:
   try:
     name: Simulated phone
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -41,7 +41,7 @@ jobs:
         working-directory: android
       - name: Start a simulated phone
         env:
-          GPU: ${{ inputs.gpu || 'swiftshader_indirect' }}
+          GPU: ${{ inputs.gpu || 'guest' }}
           ANDROID: ${{ inputs.android || '35' }}
         run: |
           sudo chmod 666 /dev/kvm

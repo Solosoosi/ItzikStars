@@ -56,9 +56,12 @@ async function ask<T>(code: string): Promise<T> {
   }
 }
 
+/** Simulated phones without a graphics chip can take a few times longer than real ones. */
+const SLOW = 3;
+
 /** Waits until something is true inside the game. */
 async function until(code: string, seconds: number): Promise<boolean> {
-  const end = Date.now() + seconds * 1000;
+  const end = Date.now() + seconds * SLOW * 1000;
   while (Date.now() < end) {
     if (await ask<boolean>(`Boolean(${code})`).catch(() => false)) return true;
     await pause(0.5);
@@ -96,7 +99,7 @@ setTimeout(() => {
   } finally {
     process.exit(1);
   }
-}, 20 * 60_000).unref();
+}, 25 * 60_000).unref();
 let site: GameServer | null = null;
 try {
   adb('install', '-r', apk);
@@ -170,7 +173,7 @@ try {
   await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), server: '${SITE}' }))`);
   stop();
   start();
-  check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 150));
+  check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));
   await pause(1);
   check('the website knows the name too', (await ask<string>("document.querySelector('.your-name').value")) === 'Dana');
   await tap('.ways .btn', 'Play with friends');
@@ -191,7 +194,7 @@ try {
   site = null;
   stop();
   start();
-  check('without the website the copy in the app opens', await until("location.href.includes('appassets') && location.search === '?failed' && document.querySelector('.home')", 180));
+  check('without the website the copy in the app opens', await until("location.href.includes('appassets') && location.search === '?failed' && document.querySelector('.home')", 90));
   await pause(1);
   picture('7-no-website');
 } catch (error) {
