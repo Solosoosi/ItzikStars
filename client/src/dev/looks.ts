@@ -174,7 +174,7 @@ const PARTS: Part[] = [
     shots: all<ProjectileShape>({
       bullet: '#ffd23f', laser: '#ff4d6d', ball: '#2f7bff', football: '#ffffff', star: '#ffd23f', wave: '#b06bff', note: '#7a42ea',
       bottle: '#2fa36b', bomb: '#2b2b38', rocket: '#e5484d', card: '#ffffff', pizza: '#ffb347', book: '#e5484d',
-      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#7a3f1d', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', barrel: '#a8672f', friend: '#ffb3a7',
+      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#7a3f1d', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', hand: '#e3b08a', snowball: '#f2f8ff', barrel: '#a8672f', friend: '#ffb3a7',
     }).map(([thing, color]) => ({ name: thing, thing, color })),
   },
 ];

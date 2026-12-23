@@ -61,8 +61,10 @@ export function hopOn(world: World, f: Fighter, last: Motion & { kind: 'jump' })
 export function castAbility(world: World, f: Fighter, ability: Ability, slot: Part, angle: number, away: number): void {
   switch (ability.kind) {
     case 'shoot': {
-      const count = ability.bullets ?? 1;
-      const spread = ability.spread ?? 0;
+      const twice = f.doubleUntil > world.tick;
+      const count = (ability.bullets ?? 1) * (twice ? 2 : 1);
+      // Two next to each other stay so close that both can hit.
+      const spread = Math.max(ability.spread ?? 0, twice ? 8 : 0);
       const volley = () => {
         for (let i = 0; i < count; i++) {
           const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
@@ -121,6 +123,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       world.events.push({ t: 'buff', id: f.id, slot });
       const { tick } = world;
       if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
+      if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
       const { hack } = ability;
       if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds));
       for (const mate of world.fighters) {

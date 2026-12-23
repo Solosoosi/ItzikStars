@@ -417,6 +417,33 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       for (const [x, z, size] of [[0, -0.75, 0.5], [0.05, -1.3, 0.34], [-0.03, -1.75, 0.22], [0.02, -2.15, 0.13], [0.5, -0.6, 0.3], [0.56, -1.0, 0.18], [-0.48, -0.7, 0.32], [-0.52, -1.15, 0.2], [-0.5, -1.5, 0.11]]) put(ball(size, 12), darker(color, 0.05), { at: [x, 0, z], size: [1, 0.9, 1.5], shine: 1, line: 0.4 });
       for (const [x, y, z, size] of [[-0.3, 0.66, 0.5, 0.2], [0.42, 0.62, 0.42, 0.13], [-0.05, 0.8, 0.15, 0.1]]) put(ball(size, 8), '#ffffff', { at: [x, y, z], size: [1.3, 0.5, 0.9], shine: 0, shade: 0, line: 0 });
       break;
+    case 'hand': {
+      // Made standing up, then laid down: fingers first and the palm up, so it is a hand from every side.
+      const dark = darker(color, 0.12);
+      put(ball(0.66, 18), color, { at: [0, -0.12, 0], size: [0.98, 1.02, 0.44], shine: 0.25 });
+      for (const [x, y, tall, turn] of [[-0.5, 0.52, 0.42, 12], [-0.18, 0.72, 0.56, 4], [0.16, 0.7, 0.54, -4], [0.47, 0.5, 0.4, -13]]) {
+        put(pill(0.18, tall, 12), color, { at: [x, y, 0], turn: [0, 0, turn], shine: 0.25 });
+        put(ball(0.13, 10), lighter(color, 0.22), { at: [x * 1.12, y + tall * 0.42, 0.1], size: [1, 1.2, 0.6], line: 0 });
+      }
+      put(pill(0.2, 0.42, 12), color, { at: [0.76, -0.12, 0.08], turn: [0, 0, -48], shine: 0.25 });
+      // Lines of the palm, and the soft part under the thumb.
+      put(ball(0.3, 12), lighter(color, 0.14), { at: [0.28, -0.3, 0.2], size: [1, 1.1, 0.5], line: 0 });
+      put(ball(0.26, 12), lighter(color, 0.14), { at: [-0.32, -0.26, 0.19], size: [0.9, 1.2, 0.5], line: 0 });
+      put(ring(0.42, 0.025, 110, 14), dark, { at: [0.02, -0.12, 0.29], turn: [0, 0, 35], line: 0 });
+      put(ring(0.36, 0.025, 90, 14), dark, { at: [0.06, -0.3, 0.3], turn: [0, 0, 60], line: 0 });
+      put(tube(0.36, 0.33, 0.4, 16), color, { at: [0, -0.8, 0], size: [1, 1, 0.72] });
+      put(tube(0.47, 0.5, 0.42, 18), '#d3222c', { at: [0, -1.1, 0], size: [1, 1, 0.8] });
+      put(tube(0.51, 0.51, 0.13, 18), '#ffffff', { at: [0, -0.9, 0], size: [1, 1, 0.8] });
+      return model.build().rotateX((115 * Math.PI) / 180).rotateZ(Math.PI);
+    }
+    case 'snowball': {
+      const lumps = (p: Vector3) => p.multiplyScalar(1 + 0.05 * Math.sin(p.x * 6 + 1) * Math.cos(p.z * 5) + 0.05 * Math.sin(p.y * 7 + p.x * 3));
+      put(bend(ball(0.95, 18), lumps), color, { shine: 0.2, shade: 0.35 });
+      for (const [a, b, size] of [[0.4, 0.6, 0.36], [2.1, 0.9, 0.3], [3.8, 0.7, 0.34], [5.3, 1.2, 0.28], [1.2, 1.8, 0.32], [4.4, 2.1, 0.34]]) {
+        put(ball(size, 10), a > 3 ? '#cfe6ff' : '#ffffff', { at: [Math.cos(a) * Math.sin(b) * 0.7, Math.cos(b) * 0.7, Math.sin(a) * Math.sin(b) * 0.7], shine: 0.1, line: 0 });
+      }
+      break;
+    }
     case 'barrel': {
       // It lies on its side and rolls. Light and dark boards show that it turns.
       const boards = 12;

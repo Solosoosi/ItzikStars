@@ -6,7 +6,7 @@ import type { Ability } from '../brawlers/types.ts';
 import { BODY_RADIUS, ticks } from '../config.ts';
 import { distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Command, Fighter, Fire } from './fighter.ts';
-import { abilityOf, canWalk, isClimbing, isHacked, walkingSpeed } from './fighter.ts';
+import { abilityOf, canWalk, isHacked, walkingSpeed } from './fighter.ts';
 import { blocksWalking, type Grid } from './grid.ts';
 import type { Unit, World } from './world.ts';
 
@@ -66,7 +66,6 @@ export class Bot {
       this.plan();
     }
     command.fire = this.attack();
-    command.gadget = this.gadget();
     if (canWalk(f, world.tick)) command.move = this.walk();
     return command;
   }
@@ -131,27 +130,9 @@ export class Bot {
 
   // ----------------------------------------------------------------- walking
 
-  /** The direction to use the gadget in, or nothing. */
-  private gadget(): number | undefined {
-    const { world, fighter: f, target } = this;
-    const { gadget } = f.def;
-    if (!gadget || f.gadgets < 1 || f.hasBall || isHacked(f, world.tick) || isClimbing(f, world.tick) || target?.kind !== 'fighter') return undefined;
-    const away = distance(f.x, f.y, target.x, target.y);
-    const toward = headingTo(f.x, f.y, target.x, target.y);
-    const strong = f.hp > f.maxHp * 0.5;
-    if (gadget.kind === 'climb') {
-      // Over the wall, straight to an enemy on the other side.
-      return strong && away > 2.5 && away < 6 && !world.grid.clearShot(f.x, f.y, target.x, target.y) ? toward : undefined;
-    }
-    // Away from somebody who is winning, or next to somebody who is losing.
-    if (f.hp < f.maxHp * 0.3 && away < 4) return wrapDeg(toward + 180);
-    return strong && target.hp < target.maxHp * 0.4 && away > gadget.tiles && away < gadget.tiles + 3 ? toward : undefined;
-  }
-
   private walk(): number {
     const { world, fighter: f } = this;
-    if (f.ride && this.target) return this.headingAlongPath(this.target.x, this.target.y);
-    if (isClimbing(f, world.tick) && this.target) return Math.round(headingTo(f.x, f.y, this.target.x, this.target.y)) % 360;
+    if (f.ride?.damage && this.target) return this.headingAlongPath(this.target.x, this.target.y);
     this.checkStuck();
     if (this.goal) {
       if (distance(f.x, f.y, this.goal.x, this.goal.y) < 0.35) return -1;
@@ -252,7 +233,7 @@ export class Bot {
     const reach = usefulRange(ability);
     if (away > reach) return undefined;
     if (ability.kind === 'buff') {
-      if (ability.ride) return away < 6 ? { slot, angle: f.facing, distance: 0 } : undefined;
+      if (ability.ride) return away < (ability.ride.damage ? 6 : 8) ? { slot, angle: f.facing, distance: 0 } : undefined;
       // Save heals for when somebody needs them.
       const hurt = world.fighters.some(
         (o) => o.alive && o.team === f.team && o.hp < o.maxHp * 0.6 && distance(f.x, f.y, o.x, o.y) <= (ability.radius ?? 1),

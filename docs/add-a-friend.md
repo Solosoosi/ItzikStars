@@ -62,12 +62,12 @@ Every attack and every super has a `kind`. You can use any kind for both.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
-| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (rolls a barrel), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends!) |
-| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `yam.ts`, `avinoam.ts` (shakes it first), `yuval.ts` |
-| `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place) |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (rolls a barrel), `ili.ts` (one giant hand), `nitzan.ts` (sound waves), `yam.ts` (snowballs), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends!) |
+| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `avinoam.ts` (shakes it first), `yuval.ts` |
+| `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place), `nitzan.ts` (screams everybody away) |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `odex.ts` (backflip, and a corkscrew), `ili.ts` (four jumps in a row) |
-| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `nitzan.ts`, `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage) |
-| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts`, `goni.ts` (a whole house of helpers) |
+| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage), `yam.ts` (snowboard, twice as many snowballs) |
+| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a whole house of helpers) |
 
 Add `effects` to make it special:
 
@@ -84,13 +84,6 @@ effects: {
 Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble.
 
 A bullet with `farDamage` hurts more the farther it flies: `damage: 900, farDamage: 2300`.
-
-A brawler can also have a gadget. That is a small green button that works a few times in a match. There are two kinds, one for walking on top of walls and one for teleporting:
-
-```ts
-gadget: { kind: 'climb', name: 'Wall Walker', description: 'Walks on top of walls and crates for three seconds.', seconds: 3, uses: 3 },
-gadget: { kind: 'teleport', name: 'Teleport', description: 'Is suddenly somewhere else, even behind a wall.', tiles: 4.5, uses: 3 },
-```
 
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
 

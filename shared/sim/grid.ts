@@ -2,8 +2,6 @@
 // Both the server and the player's own screen use this same code, which is why
 // your brawler moves instantly on your phone and still agrees with the server.
 
-import { toRad } from '../math.ts';
-
 export const Tile = {
   Floor: 0,
   /** Stone. Some supers can break it. */
@@ -23,8 +21,6 @@ export const Tile = {
 type BlockTest = (tile: number) => boolean;
 
 export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bush;
-/** For somebody with a gadget who walks on top of walls. */
-export const blocksClimbing: BlockTest = (t) => t === Tile.Solid || t === Tile.Water || t === Tile.Box;
 export const blocksShots: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Solid;
 export const isBreakable: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Bush;
 
@@ -127,22 +123,9 @@ export class Grid {
     }
   }
 
-  /** Nothing between the two points stops a shot. Walls that somebody stands on top of do not count. */
+  /** Nothing between the two points stops a shot. */
   clearShot(ax: number, ay: number, bx: number, by: number): boolean {
-    const from = this.offWall(ax, ay, bx, by);
-    const to = this.offWall(bx, by, ax, ay);
-    return this.cast(from.x, from.y, to.x, to.y, blocksShots) === null;
-  }
-
-  /** On top of a wall: the first spot next to it on the way from a to b. Otherwise just a. */
-  offWall(ax: number, ay: number, bx: number, by: number): { x: number; y: number } {
-    if (!blocksShots(this.tileAt(ax, ay))) return { x: ax, y: ay };
-    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.1);
-    for (let i = 1; i < steps; i++) {
-      const [x, y] = [ax + ((bx - ax) * i) / steps, ay + ((by - ay) * i) / steps];
-      if (!blocksShots(this.tileAt(x, y))) return { x, y };
-    }
-    return { x: bx, y: by };
+    return this.cast(ax, ay, bx, by, blocksShots) === null;
   }
 
   /** A body of this radius can walk the straight line. */
@@ -159,21 +142,10 @@ export class Grid {
   }
 }
 
-/** Where a teleport ends: `tiles` ahead, or closer when the map ends before that. */
-export function teleportSpot(grid: Grid, x: number, y: number, degrees: number, tiles: number, radius: number): { x: number; y: number } {
-  const dx = Math.cos(toRad(degrees));
-  const dy = Math.sin(toRad(degrees));
-  for (let away = tiles; away > 0.4; away -= 0.2) {
-    const [toX, toY] = [x + dx * away, y + dy * away];
-    if (toX > radius && toY > radius && toX < grid.width - radius && toY < grid.height - radius) return grid.nearestFit(toX, toY, radius);
-  }
-  return { x, y };
-}
-
 /** Longest move checked at once. Smaller than a body, so nothing jumps through a wall. */
 const STEP = 0.2;
 
-/** Moves a circle and slides it along whatever `blocks` it. */
+/** Moves a circle and slides it along whatever is in the way. */
 export function slide(
   grid: Grid,
   x: number,
@@ -181,7 +153,6 @@ export function slide(
   dx: number,
   dy: number,
   radius: number,
-  blocks: BlockTest = blocksWalking,
 ): { x: number; y: number } {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP));
   for (let i = 0; i < steps; i++) {
@@ -195,7 +166,7 @@ export function slide(
       let pushY = 0;
       for (let row = Math.floor(y - radius); row <= Math.floor(y + radius); row++) {
         for (let column = Math.floor(x - radius); column <= Math.floor(x + radius); column++) {
-          if (!blocks(grid.tile(column, row))) continue;
+          if (!blocksWalking(grid.tile(column, row))) continue;
           const nearX = Math.max(column, Math.min(x, column + 1));
           const nearY = Math.max(row, Math.min(y, row + 1));
           const gapX = x - nearX;

@@ -92,8 +92,7 @@ export class Match {
     for (const [seq, move, slot, angle, distance] of commands) {
       if (seq <= player.lastSeq || (player.commands.at(-1)?.seq ?? 0) >= seq) continue;
       const command: Command = { seq, move };
-      if (slot === 2) command.gadget = (angle ?? 0) / 10;
-      else if (slot !== undefined) command.fire = { slot, angle: (angle ?? 0) / 10, distance: (distance ?? 0) / 100 };
+      if (slot !== undefined) command.fire = { slot, angle: (angle ?? 0) / 10, distance: (distance ?? 0) / 100 };
       player.commands.push(command);
     }
     // Somebody who falls this far behind skips ahead instead of replaying old moves.
@@ -165,8 +164,6 @@ export class Match {
         Math.round(walkingSpeed(self, world.tick) * 1000),
         canWalk(self, world.tick) && world.tick >= world.frozenUntil ? 1 : 0,
         self.respawnAt,
-        self.gadgets,
-        Math.max(0, self.climbUntil - world.tick),
         Math.max(0, self.hackedUntil - world.tick),
       ],
     };
@@ -251,7 +248,6 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.alive && f.revealedUntil <= tick && world.grid.inBush(f.x, f.y)) flags |= Flag.Hidden;
   if (f.charge >= 1) flags |= Flag.SuperReady;
   if (f.hasBall) flags |= Flag.HasBall;
-  if (f.climbUntil) flags |= Flag.Climbing;
   if (f.ride) flags |= Flag.Riding;
   if (f.pump && f.pump.until > tick) flags |= Flag.Pumped;
   if (f.motion?.kind === 'hug') flags |= Flag.Hugging;

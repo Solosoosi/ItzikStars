@@ -98,6 +98,11 @@ const RECIPES = {
 
   shout: { beeps: [{ from: 330, to: 520, wave: 'sawtooth', seconds: 0.16, volume: 0.13 }, { from: 520, to: 390, wave: 'sawtooth', seconds: 0.34, volume: 0.14, delay: 0.15 }], hisses: [{ from: 900, to: 1500, filter: 'bandpass', sharp: 2, seconds: 0.45, volume: 0.35 }], vary: 0.06 },
 
+  scream: { beeps: [{ from: 300, to: 620, wave: 'sawtooth', seconds: 0.2, volume: 0.22 }, { from: 620, to: 330, wave: 'sawtooth', seconds: 0.5, volume: 0.24, delay: 0.18 }, { from: 605, to: 318, wave: 'square', seconds: 0.5, volume: 0.1, delay: 0.18 }], hisses: [{ from: 1100, to: 2200, filter: 'bandpass', sharp: 1.6, seconds: 0.7, volume: 0.6 }] },
+  /** Two hands meet. */
+  clap: { hisses: [{ from: 2600, to: 900, filter: 'bandpass', sharp: 0.8, seconds: 0.05, volume: 1 }, { from: 1700, to: 600, filter: 'bandpass', sharp: 0.9, seconds: 0.09, volume: 0.8, delay: 0.012 }], beeps: [{ from: 900, to: 300, wave: 'triangle', seconds: 0.05, volume: 0.35 }], vary: 0.1 },
+  dig: { hisses: Array.from({ length: 6 }, (_, i) => ({ from: 700 + (i % 2) * 300, to: 220, seconds: 0.09, volume: 0.5, delay: i * 0.13 })), beeps: [{ from: 70, to: 120, wave: 'triangle', seconds: 0.7, volume: 0.35 }] },
+
   hit: { beeps: [{ from: 420, to: 130, wave: 'triangle', seconds: 0.07, volume: 0.42 }], hisses: [{ from: 2400, to: 700, seconds: 0.05, volume: 0.32 }], vary: 0.14 },
   hurt: { beeps: [{ from: 260, to: 85, wave: 'square', seconds: 0.13, volume: 0.24 }], hisses: [{ from: 900, to: 260, seconds: 0.12, volume: 0.42 }], vary: 0.08 },
   thud: { hisses: [{ from: 1300, to: 320, seconds: 0.06, volume: 0.32 }], vary: 0.2 },
@@ -134,13 +139,15 @@ export function soundOf(ability: Ability): SoundName {
       if (ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
       if (shape === 'wave' || shape === 'note') return 'strum';
       if (shape === 'laser') return 'laser';
+      if (shape === 'hand') return 'whoosh';
+      if (shape === 'snowball') return 'throw';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';
       return ability.range >= 9 ? 'sniper' : 'shoot';
     }
     case 'throw':
       return 'throw';
     case 'punch':
-      return 'whoosh';
+      return ability.yell ? 'scream' : 'whoosh';
     case 'dash':
       return ability.jump ? 'jump' : 'dash';
     case 'buff':

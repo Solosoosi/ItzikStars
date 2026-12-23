@@ -36,13 +36,6 @@ export const shaglil: BrawlerDef = {
     effects: { slow: { percent: 40, seconds: 2 } },
     color: '#ffcf3f',
   },
-  gadget: {
-    kind: 'climb',
-    name: 'Wall Walker',
-    description: 'Walks on top of walls and crates for three seconds.',
-    seconds: 3,
-    uses: 3,
-  },
   look: {
     skin: '#e9ba9a',
     height: 1.05,
@@ -61,6 +54,5 @@ export const shaglil: BrawlerDef = {
     title: 'גנרל אדמירל מלל הטיפוס',
     attack: { name: 'החום הגדול', description: 'סלע חום ענק. ככל שהוא עף רחוק יותר הוא גדל, וככה גם הנזק.' },
     super: { name: 'מטפס על הכול', description: 'מטפס מעל כל קיר, לאט ובכיף, ונוחת על היריב כמו גנרל.' },
-    gadget: { name: 'הולך על קירות', description: 'שלוש שניות של הליכה על קירות וארגזים.' },
   },
 };

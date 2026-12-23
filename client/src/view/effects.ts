@@ -245,6 +245,58 @@ export class Effects {
     }
   }
 
+  /** A scream: rings of sound that run to the edge of a circle. */
+  scream(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: 0.05, size: 0.4, grow: radius, color, alpha: 0.8, life: 0.45 });
+    for (let i = 0; i < 4; i++) this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.07, x, y, z: 0.5, size: 0.4, grow: radius, color: i % 2 ? '#ffffff' : color, life: 0.42, delay: i * 0.08 });
+    this.particles.emit({ shape: Shape.Burst, param: 15, x, y, z: 0.9, size: 0.4, grow: 1.7, color, life: 0.2 });
+    // Lines that show which way everybody flies.
+    for (let i = 0; i < 18; i++) {
+      const turn = (i / 18) * Math.PI * 2 + between(-0.08, 0.08);
+      const pace = between(radius * 2.2, radius * 3);
+      this.particles.emit({ shape: Shape.Trail, flat: true, x: x + Math.cos(turn) * 0.6, y: y + Math.sin(turn) * 0.6, z: 0.45, size: 0.09, stretch: 5, turn, color: any(['#ffffff', color]), life: between(0.25, 0.38), dx: Math.cos(turn) * pace, dy: Math.sin(turn) * pace });
+    }
+  }
+
+  /** Two hands meet. */
+  clap(x: number, y: number): void {
+    this.particles.emit({ shape: Shape.Burst, param: 10, x, y, z: 0.9, size: 0.3, grow: 1, color: '#ffe45c', life: 0.16, turn: Math.random() * 6 });
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.12, x, y, z: 0.6, size: 0.3, grow: 1.1, color: '#ffffff', life: 0.25 });
+    this.stars(5, x, y, '#ffd84a');
+  }
+
+  /** The ground breaks open. */
+  crack(x: number, y: number): void {
+    this.scatter(14, x, y, 0.1, '#7a5230', 4, 0.1);
+    this.scatter(6, x, y, 0.1, '#a9764a', 3.4, 0.08);
+    this.smoke(7, x, y, 0.7, '#cda77c', 0.2, 0.45);
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.2, x, y, z: 0.05, size: 0.2, grow: 0.95, color: '#7a5230', life: 0.35 });
+  }
+
+  /** Earth that flies while somebody digs themselves out. */
+  dig(x: number, y: number, dt: number): void {
+    for (let n = dt * 34; n > Math.random(); n--) this.scatter(1, x + between(-0.28, 0.28), y + between(-0.2, 0.2), 0.06, any(['#7a5230', '#8f6238', '#a9764a', '#5b3b20']), 2.6, 0.085);
+  }
+
+  /** The line that a board leaves in the snow. */
+  groove(x: number, y: number, turn: number): void {
+    this.particles.emit({ shape: Shape.Trail, flat: true, x, y, z: 0.024, size: 0.17, grow: 0.13, stretch: 1.6, turn, color: '#ffffff', alpha: 0.7, life: 1.2 });
+  }
+
+  /** Snow that a board throws up. `turn` is where it goes. */
+  powder(x: number, y: number, turn: number, dt: number): void {
+    const [cx, cy] = [Math.cos(turn), Math.sin(turn)];
+    for (let n = dt * 46; n > Math.random(); n--) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this.particles.emit({ shape: Shape.Puff, x: x - cx * 0.65 - cy * side * 0.12, y: y - cy * 0.65 + cx * side * 0.12, z: 0.08, size: between(0.07, 0.15), grow: 0, color: any(['#ffffff', '#ffffff', '#dff1ff']), life: between(0.25, 0.5), dx: -cx * between(0.5, 2) - cy * side * between(0.8, 2.4), dy: -cy * between(0.5, 2) + cx * side * between(0.8, 2.4), dz: between(1, 2.8), gravity: 8, solid: true });
+    }
+  }
+
+  /** A few flakes fall around somebody. */
+  flake(x: number, y: number): void {
+    this.particles.emit({ shape: Shape.Twinkle, x: x + between(-0.9, 0.9), y: y + between(-0.6, 0.6), z: between(1.2, 2), size: between(0.06, 0.11), grow: 0.04, color: any(['#ffffff', '#cfeaff']), life: between(0.6, 1), dz: between(-1.6, -0.9), dx: between(-0.4, 0.4), spin: between(-3, 3) });
+  }
+
   /** Somebody turns into something else, or back. */
   poof(x: number, y: number): void {
     this.smoke(16, x, y, 1.25, '#ffffff', 0.34, 0.55);
@@ -279,13 +331,13 @@ export class Effects {
   }
 
   /** A small light that rises around somebody very strong. */
-  spark(x: number, y: number, floor = 0): void {
+  spark(x: number, y: number): void {
     const turn = Math.random() * Math.PI * 2;
     this.particles.emit({
       shape: Shape.Twinkle,
       x: x + Math.cos(turn) * 0.45,
       y: y + Math.sin(turn) * 0.32,
-      z: floor + between(0.1, 0.5),
+      z: between(0.1, 0.5),
       size: between(0.12, 0.2),
       grow: 0.02,
       color: any(['#c06bff', '#ffd23f', '#ffffff']),

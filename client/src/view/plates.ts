@@ -24,6 +24,8 @@ class Watched<T> {
 export class Plate {
   readonly node: HTMLElement;
   private readonly bubble = el('div', { class: 'bubble', attrs: { dir: 'auto' } });
+  /** When the bubble showed up. */
+  private said = 0;
   private bubbleTimer = 0;
   private readonly shown: Watched<boolean>;
   private readonly health: Watched<number>;
@@ -96,13 +98,17 @@ export class Plate {
     if (facts.ammo !== undefined) this.ammo?.set(Math.floor(facts.ammo * 20) * 5);
   }
 
-  /** Yells a few words. */
-  shout(words: string): void {
+  /** Yells a few words. False when they still hang in the air. */
+  shout(words: string): boolean {
+    // Somebody who yells the same thing again and again keeps their bubble.
+    if (this.bubble.classList.contains('talking') && this.bubble.textContent === words && performance.now() - this.said < 1500) return false;
     this.say(words, true);
+    return true;
   }
 
   /** Shows an emoji above the head for a moment. */
   say(emoji: string, loud = false): void {
+    this.said = performance.now();
     this.bubble.textContent = emoji;
     this.bubble.classList.toggle('loud', loud);
     this.bubble.classList.remove('talking');

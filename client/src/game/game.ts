@@ -6,7 +6,7 @@ import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
-import { DT, TICK_RATE, ticks } from '../../../shared/config.ts';
+import { DIGGING, DT, TICK_RATE } from '../../../shared/config.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
@@ -25,7 +25,7 @@ import {
 } from '../../../shared/protocol.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { abilityOf, type Slot } from '../../../shared/sim/fighter.ts';
-import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
+import { Tile } from '../../../shared/sim/grid.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el } from '../ui/dom.ts';
@@ -43,7 +43,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, carriageModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, starModel, wheelModel, WHEELS } from '../view/things.ts';
+import { boxModel, carriageModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, snowboardModel, starModel, wheelModel, WHEELS } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -54,9 +54,6 @@ import { Track } from './track.ts';
 /** How many seconds you keep looking at the target. */
 const looksFor = (ability: Ability): number =>
   ability.kind === 'shoot' ? 0.35 + ((ability.bursts ?? 1) - 1) * (ability.burstDelay ?? 0.1) : 0.35 + ((ability.kind === 'throw' && ability.shake) || 0);
-
-/** How high somebody stands on top of a wall. */
-const WALL_TOP = 0.95;
 
 /** Somebody who came to help. */
 const helperBody = (def: BrawlerDef, look: Look): Character => new Character({ ...def, id: `${def.id} helper`, look }, { shadow: true, outline: 0.02, detail: FAR * 0.7 });
@@ -80,6 +77,8 @@ interface ThingView {
   /** The sign of a house. */
   sign?: Mesh;
   age: number;
+  /** Still climbs out of the ground. */
+  buried: boolean;
 }
 
 interface PickupView {
@@ -137,7 +136,6 @@ export class Game {
   private counted = 4;
   private results: MatchResults | null = null;
   private wanted: { slot: Slot; angle: number; distance: number } | null = null;
-  private wantsGadget = false;
   /** After attacking you keep looking at the target for a moment. */
   private look = { degrees: 0, until: 0 };
   /** Attacks shown right away, before the server said they happened. */
@@ -200,8 +198,6 @@ export class Game {
       me: () => this.me,
       superReady: () => this.self.charge >= 1 && this.self.hacked <= 0 && this.me.alive,
       onAttack: (request) => this.attack(request),
-      gadget: this.me.def.gadget?.kind,
-      onGadget: () => this.useGadget(),
     });
     this.flights.prepare(this.fighters.map((view) => view.def));
     // The first helper would stop the picture for a moment, so make one now.
@@ -215,7 +211,7 @@ export class Game {
     });
     this.node.append(this.plates.layer, this.controls.node, this.hud.node);
     if (!this.controls.touch) {
-      const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')], ...(this.me.def.gadget ? [['F', t('gadget')]] : [])];
+      const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')]];
       const hint = el('div', { class: 'keys' }, ...keys.map(([key, what]) => el('span', {}, el('kbd', { text: key }), what)));
       this.node.append(hint);
       setTimeout(() => hint.remove(), 11000);
@@ -273,7 +269,7 @@ export class Game {
     });
   }
 
-  /** The super of somebody turns off all supers and gadgets of the others. */
+  /** The super of somebody turns off all supers of the others. */
   private onHack(by: FighterView): void {
     const { team } = by.player;
     // The wave needs a moment to get to everybody.
@@ -292,7 +288,7 @@ export class Game {
     }
     if (this.me.player.team === team) this.hud.say(t('Enemies hacked!'), { tone: 'gold', seconds: 1.2 });
     else if (this.me.alive) {
-      this.hud.say(t('Hacked!'), { tone: 'bad', small: t('No supers and no gadgets'), seconds: 1.8 });
+      this.hud.say(t('Hacked!'), { tone: 'bad', small: t('No supers'), seconds: 1.8 });
       this.hud.codeRain();
     }
   }
@@ -318,12 +314,15 @@ export class Game {
         const relation = kind && team === this.me.player.team ? 'mate' : 'enemy';
         const ability = this.fighters[owner]?.def.super;
         const color = ability?.kind === 'summon' ? ability.color : '#ffffff';
-        thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color, age: 0 };
+        thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color, age: 0, buried: kind === 1 && ability?.kind === 'summon' && !!ability.digs };
         if (ability?.kind === 'summon' && kind) this.dress(thing, this.fighters[owner].def, ability);
         thing.plate.node.classList.add(kind === 0 ? 'box' : 'helper');
         thing.track.push(step - 1, x / 100, y / 100, facing);
         this.things.set(id, thing);
-        if (kind) this.effects.arrive(x / 100, y / 100, color);
+        if (thing.buried) {
+          this.effects.crack(x / 100, y / 100);
+          this.noise('dig', x / 100, y / 100);
+        } else if (kind) this.effects.arrive(x / 100, y / 100, color);
       }
       thing.wire = wire;
       thing.track.push(step, x / 100, y / 100, facing);
@@ -415,12 +414,6 @@ export class Game {
     if (slot === 0 && this.self.ammo < 1 && !this.hasBall) this.options.sound.play('empty');
   }
 
-  private useGadget(): void {
-    if (!this.me.alive || !this.started || this.results || this.self.climbing > 0) return;
-    if (this.self.gadgets > 0 && this.self.free && this.self.hacked <= 0) this.wantsGadget = true;
-    else this.options.sound.play('empty');
-  }
-
   /** What belongs to an ability besides the movement: something in the hands, and a shout. */
   private perform(view: FighterView, ability: Ability, angle: number): void {
     this.flights.hold(ability, () => view.hands(), toRad(angle));
@@ -435,20 +428,7 @@ export class Game {
     }
     const shout = shoutOf(view.def, ability);
     if (!shout || !view.present) return;
-    view.plate.shout(shout);
-    this.noise('shout', view.x, view.y);
-  }
-
-  /** `x`, `y` is where the gadget was used. */
-  private showGadget(view: FighterView, x: number, y: number): void {
-    const { effects } = this;
-    effects.wave(x, y, 0.9, '#5fe07a');
-    const teleport = view.def.gadget?.kind === 'teleport';
-    this.noise(teleport ? 'spawn' : 'jump', x, y);
-    if (!teleport) return;
-    effects.sparkle(x, y, view.color, 10);
-    const spot = view === this.me ? { x: this.self.atX, y: this.self.atY } : view.track.newest;
-    if (spot) effects.arrive(spot.x, spot.y, view.color);
+    if (view.plate.shout(shout)) this.noise('shout', view.x, view.y, ability === view.def.super ? 1 : 0.5);
   }
 
   private pickTarget(ability: Ability): { angle: number; distance: number } {
@@ -484,18 +464,6 @@ export class Game {
     const move = this.started && !this.results ? this.controls.move : -1;
     if (!this.me.alive || this.results) {
       this.wanted = null;
-      this.wantsGadget = false;
-      return;
-    }
-    // One thing at a time: an attack goes first, the gadget a step later.
-    const { gadget } = this.me.def;
-    if (gadget && this.wantsGadget && !this.wanted) {
-      this.wantsGadget = false;
-      const angle = (Math.round((move >= 0 ? move : toDeg(this.me.heading)) * 10) + 3600) % 3600;
-      const { x, y } = this.self;
-      const uses = this.self.gadgets;
-      this.options.send({ t: 'in', c: [[this.self.walk(move, { gadget, angle: angle / 10 }), move, 2, angle, 0]] });
-      if (this.self.gadgets < uses) this.showGadget(this.me, x, y);
       return;
     }
     const seq = this.self.walk(move);
@@ -609,7 +577,10 @@ export class Game {
         const view = this.fighters[event.id];
         const ability = abilityOf(view.def, event.slot);
         const spot = this.spotOf(event.id);
-        if (spot && ability.kind === 'punch') effects.swing(spot.x, spot.y, toRad(event.a), ability.range, toRad(ability.angle), ability.color);
+        if (spot && ability.kind === 'punch' && ability.yell) {
+          effects.scream(spot.x, spot.y, ability.range, ability.color);
+          stage.bump(0.6 * clamp(1.3 - distance(spot.x, spot.y, this.me.x, this.me.y) / 9, 0, 1));
+        } else if (spot && ability.kind === 'punch') effects.swing(spot.x, spot.y, toRad(event.a), ability.range, toRad(ability.angle), ability.color);
         return;
       }
       case 'shot': {
@@ -673,10 +644,6 @@ export class Game {
       }
       case 'hack':
         this.onHack(this.fighters[event.id]);
-        return;
-      case 'gadget':
-        // Your own one was on the screen the moment you pressed.
-        if (event.id !== this.match.you) this.showGadget(this.fighters[event.id], event.x, event.y);
         return;
       case 'hit':
         this.onHit(event);
@@ -755,7 +722,13 @@ export class Game {
     if (view) view.character.hurt();
     // Nobody can stay angry after that.
     const by = this.fighters[event.by];
-    if (view?.present && by && bulletOf(by.def, 0)?.look.shape === 'sunshine') view.plate.say('😄');
+    const shape = by && bulletOf(by.def, 0)?.look.shape;
+    if (view?.present && shape === 'sunshine') view.plate.say('😄');
+    else if (view?.present && shape === 'hand') {
+      view.plate.say('✋');
+      this.effects.clap(view.x, view.y);
+      this.noise('clap', view.x, view.y);
+    }
     else {
       const thing = this.things.get(event.id);
       if (thing) thing.hurt = 1;
@@ -820,8 +793,6 @@ export class Game {
     for (const view of this.fighters) if (view !== me) view.follow(step);
     this.placeMe(dt, step);
     for (const view of this.fighters) {
-      const up = view === me ? self.climbing > 0 : view.has(Flag.Climbing);
-      view.floor = up && blocksShots(this.arena.grid.tileAt(view.x, view.y)) ? WALL_TOP : 0;
       view.update(dt);
       view.plate.show(view.present);
       if (!view.present) continue;
@@ -846,7 +817,6 @@ export class Game {
 
     this.controls.setCharge(self.charge);
     this.controls.setHacked(me.alive && self.hacked > 0);
-    this.controls.setGadget(self.gadgets, me.alive ? self.climbing / ticks(me.def.gadget?.kind === 'climb' ? me.def.gadget.seconds : 1) : 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
     this.wasReady = ready;
@@ -972,8 +942,16 @@ export class Game {
       }
       if (thing.body) {
         const { body } = thing;
-        body.root.position.set(spot.x + shake, 0, spot.y);
-        body.update(dt, { speed: Math.hypot(spot.dx, spot.dy) * TICK_RATE, heading: spot.heading });
+        // Climbs out of the ground bit by bit, with both arms up, and lands on both feet.
+        const out = thing.buried ? clamp(thing.age / DIGGING, 0, 1) : 1;
+        const deep = (1 - out) ** 1.4 * (body.height * SIZE + 0.15) - Math.sin(clamp(out * 4 - 3, 0, 1) * Math.PI) * 0.35;
+        if (thing.buried) this.effects.dig(spot.x, spot.y, out < 0.85 ? dt : 0);
+        if (thing.buried && out === 1) {
+          thing.buried = false;
+          body.land();
+        }
+        body.root.position.set(spot.x + shake, -deep, spot.y);
+        body.update(dt, { speed: Math.hypot(spot.dx, spot.dy) * TICK_RATE, heading: thing.buried ? (this.stage.side * Math.PI) / 2 : spot.heading, cheering: thing.buried });
         particles.draw({ shape: Shape.Puff, flat: true, x: spot.x, y: spot.y, z: 0.03, size: 0.4, color: '#1b1430', alpha: 0.26 });
         particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5, color, alpha: 0.9 });
         continue;
@@ -1025,15 +1003,20 @@ export class Game {
         const speed = Math.hypot(view.dx, view.dy);
         // It shakes and nods like on a bumpy road.
         const bump = speed > 1 ? Math.sin(now * 21) : 0;
-        this.batch('carriage', carriageModel, 0.03).put({ x: view.x, y: view.y, z: view.floor + 0.03 + Math.abs(bump) * 0.035, size: 1, heading: view.heading, roll: bump * 0.035 });
+        this.batch('carriage', carriageModel, 0.03).put({ x: view.x, y: view.y, z: 0.03 + Math.abs(bump) * 0.035, size: 1, heading: view.heading, roll: bump * 0.035 });
         view.rolled += speed * dt;
         for (const [x, z, size] of WHEELS) {
-          this.batch('wheel', wheelModel, 0.07).put({ x: view.x + ahead * z - side * x, y: view.y + side * z + ahead * x, z: view.floor + size, size, heading: view.heading, roll: view.rolled / size });
+          this.batch('wheel', wheelModel, 0.07).put({ x: view.x + ahead * z - side * x, y: view.y + side * z + ahead * x, z: size, size, heading: view.heading, roll: view.rolled / size });
         }
         if (speed > 1 && Math.floor(view.rolled / 1.1) !== Math.floor((view.rolled - speed * dt) / 1.1)) this.noise('clop', view.x, view.y, 0.8);
         continue;
       }
-      this.batch('scooter', scooterModel, 0.03).put({ x: view.x, y: view.y, z: view.floor, size: 1, heading: view.heading });
+      if (view.boarding) {
+        const [cx, cy] = [Math.cos(view.heading), Math.sin(view.heading)];
+        this.batch('snowboard', snowboardModel, 0.03).put({ x: view.x + cx * 0.02, y: view.y + cy * 0.02, z: 0, size: 1.15, heading: view.heading });
+        continue;
+      }
+      this.batch('scooter', scooterModel, 0.03).put({ x: view.x, y: view.y, z: 0, size: 1, heading: view.heading });
     }
     this.drawBall(dt, step);
     for (const batch of this.batches.values()) batch.end();

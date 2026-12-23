@@ -1,18 +1,15 @@
 // Your own brawler moves the moment you push the stick, without waiting for the
 // server. When the server's answer arrives, small differences are smoothed out.
 
-import type { Gadget } from '../../../shared/brawlers/types.ts';
-import { BODY_RADIUS, DT, MAX_AMMO, ticks } from '../../../shared/config.ts';
+import { BODY_RADIUS, DT, MAX_AMMO } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
-import { blocksClimbing, blocksWalking, type Grid, slide, teleportSpot } from '../../../shared/sim/grid.ts';
+import { type Grid, slide } from '../../../shared/sim/grid.ts';
 import { Track } from './track.ts';
 
 interface Step {
   seq: number;
   move: number;
-  /** The gadget was used, in this direction in degrees. */
-  use?: { gadget: Gadget; angle: number };
 }
 
 /** Differences smaller than this come from rounding and do not matter. */
@@ -27,16 +24,13 @@ export class Self {
   ammo = MAX_AMMO;
   /** How full the super is, 0 to 1. */
   charge = 0;
-  /** Steps until supers and gadgets work again. */
+  /** Steps until the super works again. */
   hacked = 0;
   /** Step at which you come back, or -1. */
   returnsAt = -1;
   /** False while knocked back, stunned, dashing or out: then the server decides where you are. */
   free = false;
   speed = 0;
-  /** How many times the gadget still works, and for how many more steps you walk on walls. */
-  gadgets = 0;
-  climbing = 0;
 
   private readonly grid: Grid;
   private readonly track = new Track();
@@ -62,41 +56,30 @@ export class Self {
   }
 
   /** Takes one step. Returns the number of the command, for the server. */
-  walk(move: number, use?: Step['use']): number {
+  walk(move: number): number {
     this.seq++;
-    const command = { seq: this.seq, move, use };
+    const command = { seq: this.seq, move };
     this.waiting.push(command);
     if (this.waiting.length > 90) this.waiting.shift();
     this.apply(command);
     return this.seq;
   }
 
-  private apply({ move, use }: Step): void {
+  private apply({ move }: Step): void {
     this.hacked--;
     if (this.free) ({ x: this.atX, y: this.atY } = this.ahead(move, DT));
-    if (this.climbing > 0) {
-      this.climbing--;
-      // Time is over: down to the closest free spot.
-      if (this.climbing === 0 && this.free) ({ x: this.atX, y: this.atY } = this.grid.nearestFit(this.atX, this.atY, BODY_RADIUS));
-    } else if (use && this.gadgets > 0 && this.free && this.hacked <= 0) {
-      this.gadgets--;
-      if (use.gadget.kind === 'climb') this.climbing = ticks(use.gadget.seconds);
-      else ({ x: this.atX, y: this.atY } = teleportSpot(this.grid, this.atX, this.atY, use.angle, use.gadget.tiles, BODY_RADIUS));
-    }
   }
 
   private ahead(move: number, seconds: number): { x: number; y: number } {
     if (move < 0) return { x: this.atX, y: this.atY };
     const reach = this.speed * seconds;
     const heading = toRad(move);
-    return slide(this.grid, this.atX, this.atY, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS, this.climbing > 0 ? blocksClimbing : blocksWalking);
+    return slide(this.grid, this.atX, this.atY, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS);
   }
 
   /** The server says where you were after command number `ack`. */
   update(step: number, x: number, y: number, facing: number, ack: number, facts: WireSelf): void {
-    const [ammo, charge, speed, free, returnsAt, gadgets, climbing, hacked] = facts;
-    this.gadgets = gadgets;
-    this.climbing = climbing;
+    const [ammo, charge, speed, free, returnsAt, hacked] = facts;
     this.hacked = hacked;
     this.ammo = ammo / 100;
     this.charge = charge / 100;
@@ -107,10 +90,7 @@ export class Self {
 
     const wasFree = this.free;
     this.free = free === 1;
-    if (!this.free) {
-      this.climbing = Math.max(0, climbing - this.waiting.length);
-      return;
-    }
+    if (!this.free) return;
 
     // Go back to what the server knows, and walk the newer commands again from there.
     const { atX, atY } = this;

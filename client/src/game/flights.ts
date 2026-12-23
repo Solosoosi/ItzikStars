@@ -27,8 +27,6 @@ interface FlyingBullet {
   dy: number;
   left: number;
   bounces: number;
-  /** Shot from the top of a wall and not past its edge yet. */
-  high: boolean;
   tint: string;
   age: number;
   /** Waiting at a wall for the server to say it is over. */
@@ -123,7 +121,6 @@ export class Flights {
       left: spec.range,
       bounces: spec.bounces ?? 0,
       tint,
-      high: blocksShots(this.grid.tileAt(event.x, event.y)),
       age: 0,
       stuck: 0,
     });
@@ -218,8 +215,7 @@ export class Flights {
       b.x += b.dx * hop;
       b.y += b.dy * hop;
       const tile = this.grid.tileAt(b.x, b.y);
-      if (!blocksShots(tile)) b.high = false;
-      if (blocksShots(tile) && !b.high && !(b.spec.breaksWalls && isBreakable(tile))) {
+      if (blocksShots(tile) && !(b.spec.breaksWalls && isBreakable(tile))) {
         if (b.bounces <= 0) {
           b.x = fromX;
           b.y = fromY;

@@ -27,7 +27,7 @@ export const rotem: BrawlerDef = {
   super: {
     kind: 'buff',
     name: 'System Hacked',
-    description: 'Types code for a second. Then no enemy can use a super or a gadget for 3 seconds.',
+    description: 'Types code for a second. Then no enemy can use a super for 3 seconds.',
     charge: 5000,
     cooldown: 1,
     hack: { typing: 1, seconds: 3, look: { shape: 'laptop', color: '#9aa6b8' } },
@@ -62,6 +62,6 @@ export const rotem: BrawlerDef = {
     name: 'רתם',
     title: "מלך הג'ינג'ים",
     attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים בקו ישר. כדאי לכוון טוב!' },
-    super: { name: 'פריצה למערכת', description: 'מתכנת שנייה, ואז 3 שניות אף יריב לא יכול להשתמש באולטי או בגאדג׳ט.' },
+    super: { name: 'פריצה למערכת', description: 'מתכנת שנייה, ואז 3 שניות אף יריב לא יכול להשתמש באולטי.' },
   },
 };

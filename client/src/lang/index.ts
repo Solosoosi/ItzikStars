@@ -1,7 +1,7 @@
 // The language of the game. The English text is its own key:  t('Play again')
 // A text that is missing in `he.ts` does not pass the type check.
 
-import type { Ability, BrawlerDef, Gadget } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import type { ModeDef } from '../../../shared/modes/types.ts';
 import { save, saved } from '../store.ts';
@@ -45,15 +45,15 @@ export const mapName = (map: GameMap): string => (hebrew() && map.hebrew) || map
 export const brawlerName = (def: BrawlerDef): string => (hebrew() && def.hebrew?.name) || def.name;
 export const brawlerTitle = (def: BrawlerDef): string => (hebrew() && def.hebrew?.title) || def.title;
 
-/** Name and description of an attack, a super or a gadget. */
-export function abilityWords(def: BrawlerDef, ability: Ability | Gadget): { name: string; description: string } {
-  const own = hebrew() ? def.hebrew?.[ability === def.super ? 'super' : ability === def.gadget ? 'gadget' : 'attack'] : undefined;
+/** Name and description of an attack or a super. */
+export function abilityWords(def: BrawlerDef, ability: Ability): { name: string; description: string } {
+  const own = hebrew() ? def.hebrew?.[ability === def.super ? 'super' : 'attack'] : undefined;
   return { name: own?.name ?? ability.name, description: own?.description ?? ability.description };
 }
 
 /** What somebody yells while using an ability, if anything. */
 export const shoutOf = (def: BrawlerDef, ability: Ability): string | undefined =>
-  (hebrew() && ability === def.super && def.hebrew?.super?.shout) || ability.shout;
+  (hebrew() && def.hebrew?.[ability === def.super ? 'super' : 'attack']?.shout) || ability.shout;
 
 /** The name of a player. Computer players have a Hebrew name too. */
 export const playerName = (player: { name: string; bot?: boolean }): string =>

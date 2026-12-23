@@ -5,15 +5,12 @@ import { describe, expect, test } from 'vitest';
 import { Clock } from '../client/src/game/clock.ts';
 import { Self } from '../client/src/game/self.ts';
 import { Track } from '../client/src/game/track.ts';
-import type { Gadget } from '../shared/brawlers/types.ts';
 import { DT, SPEEDS } from '../shared/config.ts';
 import { findMap } from '../shared/maps/index.ts';
 import { distance } from '../shared/math.ts';
-import type { ServerMessage, Snapshot, WireCommand, WireSelf } from '../shared/protocol.ts';
+import type { ServerMessage, Snapshot, WireCommand } from '../shared/protocol.ts';
 import { Room } from '../shared/room/room.ts';
-import { walkingSpeed } from '../shared/sim/fighter.ts';
-import { Grid, Tile } from '../shared/sim/grid.ts';
-import { drawMap, duel } from './helpers.ts';
+import { Grid } from '../shared/sim/grid.ts';
 
 /** Delivers messages late, but always in order, like a real connection. */
 class Wire<T> {
@@ -146,34 +143,4 @@ describe('online play feels smooth', () => {
     expect(report.ownJump).toBeLessThan(0.05);
     expect(report.otherJump).toBeLessThan(0.12);
   });
-});
-
-test.each([
-  { kind: 'climb', name: 'Climb', description: '', seconds: 1, uses: 2 },
-  { kind: 'teleport', name: 'Blink', description: '', tiles: 4, uses: 2 },
-] as Gadget[])('a $kind gadget looks the same on your own screen and in the room', (gadget) => {
-  const map = drawMap(['..............', '.1..###.....2.', '..............']);
-  const { world, me } = duel(['..............', '.1..###.....2.', '..............'], { gadget });
-  const self = new Self(new Grid(map.width, map.height, map.tiles));
-  const facts = (): WireSelf => [300, 0, Math.round(walkingSpeed(me, world.tick) * 1000), 1, -1, me.gadgets, Math.max(0, me.climbUntil - world.tick), 0];
-  world.step();
-  self.update(world.tick, me.x, me.y, 0, 0, facts());
-  self.place(DT, 0, 0, world.tick);
-  // The room answers six steps late.
-  const answers: Parameters<Self['update']>[] = [];
-  let worst = 0;
-  let onWall = 0;
-  for (let i = 0; i < 90; i++) {
-    const seq = self.walk(0, i === 24 ? { gadget, angle: 0 } : undefined);
-    world.command(me, { seq, move: 0, gadget: i === 24 ? 0 : undefined });
-    world.step();
-    answers.push([world.tick, me.x, me.y, 0, seq, facts()]);
-    if (answers.length > 6) self.update(...(answers.shift() as Parameters<Self['update']>));
-    self.place(DT, 0, 0, world.tick);
-    worst = Math.max(worst, distance(self.x, self.y, me.x, me.y));
-    if (world.grid.tileAt(me.x, me.y) === Tile.Wall) onWall++;
-  }
-  if (gadget.kind === 'climb') expect(onWall).toBeGreaterThan(5);
-  expect(me.x, 'behind the wall').toBeGreaterThan(7);
-  expect(worst).toBeLessThan(0.35);
 });

@@ -8,8 +8,8 @@ import type { Slot } from './sim/fighter.ts';
 
 // ------------------------------------------------------------ player → server
 
-/** [seq, move], [seq, move, slot, angle × 10, distance × 100], or [seq, move, 2, angle × 10, 0] for the gadget */
-export type WireCommand = [number, number] | [number, number, Slot | 2, number, number];
+/** [seq, move], or [seq, move, slot, angle × 10, distance × 100] */
+export type WireCommand = [number, number] | [number, number, Slot, number, number];
 
 export type BotSetting = BotLevel | 'off';
 
@@ -93,18 +93,16 @@ export const Flag = {
   Hidden: 128,
   SuperReady: 256,
   HasBall: 512,
-  /** On top of the walls, with a gadget. */
-  Climbing: 1024,
   /** On a scooter. */
-  Riding: 2048,
+  Riding: 1024,
   /** Hits harder and attacks faster. */
-  Pumped: 4096,
+  Pumped: 2048,
   /** Has somebody in their arms. */
-  Hugging: 8192,
-  /** Cannot use supers and gadgets right now. */
-  Hacked: 16384,
+  Hugging: 4096,
+  /** Cannot use a super right now. */
+  Hacked: 8192,
   /** The next attack is the second one. */
-  Second: 32768,
+  Second: 16384,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
@@ -115,8 +113,8 @@ export type WireStructure = [number, 0 | 1 | 2, number, number, number, number, 
 export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */
 export type WirePool = [number, number, Source, number, number, number];
-/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, gadgets left, steps left to climb, steps without super and gadget] */
-export type WireSelf = [number, number, number, 0 | 1, number, number, number, number];
+/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, steps without super] */
+export type WireSelf = [number, number, number, 0 | 1, number, number];
 
 export interface Snapshot {
   t: 's';

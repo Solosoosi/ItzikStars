@@ -31,8 +31,11 @@ export const TICK_RATE = 30;
 /** Length of one step in seconds. */
 export const DT = 1 / TICK_RATE;
 
+/** Seconds it takes a helper to dig themselves out of the ground. */
+export const DIGGING = 0.9;
+
 /** Raise this when an old app can no longer talk to a new server. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;

@@ -24,8 +24,6 @@ export interface Command {
   /** Walking direction in whole degrees, or -1 to stand still. */
   move: number;
   fire?: Fire;
-  /** Uses the gadget in this direction, in degrees. */
-  gadget?: number;
 }
 
 /** Movement that the player does not control. */
@@ -82,8 +80,6 @@ export interface Fighter {
   ammo: number;
   /** How full the super is, 0 to 1. */
   charge: number;
-  /** How many times the gadget still works. */
-  gadgets: number;
   /** Power-ups collected. Each one adds health and damage. */
   power: number;
   /** Stars carried. */
@@ -105,12 +101,12 @@ export interface Fighter {
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
   /** The attack that comes next, for those who have two. */
   next: 0 | 3;
-  /** No super and no gadget until then. */
+  /** No super until then. */
   hackedUntil: number;
-  /** Walks on top of walls until then. */
-  climbUntil: number;
-  /** On a scooter. `hit` says when each enemy can be run over again. */
-  ride: { damage: number; effects?: HitEffects; slot: Part; until: number; hit: Map<number, number> } | null;
+  /** Shoots twice as many bullets until then. */
+  doubleUntil: number;
+  /** On a scooter or a snowboard. `hit` says when each enemy can be run over again. */
+  ride: { damage?: number; effects?: HitEffects; slot: Part; until: number; hit: Map<number, number> } | null;
   motion: Motion | null;
   lastHurt: number;
   lastAttack: number;
@@ -137,7 +133,6 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     respawnAt: -1,
     ammo: MAX_AMMO,
     charge: 0,
-    gadgets: def.gadget?.uses ?? 0,
     power: 0,
     carry: 0,
     hasBall: false,
@@ -153,7 +148,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     burn: null,
     next: 0,
     hackedUntil: 0,
-    climbUntil: 0,
+    doubleUntil: 0,
     ride: null,
     motion: null,
     lastHurt: -9999,
@@ -173,12 +168,10 @@ export function walkingSpeed(f: Fighter, tick: number): number {
 
 export const isStunned = (f: Fighter, tick: number): boolean => f.stunUntil > tick;
 
-export const isClimbing = (f: Fighter, tick: number): boolean => f.climbUntil > tick;
-
 /** False while something else is moving or holding the fighter. */
 export const canWalk = (f: Fighter, tick: number): boolean => f.alive && !f.motion && !isStunned(f, tick);
 
-/** Supers and gadgets do not work right now. */
+/** The super does not work right now. */
 export const isHacked = (f: Fighter, tick: number): boolean => f.hackedUntil > tick;
 
 /** Nobody can hit a fighter who is in the air. */

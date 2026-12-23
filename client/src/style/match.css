@@ -606,46 +606,6 @@
 .super.held .knob { width: 46%; height: 46%; }
 .stick.cancel { opacity: 0.4; }
 
-/* A small green button above the super. The ring runs empty while the gadget works. */
-.gadget {
-  --size: clamp(46px, 13.5vmin, 66px);
-  position: absolute;
-  right: calc(var(--stick) + 34px + var(--right));
-  bottom: calc(20px + clamp(58px, 17vmin, 82px) + var(--bottom));
-  display: grid;
-  place-items: center;
-  width: var(--size);
-  height: var(--size);
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 28%, #b9f7a5, #2fb457 74%);
-  color: var(--ink);
-  font-size: calc(var(--size) * 0.5);
-}
-
-.gadget b {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  min-width: 1.5em;
-  border: 2px solid var(--ink);
-  border-radius: 0.6em;
-  background: #fff;
-  color: var(--ink);
-  font: 900 max(11px, calc(var(--size) * 0.24))/1.35 var(--display);
-  font-synthesis: none;
-  text-align: center;
-}
-
-.gadget.on {
-  background:
-    radial-gradient(closest-side, #1d6f3a 76%, transparent 78%),
-    conic-gradient(#d8ff9e var(--left, 0%), rgb(27 20 48 / 0.6) 0);
-  color: #d8ff9e;
-}
-
-.gadget.empty { background: #7b7199; opacity: 0.55; }
-
 /* Zeros and ones that fall over the screen when somebody hacks you. */
 .code-rain {
   position: absolute;
@@ -672,9 +632,8 @@
 @keyframes code-fall { from { transform: translateY(-105%); } to { transform: translateY(105vh); } }
 @keyframes code-light { 0% { opacity: 0; } 15%, 60% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Somebody hacked you: a cross over the super and the gadget. */
-.hacked .super .knob,
-.hacked .gadget {
+/* Somebody hacked you: a cross over the super. */
+.hacked .super .knob {
   background: #24452f;
   color: #4dff9a;
 }
@@ -682,8 +641,7 @@
 .hacked .super,
 .hacked .super.ready:not(.held) { opacity: 1; animation: none; }
 
-.hacked .super .knob::after,
-.hacked .gadget::after {
+.hacked .super .knob::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -696,11 +654,6 @@
   display: grid;
   right: calc(18px + var(--right));
   bottom: calc(18px + var(--bottom));
-}
-
-.controls:not(.touch) .gadget {
-  right: calc(26px + var(--right));
-  bottom: calc(30px + clamp(58px, 17vmin, 82px) + var(--bottom));
 }
 
 .keys {
@@ -744,5 +697,4 @@
   .walk,
   .attack { bottom: calc(26px + var(--bottom)); }
   .super { right: calc(var(--stick) + 16px + var(--right)); bottom: calc(20px + var(--bottom)); }
-  .gadget { right: calc(var(--stick) + 20px + var(--right)); bottom: calc(30px + clamp(58px, 17vmin, 82px) + var(--bottom)); }
 }

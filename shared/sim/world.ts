@@ -7,6 +7,7 @@ import {
   BODY_RADIUS,
   BUSH_SIGHT,
   DEFAULT_COOLDOWN,
+  DIGGING,
   DT,
   FIRE_BUFFER,
   MAX_AMMO,
@@ -32,14 +33,13 @@ import {
   type Fighter,
   type Fire,
   isAirborne,
-  isClimbing,
   isHacked,
   isStunned,
   type Motion,
   type Part,
   walkingSpeed,
 } from './fighter.ts';
-import { blocksClimbing, blocksShots, blocksWalking, Grid, isBreakable, slide, teleportSpot, Tile } from './grid.ts';
+import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
 
 /** How far apart two people in a hug stand, in tiles. */
 const HUG_REACH = 0.8;
@@ -64,6 +64,8 @@ export interface Structure {
   nextShot: number;
   /** Helpers that are still inside. */
   inside: number;
+  /** Digs itself out of the ground until then. */
+  buriedUntil: number;
 }
 
 export type Unit = Fighter | Structure;
@@ -79,8 +81,6 @@ interface FlyingBullet {
   dy: number;
   left: number;
   bounces: number;
-  /** Shot from the top of a wall and not past its edge yet. */
-  high: boolean;
   hit: Set<number>;
 }
 
@@ -189,38 +189,16 @@ export class World {
     if (command.move >= 0 && canWalk(f, this.tick)) {
       const heading = toRad(command.move);
       const reach = walkingSpeed(f, this.tick) * DT;
-      const next = slide(this.grid, f.x, f.y, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS, this.whatStops(f));
+      const next = slide(this.grid, f.x, f.y, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS);
       f.x = next.x;
       f.y = next.y;
       // Keep looking at the target for a moment after attacking.
       if (this.tick - f.lastAttack > ticks(0.35)) f.facing = command.move;
     }
     if (f.motion?.kind === 'jump') f.motion.steer = command.move;
-    if (command.gadget !== undefined) this.useGadget(f, command.gadget);
     if (command.fire && !this.fire(f, command.fire)) {
       f.queued = { ...command.fire, until: this.tick + ticks(FIRE_BUFFER) };
     }
-  }
-
-  private whatStops(f: Fighter): (tile: number) => boolean {
-    return isClimbing(f, this.tick) ? blocksClimbing : blocksWalking;
-  }
-
-  private useGadget(f: Fighter, angle: number): void {
-    const { gadget } = f.def;
-    if (!gadget || f.gadgets < 1 || f.motion || isStunned(f, this.tick) || isClimbing(f, this.tick) || isHacked(f, this.tick)) return;
-    f.gadgets--;
-    this.events.push({ t: 'gadget', id: f.id, x: round(f.x), y: round(f.y) });
-    // The football stays behind: it would get stuck on a wall, and a teleport into the goal is no fun.
-    this.rules.dropBall?.(f);
-    if (gadget.kind === 'climb') f.climbUntil = this.tick + ticks(gadget.seconds);
-    else Object.assign(f, teleportSpot(this.grid, f.x, f.y, angle, gadget.tiles, BODY_RADIUS));
-  }
-
-  /** The time on the walls is over: down to the closest free spot. */
-  private climbDown(f: Fighter): void {
-    f.climbUntil = 0;
-    Object.assign(f, this.grid.nearestFit(f.x, f.y, BODY_RADIUS));
   }
 
   /** Uses the attack or super. Returns false when it is not possible right now. */
@@ -295,7 +273,6 @@ export class World {
       else if (this.fire(f, queued)) f.queued = null;
     }
     if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f)) / f.def.reload);
-    if (f.climbUntil && !isClimbing(f, tick) && !f.motion) this.climbDown(f);
     if (f.motion) this.stepMotion(f);
     if (f.ride) this.stepRide(f, f.ride);
     if (f.burn && tick >= f.burn.next) {
@@ -319,6 +296,7 @@ export class World {
       f.ride = null;
       return;
     }
+    if (!ride.damage) return;
     for (const enemy of [...this.enemiesOf(f.team)]) {
       if (this.tick < (ride.hit.get(enemy.id) ?? 0) || distance(f.x, f.y, enemy.x, enemy.y) > BODY_RADIUS + enemy.radius + 0.2) continue;
       ride.hit.set(enemy.id, this.tick + ticks(0.9));
@@ -343,7 +321,6 @@ export class World {
     const heading = toRad(f.facing);
     const [dx, dy] = [Math.cos(heading), Math.sin(heading)];
     target.motion = null;
-    target.climbUntil = 0;
     target.ride = null;
     target.facing = wrapDeg(f.facing + 180);
     this.stun(target, 0.1);
@@ -381,7 +358,7 @@ export class World {
     if (motion.kind === 'dash' && motion.ability.breaksWalls) {
       this.breakAround(f.x + motion.dx * 2, f.y + motion.dy * 2, BODY_RADIUS + 0.35);
     }
-    const next = slide(this.grid, f.x, f.y, motion.dx, motion.dy, BODY_RADIUS, f.climbUntil ? blocksClimbing : blocksWalking);
+    const next = slide(this.grid, f.x, f.y, motion.dx, motion.dy, BODY_RADIUS);
     const moved = distance(f.x, f.y, next.x, next.y);
     f.x = next.x;
     f.y = next.y;
@@ -456,9 +433,9 @@ export class World {
     f.x = free.x;
     f.y = free.y;
     f.alive = true;
-    f.climbUntil = 0;
     f.hackedUntil = 0;
     f.ride = null;
+    f.doubleUntil = 0;
     f.respawnAt = -1;
     f.hp = f.maxHp;
     f.ammo = MAX_AMMO;
@@ -558,7 +535,7 @@ export class World {
     this.rules.dropBall?.(f);
   }
 
-  /** Turns off the supers and gadgets of all enemies. */
+  /** Turns off the supers of all enemies. */
   hack(by: Fighter, seconds: number): void {
     this.events.push({ t: 'hack', id: by.id });
     for (const f of this.fighters) if (f.alive && f.team !== by.team) f.hackedUntil = this.tick + ticks(seconds);
@@ -646,7 +623,6 @@ export class World {
       dy: Math.sin(heading),
       left: spec.range,
       bounces: spec.bounces ?? 0,
-      high: blocksShots(this.grid.tileAt(x, y)),
       hit: new Set(),
     };
     this.bullets.push(bullet);
@@ -665,18 +641,6 @@ export class World {
     this.bullets = this.bullets.filter((b) => this.stepBullet(b));
   }
 
-  /** An enemy on top of a wall is on the bullet's way. */
-  private fliesToClimber(b: FlyingBullet, left: number, size: number): boolean {
-    return this.fighters.some(
-      (f) =>
-        f.climbUntil > 0 &&
-        f.alive &&
-        f.team !== b.owner.team &&
-        blocksShots(this.grid.tileAt(f.x, f.y)) &&
-        distanceToSegment(f.x, f.y, b.x, b.y, b.x + b.dx * left, b.y + b.dy * left) < f.radius + size,
-    );
-  }
-
   /** Returns false when the bullet is done. */
   private stepBullet(b: FlyingBullet): boolean {
     const size = b.spec.size ?? 0.18;
@@ -692,11 +656,7 @@ export class World {
       b.y += b.dy * hop;
 
       if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1);
-      const wall = blocksShots(this.grid.tileAt(b.x, b.y));
-      if (!wall) b.high = false;
-      // The wall protects the ones behind it, not somebody who stands on top of it.
-      else if (!b.high) b.high = this.fliesToClimber(b, b.left + travel, size);
-      if (wall && !b.high) {
+      if (blocksShots(this.grid.tileAt(b.x, b.y))) {
         if (b.bounces <= 0) {
           this.events.push({ t: 'gone', id: b.id, x: round(fromX), y: round(fromY) });
           return false;
@@ -807,6 +767,7 @@ export class World {
       until: Infinity,
       nextShot: Infinity,
       inside: 0,
+      buriedUntil: 0,
     });
     this.version.structures++;
   }
@@ -821,11 +782,19 @@ export class World {
     this.structures = this.structures.filter((s) => s.owner !== owner);
     const { house } = spec;
     if (house) this.place('house', owner, spec, x, y, this.tick + ticks(spec.seconds), house.count);
-    else this.place('helper', owner, spec, x, y, this.tick + ticks(spec.seconds));
+    else {
+      // Side by side, seen from whoever called them.
+      const [count, heading] = [spec.count ?? 1, toRad(owner.facing)];
+      for (let i = 0; i < count; i++) {
+        const side = (i - (count - 1) / 2) * 1.5;
+        this.place('helper', owner, spec, x - Math.sin(heading) * side, y + Math.cos(heading) * side, this.tick + ticks(spec.seconds));
+      }
+    }
   }
 
   private place(kind: 'helper' | 'house', owner: Fighter, spec: SummonAbility, x: number, y: number, until: number, inside = 0): void {
     const spot = this.grid.nearestFit(x, y, BODY_RADIUS);
+    const awake = this.tick + ticks(spec.digs ? DIGGING : 0);
     const hp = Math.round((kind === 'house' && spec.house ? spec.house.hp : spec.hp) * (1 + owner.power * POWER_DAMAGE));
     this.structures.push({
       kind,
@@ -841,8 +810,9 @@ export class World {
       owner,
       spec,
       until,
-      nextShot: this.tick + ticks(0.6),
+      nextShot: Math.max(awake, this.tick + ticks(0.6)),
       inside,
+      buriedUntil: awake,
     });
     this.version.structures++;
   }
@@ -877,7 +847,8 @@ export class World {
         this.place('helper', s.owner, s.spec, door.x, door.y, s.until);
         continue;
       }
-      if (s.spec.house) this.makeRoom(s);
+      if (this.tick < s.buriedUntil) continue;
+      if (s.spec.house || s.spec.count) this.makeRoom(s);
       const target = this.nearestEnemy(s, s.spec.walks ? 12 : s.spec.weapon.range);
       if (!target) continue;
       const heading = headingTo(s.x, s.y, target.x, target.y);

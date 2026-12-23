@@ -1,8 +1,8 @@
 // Models of the things in an arena that are not brawlers: stars, power-ups,
 // power boxes, turrets and pets.
 
-import { type BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import { ball, block, cone, cutOut, darker, lighter, pill, Sculpture, tube } from './sculpt.ts';
+import { type BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Vector3 } from 'three';
+import { ball, bend, block, cone, cutOut, darker, lighter, pill, Sculpture, tube } from './sculpt.ts';
 
 const starPoints = (radius: number, inner: number): [number, number][] =>
   Array.from({ length: 10 }, (_, i) => {
@@ -95,6 +95,22 @@ export function wheelModel(): BufferGeometry {
 }
 
 /** A scooter for grown-up kids. It looks along +z, like everything else. */
+/** Lies along +z, with both ends bent up. The feet stand across it. */
+export function snowboardModel(): BufferGeometry {
+  const model = new Sculpture();
+  const curl = (p: Vector3) => p.setY(p.y + Math.max(0, Math.abs(p.z) - 0.5) ** 2 * 1.1);
+  const deck = (wide: number, long: number, thick: number) => bend(pill(wide / 2, long - wide, 20), (p) => curl(p.set(p.x, (-p.z / (wide / 2)) * thick, p.y)));
+  model.add(0, deck(0.36, 1.62, 0.03), '#2456c9', { at: [0, 0.075, 0], shine: 0.7 });
+  model.add(0, deck(0.29, 1.52, 0.03), '#7fd8ff', { at: [0, 0.09, 0], shine: 0.7, line: 0 });
+  // Mountains on both ends, and the bindings for the boots.
+  for (const side of [-1, 1]) {
+    for (const [x, z, size] of [[-0.05, 0.55, 0.1], [0.06, 0.5, 0.075]]) model.add(0, bend(cone(size, size * 2, 4), (p) => p.set(p.x, -p.z * 0.1, p.y)), '#ffffff', { at: [x * side, 0.128 + Math.max(0, z - 0.5) ** 2, z * side], turn: [0, side > 0 ? 0 : 180, 0], line: 0 });
+    model.add(0, block(0.3, 0.045, 0.16, 0.02), '#23232b', { at: [0, 0.13, side * 0.24], turn: [0, side * 14, 0] });
+    for (const x of [-0.13, 0.13]) model.add(0, block(0.035, 0.12, 0.13, 0.015), '#ff7a2b', { at: [x, 0.18, side * 0.24], turn: [0, side * 14, 0] });
+  }
+  return model.build();
+}
+
 export function scooterModel(): BufferGeometry {
   const model = new Sculpture();
   const metal = '#c9d2e0';

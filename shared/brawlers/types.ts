@@ -74,6 +74,9 @@ export type ProjectileShape =
   /** Rolls on the floor. */
   | 'barrel'
   | 'dumbbell'
+  /** A giant open hand. `color` is the skin. */
+  | 'hand'
+  | 'snowball'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -187,6 +190,8 @@ export interface PunchAbility extends AbilityText {
   hitDelay?: number;
   /** Terrible technique: every hit goes up to this many degrees to the wrong side. */
   wild?: number;
+  /** No fist, but a scream so loud that it hurts. */
+  yell?: boolean;
   effects?: HitEffects;
   color: Color;
 }
@@ -239,12 +244,17 @@ export interface BuffAbility extends AbilityText {
   pump?: { damage: number; rate: number; seconds: number };
   /** Gets red with anger for as long as `pump` lasts. */
   rage?: boolean;
-  /** Types for `typing` seconds. After that no enemy can use supers and gadgets for `seconds`. */
+  /** Types for `typing` seconds. After that no enemy can use a super for `seconds`. */
   hack?: { typing: number; seconds: number; look: ProjectileLook };
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
-  /** Rides a scooter, or turns into a carriage, as long as `speed` lasts. Runs over everybody in the way. */
-  ride?: { damage: number; effects?: HitEffects; as?: 'carriage' };
+  /**
+   * Rides a scooter or a snowboard, or turns into a carriage, as long as `speed` lasts. With `damage`
+   * it runs over everybody in the way.
+   */
+  ride?: { damage?: number; effects?: HitEffects; as?: 'carriage' | 'snowboard' };
+  /** Shoots twice as many bullets as usual. */
+  double?: { seconds: number };
   color: Color;
 }
 
@@ -258,6 +268,10 @@ export interface SummonAbility extends AbilityText {
   seconds: number;
   /** Tiles per second for a pet that walks. Leave out for a turret. */
   walks?: number;
+  /** So many come at once. Default 1. */
+  count?: number;
+  /** They dig themselves out of the ground, and that takes a moment. */
+  digs?: boolean;
   /** Looks like a person instead of a machine. */
   body?: Look;
   /** A house stands there first, and `count` helpers come out of it, one every `every` seconds. */
@@ -274,26 +288,6 @@ export type SuperAbility = Ability & {
   /** Damage you must deal with normal attacks to fill it. About 5-8 good hits, e.g. 6000. */
   charge: number;
 };
-
-/**
- * A trick with its own small button, next to the attack and the super. It is always ready, but
- * only a few times in a match. Most brawlers have none.
- */
-export type Gadget = AbilityText & {
-  /** How many times in one match. */
-  uses: number;
-} & (
-    | {
-        /** Walks on top of walls and crates. */
-        kind: 'climb';
-        seconds: number;
-      }
-    | {
-        /** Is suddenly somewhere else: this many tiles ahead, even behind a wall. */
-        kind: 'teleport';
-        tiles: number;
-      }
-  );
 
 // -------------------------------------------------------------------- looks
 
@@ -518,7 +512,6 @@ export interface BrawlerDef {
   /** Takes turns with `attack`: first that one, then this one, and so on. */
   secondAttack?: Ability;
   super: SuperAbility;
-  gadget?: Gadget;
   look: Look;
   /**
    * The same words for players who use the game in Hebrew. Everything here can be left out,
@@ -527,8 +520,7 @@ export interface BrawlerDef {
   hebrew?: {
     name?: string;
     title?: string;
-    attack?: { name: string; description: string };
+    attack?: { name: string; description: string; shout?: string };
     super?: { name: string; description: string; shout?: string };
-    gadget?: { name: string; description: string };
   };
 }
