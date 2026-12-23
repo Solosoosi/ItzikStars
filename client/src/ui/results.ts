@@ -36,7 +36,14 @@ export function resultsScreen(app: App): HTMLElement {
   );
   const won = teams ? results.winner === me.team : me.place === 1;
   const title = teams ? t(results.winner < 0 ? 'Draw!' : won ? 'Victory!' : 'Defeat') : won ? t('You won!') : t('{place} place', { place: ordinal(me.place) });
-  const list = (rows: ResultRow[]) => el('ul', {}, ...rows.map((r) => row(app, results, r, teams)));
+  let n = 0;
+  // One line after the other comes in.
+  const list = (rows: ResultRow[]) =>
+    el('ul', {}, ...rows.map((r) => {
+      const line = row(app, results, r, teams);
+      line.style.setProperty('--n', String(n++));
+      return line;
+    }));
 
   const main =
     room?.kind === 'friends'

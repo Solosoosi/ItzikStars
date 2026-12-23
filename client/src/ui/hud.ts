@@ -26,6 +26,11 @@ export class Hud {
   private readonly clock = el('div', { class: 'clock' });
   private readonly mine = el('b');
   private readonly theirs = el('b');
+  /** Fill up on the way to the target. */
+  private readonly myFill = el('i');
+  private readonly theirFill = el('i');
+  /** Everybody's face next to the score, in modes with two teams. */
+  private readonly heads = new Map<number, HTMLElement>();
   private readonly holding = el('div', { class: 'holding' });
   private readonly emotes = el('div', { class: 'emotes' });
   private readonly signal = el('div', { class: 'signal' }, icon('wifi'), el('span', { text: t('Reconnecting…') }));
@@ -58,9 +63,11 @@ export class Hud {
       ? el(
           'div',
           { class: 'board' },
-          el('div', { class: 'side mine' }, icon(sign), this.mine),
+          this.faces(true),
+          el('div', { class: 'side mine' }, this.myFill, icon(sign), this.mine),
           this.clock,
-          el('div', { class: 'side theirs' }, this.theirs, icon(sign)),
+          el('div', { class: 'side theirs' }, this.theirFill, this.theirs, icon(sign)),
+          this.faces(false),
         )
       : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon(sign), this.mine, el('small', { text: t(mode?.group ? 'teams left' : 'left') })));
 
@@ -99,8 +106,8 @@ export class Hud {
     const teams = findMode(this.match.mode)?.teams;
     const score = teams && this.myTeam === 1 ? [state.score[1], state.score[0]] : state.score;
     const outOf = state.target ? `/${state.target}` : '';
-    this.mine.textContent = String(score[0]) + (teams ? outOf : '');
-    this.theirs.textContent = String(score[1]) + outOf;
+    this.score(this.mine, this.myFill, score[0], state.target, teams ? outOf : '');
+    this.score(this.theirs, this.theirFill, score[1], state.target, outOf);
     if (state.time >= 0) {
       const seconds = String(state.time % 60).padStart(2, '0');
       this.clock.textContent = `${Math.floor(state.time / 60)}:${seconds}`;
@@ -115,6 +122,25 @@ export class Hud {
     }
     if (holder >= 0 && holder !== this.lastHolder) this.onHold(mine);
     this.lastHolder = holder;
+  }
+
+  /** One number on the board. It jumps when it goes up. */
+  private score(node: HTMLElement, fill: HTMLElement, score: number, target: number | undefined, outOf: string): void {
+    const text = String(score) + outOf;
+    if (node.textContent === text) return;
+    const up = node.textContent !== '' && score > parseInt(node.textContent ?? '', 10);
+    node.textContent = text;
+    fill.style.setProperty('--share', String(target ? Math.min(1, score / target) : 0));
+    if (up) node.parentElement?.animate([{ scale: 1 }, { scale: 1.22, filter: 'brightness(1.5)' }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+  }
+
+  private faces(mine: boolean): HTMLElement {
+    const team = this.match.players.filter((player) => (player.team === this.myTeam) === mine);
+    for (const player of team) {
+      const head = el('span', { class: `head${player.id === this.match.you ? ' me' : ''}` }, el('img', { attrs: { src: this.portraits.get(player.brawler), alt: '' } }), el('i'));
+      this.heads.set(player.id, head);
+    }
+    return el('div', { class: `heads ${mine ? 'mine' : 'theirs'}${team.length > 3 ? ' many' : ''}` }, ...team.map((player) => this.heads.get(player.id) ?? ''));
   }
 
   /** A big message in the upper part of the screen, so it never covers your brawler. */
@@ -147,6 +173,14 @@ export class Hud {
   }
 
   knockout(victim: PlayerView, by: PlayerView | null): void {
+    // The face goes dark, and lights up from below until they are back.
+    const wait = findMode(this.match.mode)?.respawn;
+    const head = this.heads.get(victim.id);
+    if (head && wait) {
+      head.classList.add('out');
+      head.lastElementChild?.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: wait * 1000 });
+      window.setTimeout(() => head.classList.remove('out'), wait * 1000);
+    }
     const line = el('div', { class: 'line' }, by && this.person(by), icon('burst'), this.person(victim));
     this.feedList.append(line);
     if (by?.id === this.match.you) line.classList.add('yours');
@@ -159,7 +193,7 @@ export class Hud {
   comeback(text: string, small = ''): void {
     if (text + small === this.lastBack) return;
     this.lastBack = text + small;
-    this.back.replaceChildren(...(text ? [el('small', { text: small }), el('b', { text })] : []));
+    this.back.replaceChildren(...(text ? [small && el('small', { text: small }), el('b', { text })].filter((part) => part !== '') : []));
   }
 
   /** Shows who you are watching after you are out. */

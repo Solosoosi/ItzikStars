@@ -6,9 +6,10 @@ import { SPEEDS } from '../../../shared/config.ts';
 import { findGear, type GearId, GEARS } from '../../../shared/gears.ts';
 import { withStar } from '../../../shared/kit.ts';
 import type { App } from '../app.ts';
+import { saved } from '../store.ts';
 import { abilityWords, brawlerName, brawlerTitle, t, type Text, upgradeWords } from '../lang/index.ts';
 import { el, icon, type IconName, nameOf } from './dom.ts';
-import { button, face, GEAR_ICONS, iconButton } from './parts.ts';
+import { button, face, GEAR_ICONS, iconButton, short } from './parts.ts';
 
 const SPEED_WORDS: Record<BrawlerDef['speed'], Text> = { slow: 'Slow', normal: 'Normal', fast: 'Fast', 'very fast': 'Very fast' };
 
@@ -103,9 +104,16 @@ let page: Page = 'powers';
 export function brawlersScreen(app: App): HTMLElement {
   let shown = app.brawler;
   const info = el('section', { class: 'about' });
-  const cards = BRAWLERS.map((def) =>
-    el('button', { class: 'card', vars: { card: def.color }, tap: () => look(def) }, face(app, def.id), nameOf(brawlerName(def), 'name inked')),
-  );
+  const cards = BRAWLERS.map((def) => {
+    const wins = saved.stats.brawlers[def.id]?.wins ?? 0;
+    return el(
+      'button',
+      { class: 'card', vars: { card: def.color }, tap: () => look(def) },
+      face(app, def.id),
+      nameOf(brawlerName(def), 'name inked'),
+      wins > 0 && el('span', { class: 'card-wins inked', attrs: { 'aria-label': `${t('Wins')}: ${wins}` } }, icon('cup'), short(wins)),
+    );
+  });
   const fill = (latest: GearId) => {
     const tab = (name: Page, words: Text, sign: IconName) =>
       el(

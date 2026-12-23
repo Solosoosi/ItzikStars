@@ -170,6 +170,24 @@
 
 .btn.big.sun::before { border-radius: 0.7rem; }
 
+/* Light runs over the big yellow button now and then. */
+.btn.big.sun:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  inset: var(--line);
+  z-index: -1;
+  transform: skewX(var(--slant));
+  border-radius: 0.5rem;
+  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.65) 48% 53%, transparent 59%) no-repeat 0 0 / 300% 100%;
+  animation: shine 5s 1.2s linear infinite backwards;
+  pointer-events: none;
+}
+
+@keyframes shine {
+  0% { background-position: 100% 0; }
+  16%, 100% { background-position: 0 0; }
+}
+
 .btn:disabled,
 .chip:disabled {
   opacity: 0.4;
@@ -702,6 +720,20 @@ input::placeholder { color: #6d6585; }
 
 .brawlers > .stand { grid-area: stand; }
 .brawlers > .btn { grid-area: choose; }
+
+.card-wins {
+  --edge: 0.09em;
+  position: absolute;
+  inset-block-start: 0.1rem;
+  inset-inline-end: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+  font-size: 0.86rem;
+  line-height: 1.2;
+}
+
+.card-wins .icon { width: 0.9em; height: 0.9em; color: var(--sun); }
 
 .cards {
   grid-area: cards;
@@ -1492,13 +1524,20 @@ input.code {
 .entering .rules,
 .entering .book,
 .entering .panel,
-.entering.results .teams { animation: from-end 0.28s ease-out backwards; }
+.entering.results .score { animation: from-end 0.28s ease-out backwards; }
+.entering.results .score { animation-delay: calc(0.12s + var(--n, 0) * 0.07s); }
+.entering.results h1 { animation: title-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+.entering .tile { animation: pop-in 0.25s ease-out backwards; }
+
+@keyframes title-in {
+  from { opacity: 0; scale: 1.9; }
+}
 
 .entering .ways,
 .entering .tiles,
 .entering .cards { animation: from-start 0.28s ease-out backwards; }
 
-[dir="rtl"] .entering :is(.launch, .about, .rules, .book, .panel) { animation-name: from-start; }
+[dir="rtl"] .entering :is(.launch, .about, .rules, .book, .panel, .score) { animation-name: from-start; }
 [dir="rtl"] .entering :is(.ways, .tiles, .cards) { animation-name: from-end; }
 
 .entering .sign,
@@ -1560,6 +1599,11 @@ input.code {
   .star-power > .icon { width: 1.4rem; height: 1.4rem; }
   .star-power small { font-size: 0.8rem; line-height: 1.18; }
   .move p { font-size: 0.8rem; line-height: 1.2; }
+}
+
+/* Phones held sideways: no room for signs next to these words. */
+@media (max-width: 900px) and (orientation: landscape) {
+  .about .tabs .icon { display: none; }
 }
 
 /* Small phones. */
@@ -1647,8 +1691,8 @@ input.code {
   .results {
     grid-template:
       "title" auto
-      "stand" minmax(8rem, 0.7fr)
-      "teams" minmax(0, 1fr)
+      "stand" minmax(7rem, 1fr)
+      "teams" fit-content(62vh)
       "foot" auto / minmax(0, 1fr);
   }
   .results .teams { align-content: start; }

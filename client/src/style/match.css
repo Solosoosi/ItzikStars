@@ -256,19 +256,39 @@
   display: flex;
   align-items: center;
   gap: 0.3rem;
-  min-width: 4rem;
-  height: 1.7rem;
+  position: relative;
+  isolation: isolate;
+  min-width: 4.1rem;
+  height: 1.8rem;
   padding: 0 0.6rem;
+  overflow: hidden;
   border: 2px solid var(--ink);
-  background: linear-gradient(#58b6ff, #1f7fe8);
+  background: linear-gradient(#3f8fe0, #1a63bd);
+  box-shadow: inset 0 0.12rem 0 rgb(255 255 255 / 0.3);
 }
 
-.board .mine { border-radius: 0.55rem 0.2rem 0.2rem 0.9rem; }
+/* How far a team is on the way to the target. It fills up towards the clock. */
+.board .side i {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#7ccaff, #2b98ff);
+  transform: scaleX(var(--share, 0));
+  transform-origin: left;
+  transition: transform 0.35s ease-out;
+}
 
-.board .theirs {
+.board .theirs i {
+  background: linear-gradient(#ff9a8c, #ff4a4a);
+  transform-origin: right;
+}
+
+.board .side.mine { border-radius: 0.55rem 0 0 0.9rem; }
+
+.board .side.theirs {
   justify-content: flex-end;
-  border-radius: 0.2rem 0.55rem 0.9rem 0.2rem;
-  background: linear-gradient(#ff7b6e, #e5333b);
+  border-radius: 0 0.55rem 0.9rem 0;
+  background: linear-gradient(#d9584f, #b3242f);
 }
 
 .board .left {
@@ -282,14 +302,71 @@
 .board small { font-size: 0.86rem; }
 
 .clock {
-  min-width: 3.3rem;
-  text-align: center;
-  font-size: 1.02rem;
+  display: grid;
+  place-items: center;
+  min-width: 3.2rem;
+  height: 1.8rem;
+  border-block: 2px solid var(--ink);
+  background: #2b2350;
+  font-size: 1.05rem;
+}
+
+.heads {
+  display: flex;
+  gap: 0.15rem;
+  margin-inline: 0.35rem;
+}
+
+.head {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 0.45rem;
+  background: linear-gradient(#7ccaff, #1f7fe8);
+}
+
+.heads.theirs .head { background: linear-gradient(#ff9a8c, #e5333b); }
+.head.me { background: linear-gradient(#90f57a, #2fb344); }
+.heads.many .head { width: 1.4rem; height: 1.4rem; }
+.heads.many { gap: 1px; }
+
+.head img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Closer to the face than on the cards: these are tiny. */
+  scale: 1.45;
+  transform-origin: 50% 22%;
+}
+
+.head i {
+  position: absolute;
+  inset: 0;
+  background: rgb(27 20 48 / 0.55);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.head.out { animation: bonk 0.3s; }
+.head.out img { filter: grayscale(1) brightness(0.75); }
+
+@keyframes bonk {
+  0% { rotate: 0deg; }
+  30% { rotate: -14deg; scale: 1.15; }
+  65% { rotate: 9deg; }
 }
 
 .clock.hurry {
-  color: #ffd84a;
-  animation: beat 1s infinite;
+  background: #a3242f;
+  color: #ffe27a;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  50% { background: #d9343c; }
 }
 
 .holding {
@@ -633,6 +710,24 @@
 
 .attack .knob { background: radial-gradient(circle at 50% 30%, #ff9d8c, #ee3f45 72%); }
 
+.attack { opacity: 0.75; }
+
+/* Three pieces around the red button: the attacks that are loaded. */
+.attack .ring {
+  grid-area: 1 / 1;
+  width: 66%;
+  height: 66%;
+  border-radius: 50%;
+  background:
+    repeating-conic-gradient(from -5deg, rgb(27 20 48) 0 10deg, transparent 10deg 120deg),
+    conic-gradient(#ffb02e var(--ammo, 100%), rgb(27 20 48 / 0.6) 0);
+  mask: radial-gradient(closest-side, transparent 80%, #000 82% 98%, transparent);
+  -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 82% 98%, transparent);
+}
+
+.attack.held .ring { opacity: 0.9; }
+.attack.empty .knob { filter: saturate(0.45) brightness(0.85); }
+
 .super {
   --super: clamp(58px, 17vmin, 82px);
   right: calc(var(--stick) + 30px + var(--right));
@@ -641,11 +736,13 @@
   height: var(--super);
 }
 
+.super { opacity: 0.85; }
+
 .super .base {
-  border: 0;
+  border: 2.5px solid var(--ink);
   background:
-    radial-gradient(closest-side, #3a3157 77%, transparent 79%),
-    conic-gradient(var(--sun) var(--charge, 0%), rgb(27 20 48 / 0.55) 0);
+    radial-gradient(closest-side, #3a3157 74%, var(--ink) 75% 79%, transparent 80%),
+    conic-gradient(#fff0a6, var(--sun) var(--charge, 0%), #544a78 0);
 }
 
 .super .knob {
@@ -661,6 +758,9 @@
   background: radial-gradient(circle at 50% 28%, #fff0a6, #ffb400 74%);
   color: var(--ink);
 }
+
+.super.ready:not(.held) .base { box-shadow: 0 0 0 3px rgb(255 226 122 / 0.45), 0 0 1.1rem 0.2rem rgb(255 201 60 / 0.75); }
+.super.ready:not(.held) .knob { width: 78%; height: 78%; }
 
 .super.ready:not(.held) { animation: beat 1.1s infinite; }
 
@@ -756,7 +856,15 @@
 }
 
 @media (orientation: portrait) {
-  .feed { top: calc(50px + var(--top)); right: calc(8px + var(--right)); }
+  /* The faces go under the score. */
+  .board { flex-wrap: wrap; justify-content: space-between; row-gap: 0.25rem; width: max-content; max-width: 13.6rem; }
+  .board .side, .board .clock { order: 1; }
+  .board .side { flex: 1; }
+  .heads { order: 2; margin-inline: 0; }
+  .head { width: 1.6rem; height: 1.6rem; }
+  .heads.many .head { width: 1.2rem; height: 1.2rem; }
+  .holding { top: calc(4.2rem + var(--top)); }
+  .feed { top: calc(4.4rem + var(--top)); right: calc(8px + var(--right)); }
   .talk ~ .emotes { top: calc(50px + var(--top)); }
   .banner { padding-top: calc(19vh + var(--top)); }
   .keys { display: none; }

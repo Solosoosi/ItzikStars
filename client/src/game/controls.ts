@@ -5,6 +5,7 @@
 //   Computer   WASD or arrows walk, the mouse aims, left click attacks,
 //              right click or E is the super, Space attacks the closest enemy.
 
+import { MAX_AMMO } from '../../../shared/config.ts';
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { el, icon } from '../ui/dom.ts';
@@ -115,6 +116,7 @@ export class Controls {
 
   constructor(options: Options) {
     this.options = options;
+    this.attack.node.append(el('div', { class: 'ring' }));
     this.node.append(this.walk.node, this.attack.node, this.special.node);
     this.node.classList.toggle('touch', this.touch);
 
@@ -165,6 +167,16 @@ export class Controls {
     node.dataset.charge = String(percent);
     node.style.setProperty('--charge', `${percent}%`);
     node.classList.toggle('ready', share >= 1);
+  }
+
+  /** Shows how many attacks are loaded, as a ring around the red button. */
+  setAmmo(ammo: number): void {
+    const node = this.attack.node;
+    const percent = Math.floor((ammo / MAX_AMMO) * 50) * 2;
+    if (node.dataset.ammo === String(percent)) return;
+    node.dataset.ammo = String(percent);
+    node.style.setProperty('--ammo', `${percent}%`);
+    node.classList.toggle('empty', ammo < 1);
   }
 
   /** Locks the super. */

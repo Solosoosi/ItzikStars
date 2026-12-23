@@ -843,6 +843,7 @@ export class Game {
     this.plates.update(dt);
 
     this.controls.setCharge(self.charge);
+    this.controls.setAmmo(self.ammo);
     this.controls.setHacked(me.alive && self.hacked > 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
@@ -907,7 +908,7 @@ export class Game {
     if (this.mode.respawn !== null || partner) {
       const left = (this.self.returnsAt - this.clock.latest(this.now)) / TICK_RATE;
       const by = this.fighters[this.knockedBy]?.player;
-      this.hud.comeback(left > 0 && !this.results ? t('Back in {n}', { n: Math.ceil(left) }) : '', by ? t('{name} got you', { name: playerName(by) }) : t('The storm got you'));
+      this.hud.comeback(left > 0 && !this.results ? t('Back in {n}', { n: Math.ceil(left) }) : '', by ? t('{name} got you', { name: playerName(by) }) : this.mode.group ? t('The storm got you') : '');
       const near = partner && this.now - this.diedAt > 1.4 ? partner : me;
       this.stage.follow(near.x, near.y, dt);
       return;
