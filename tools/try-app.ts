@@ -15,7 +15,7 @@ const SITE_PORT = 3055;
 const SITE = `http://10.0.2.2:${SITE_PORT}`;
 const adbPath = process.env.ANDROID_HOME ? `${process.env.ANDROID_HOME}/platform-tools/adb` : 'adb';
 
-const adb = (...args: string[]): string => execFileSync(adbPath, args, { maxBuffer: 1 << 28 }).toString().trim();
+const adb = (...args: string[]): string => execFileSync(adbPath, args, { maxBuffer: 1 << 28, timeout: 120_000 }).toString().trim();
 const pause = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 let failures = 0;
 
@@ -25,14 +25,14 @@ function check(what: string, ok: boolean, seen: unknown = ''): void {
 }
 
 function picture(name: string): void {
-  writeFileSync(`${folder}/${name}.png`, execFileSync(adbPath, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+  writeFileSync(`${folder}/${name}.png`, execFileSync(adbPath, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28, timeout: 60_000 }));
 }
 
 /** Runs a piece of JavaScript inside the game and returns the answer. */
 async function ask<T>(code: string): Promise<T> {
   const pid = adb('shell', 'pidof', APP).split(' ')[0];
   adb('forward', `tcp:${DEBUG_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
-  const pages = (await (await fetch(`http://localhost:${DEBUG_PORT}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
+  const pages = (await (await fetch(`http://localhost:${DEBUG_PORT}/json`, { signal: AbortSignal.timeout(15_000) })).json()) as { type: string; webSocketDebuggerUrl: string }[];
   const target = pages.find((p) => p.type === 'page');
   if (!target) throw new Error('The app shows no page');
   const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -88,6 +88,15 @@ async function website(build: string): Promise<GameServer> {
 }
 
 mkdirSync(folder, { recursive: true });
+// Never hang without a word: a picture and the list of what worked are worth more.
+setTimeout(() => {
+  console.log('FAIL the test takes too long');
+  try {
+    picture('too-long');
+  } finally {
+    process.exit(1);
+  }
+}, 15 * 60_000).unref();
 let site: GameServer | null = null;
 try {
   adb('install', '-r', apk);
