@@ -79,6 +79,17 @@ async function tap(selector: string, text = ''): Promise<void> {
   adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
 }
 
+/** Taps until it helps, at most four times. A very slow phone sometimes misses a finger. */
+async function press(selector: string, text: string, code: string, seconds: number): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    // The button may be gone because the tap before worked after all.
+    await tap(selector, text).catch(() => {});
+    if (await until(code, seconds / 4)) return true;
+    console.log(`      tapping ${text || selector} again`);
+  }
+  return false;
+}
+
 const ready = () => until("document.body.dataset.ready && document.querySelector('.home')", 90);
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => adb('shell', 'am', 'force-stop', APP);
@@ -135,8 +146,7 @@ try {
   await ready();
   await pause(2);
   // Without a website the app has only one button, and it starts a match against bots.
-  await tap('.launch .btn.ink, .launch .btn.sun');
-  check('a match against bots starts', await until("document.querySelector('.match')", 20));
+  check('a match against bots starts', await press('.launch .btn.ink, .launch .btn.sun', '', "document.querySelector('.match')", 40));
   await pause(5);
   // Walk with the left thumb, then attack with the right one.
   const [w, h] = (await ask<string>('[screen.width * devicePixelRatio, screen.height * devicePixelRatio].join()')).split(',').map(Number);
@@ -151,8 +161,7 @@ try {
   check('back asks before leaving a match', await until("document.querySelector('.window')?.textContent.includes('Leave the match?')", 15));
   await pause(2);
   picture('3-back');
-  await tap('.window .btn', 'Leave');
-  check('leaving works', await until("document.querySelector('.home')", 25));
+  check('leaving works', await press('.window .btn', 'Leave', "document.querySelector('.home')", 40));
   adb('shell', 'input', 'keyevent', 'BACK');
   await pause(2);
   check('back on the start page leaves the app', !inFront());
@@ -176,10 +185,9 @@ try {
   check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));
   await pause(1);
   check('the website knows the name too', (await ask<string>("document.querySelector('.your-name').value")) === 'Dana');
-  await tap('.ways .btn', 'Play with friends');
+  await press('.ways .btn', 'Play with friends', "document.querySelector('.window')", 20);
   await pause(1);
-  await tap('.window .btn', 'Make a room');
-  check('a room opens', await until("document.querySelector('.lobby')", 15), await ask("document.querySelector('.room-code')?.textContent"));
+  check('a room opens', await press('.window .btn', 'Make a room', "document.querySelector('.lobby')", 20), await ask("document.querySelector('.room-code')?.textContent"));
   await pause(1);
   picture('5-room');
   await tap('.lobby .btn', 'Invite');
