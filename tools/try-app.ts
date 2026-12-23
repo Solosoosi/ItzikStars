@@ -117,9 +117,17 @@ try {
   check('it remembers things', (await ask<string>('ItzikApp.load()')).includes('token'));
   check('the phone draws WebGL', await ask<boolean>("document.querySelector('#view').getContext('webgl2') !== null"));
 
-  // Simulated phones draw very slowly, so the rest of the test uses the simple picture.
+  // Simulated phones have no graphics chip and sometimes give up in a match. So the rest of the test
+  // uses the simple picture on a screen with a quarter of the dots. Everything keeps its place.
   await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), quality: 'low' }))`);
   stop();
+  if (adb('shell', 'getprop', 'ro.kernel.qemu') === '1' || adb('shell', 'getprop', 'ro.boot.qemu') === '1') {
+    const [, wide, tall] = /(\d+)x(\d+)/.exec(adb('shell', 'wm', 'size'))!.map(Number);
+    const dots = Number(/(\d+)/.exec(adb('shell', 'wm', 'density'))![1]);
+    adb('shell', 'wm', 'size', `${wide / 2}x${tall / 2}`);
+    adb('shell', 'wm', 'density', String(dots / 2));
+    await pause(3);
+  }
   start();
   await ready();
   await pause(2);
@@ -189,11 +197,19 @@ try {
 } catch (error) {
   failures++;
   console.log('FAIL', error);
-  picture('failed');
+  try {
+    picture('failed');
+  } catch {
+    console.log('      The phone does not answer any more');
+  }
 } finally {
   await site?.close();
-  const log = adb('logcat', '-d');
+  let log = '';
+  try {
+    log = adb('logcat', '-d');
+  } catch {}
   writeFileSync(`${folder}/phone.log`, log);
+  check('the phone is still running', log !== '');
   const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|ANR in|chromium.*Uncaught/.test(line));
   check('nothing crashed', crashes.length === 0, crashes.slice(0, 5).join('\n'));
 }
