@@ -1,0 +1,36 @@
+import type { Slot } from './fighter.ts';
+
+/** Which part of a brawler something belongs to: attack, super, or the super's helper. */
+export type Source = Slot | 2;
+
+/**
+ * Things that happened during a game step. Players' screens turn them into
+ * animations, sounds and numbers.
+ */
+export type GameEvent =
+  /** A fighter used an ability. */
+  | { t: 'fire'; id: number; slot: Slot; a: number }
+  /** A punch landed or missed. One per hit of a combo. */
+  | { t: 'swing'; id: number; slot: Slot; a: number }
+  /** A bullet started flying. `by` is the fighter whose ability it is. */
+  | { t: 'shot'; id: number; by: number; src: Source; x: number; y: number; a: number }
+  /** A bullet stopped before the end of its range. */
+  | { t: 'gone'; id: number; x: number; y: number }
+  /** Something was thrown and lands after `n` steps. */
+  | { t: 'lob'; id: number; by: number; src: Source; x: number; y: number; tx: number; ty: number; n: number }
+  | { t: 'boom'; by: number; src: Source; x: number; y: number; r: number }
+  /** A fighter jumps and lands after `n` steps. */
+  | { t: 'jump'; id: number; tx: number; ty: number; n: number }
+  | { t: 'buff'; id: number; slot: Slot }
+  | { t: 'hit'; id: number; n: number; by: number }
+  | { t: 'heal'; id: number; n: number }
+  | { t: 'ko'; id: number; by: number }
+  | { t: 'spawn'; id: number }
+  | { t: 'pick'; id: number; k: PickupKind }
+  /** A wall, crate or bush was destroyed. `i` is its place in the tile list. */
+  | { t: 'break'; i: number }
+  | { t: 'kick'; id: number }
+  | { t: 'goal'; team: number; by: number }
+  | { t: 'emote'; id: number; e: number };
+
+export type PickupKind = 'star' | 'power';

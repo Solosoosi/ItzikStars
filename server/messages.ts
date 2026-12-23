@@ -1,0 +1,95 @@
+// Reads messages from players. Anyone can send anything to a public server, so
+// nothing gets through unless every part of it looks right.
+
+import { findBrawler } from '../shared/brawlers/index.ts';
+import { MAX_NAME_LENGTH } from '../shared/config.ts';
+import { findMap } from '../shared/maps/index.ts';
+import { findMode } from '../shared/modes/index.ts';
+import type { ModeId } from '../shared/modes/types.ts';
+import type { BotSetting, ClientMessage, Setup, WireCommand } from '../shared/protocol.ts';
+
+const MAX_COMMANDS = 40;
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isInt = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
+
+/** Makes a name safe to show: no invisible characters, no endless length. */
+export function cleanName(raw: unknown): string {
+  if (typeof raw !== 'string') return 'Player';
+  const visible = raw.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
+  return [...visible].slice(0, MAX_NAME_LENGTH).join('').trim() || 'Player';
+}
+
+function readSetup(raw: unknown): Partial<Setup> | null {
+  if (!isObject(raw)) return null;
+  const setup: Partial<Setup> = {};
+  if (typeof raw.mode === 'string' && findMode(raw.mode)) setup.mode = raw.mode as ModeId;
+  if (typeof raw.map === 'string' && findMap(raw.map)) setup.map = raw.map;
+  if (isInt(raw.size, 1, 5)) setup.size = raw.size;
+  if (['off', 'easy', 'normal', 'hard'].includes(raw.bots as string)) setup.bots = raw.bots as BotSetting;
+  return setup;
+}
+
+function readCommand(raw: unknown): WireCommand | null {
+  if (!Array.isArray(raw)) return null;
+  const [seq, move, slot, angle, distance] = raw;
+  if (!isInt(seq, 1, 1e9) || !isInt(move, -1, 359)) return null;
+  if (raw.length === 2) return [seq, move];
+  if (raw.length !== 5 || !isInt(slot, 0, 1) || !isInt(angle, 0, 3600) || !isInt(distance, 0, 5000)) return null;
+  return [seq, move, slot as 0 | 1, angle, distance];
+}
+
+/** The message, or null when it is not one we understand. */
+export function readMessage(text: string): ClientMessage | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!isObject(raw)) return null;
+  switch (raw.t) {
+    case 'hello':
+      if (typeof raw.token !== 'string' || !/^[\w-]{16,64}$/.test(raw.token) || typeof raw.v !== 'number') return null;
+      return {
+        t: 'hello',
+        v: raw.v,
+        token: raw.token,
+        name: cleanName(raw.name),
+        brawler: typeof raw.brawler === 'string' ? raw.brawler : '',
+      };
+    case 'quick':
+      return typeof raw.mode === 'string' && findMode(raw.mode) ? { t: 'quick', mode: raw.mode as ModeId } : null;
+    case 'create':
+      return { t: 'create', setup: readSetup(raw.setup) ?? {} };
+    case 'join':
+      return typeof raw.code === 'string' ? { t: 'join', code: raw.code.trim().toUpperCase().slice(0, 8) } : null;
+    case 'leave':
+      return { t: 'leave' };
+    case 'me':
+      return {
+        t: 'me',
+        ...(raw.name !== undefined && { name: cleanName(raw.name) }),
+        ...(typeof raw.brawler === 'string' && findBrawler(raw.brawler) && { brawler: raw.brawler }),
+        ...(isInt(raw.team, 0, 1) && { team: raw.team }),
+      };
+    case 'setup': {
+      const setup = readSetup(raw.setup);
+      return setup && { t: 'setup', setup };
+    }
+    case 'start':
+      return { t: 'start' };
+    case 'in': {
+      if (!Array.isArray(raw.c) || raw.c.length > MAX_COMMANDS) return null;
+      const commands = raw.c.map(readCommand);
+      return commands.every((c) => c !== null) ? { t: 'in', c: commands } : null;
+    }
+    case 'emote':
+      return isInt(raw.e, 0, 20) ? { t: 'emote', e: raw.e } : null;
+    case 'ping':
+      return typeof raw.at === 'number' ? { t: 'ping', at: raw.at } : null;
+    default:
+      return null;
+  }
+}

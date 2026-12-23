@@ -1,0 +1,106 @@
+// The building blocks every attack and super is made of. To invent a new kind of
+// ability: describe it in `brawlers/types.ts`, then teach the game what it does here.
+
+import type { Ability } from '../brawlers/types.ts';
+import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
+import { distance, toRad } from '../math.ts';
+import type { Fighter, Slot } from './fighter.ts';
+import type { World } from './world.ts';
+
+export function castAbility(world: World, f: Fighter, ability: Ability, slot: Slot, angle: number, away: number): void {
+  switch (ability.kind) {
+    case 'shoot': {
+      const count = ability.bullets ?? 1;
+      const spread = ability.spread ?? 0;
+      const volley = () => {
+        for (let i = 0; i < count; i++) {
+          const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
+          const heading = toRad(angle + offset);
+          // Start at the edge of the body, but never on the far side of a wall.
+          const x = f.x + Math.cos(heading) * 0.45;
+          const y = f.y + Math.sin(heading) * 0.45;
+          const clear = world.grid.clearShot(f.x, f.y, x, y);
+          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, angle + offset);
+        }
+      };
+      volley();
+      for (let n = 1; n < (ability.bursts ?? 1); n++) world.later(f, n * (ability.burstDelay ?? 0.1), volley);
+      return;
+    }
+
+    case 'throw': {
+      const target = world.aimedSpot(f, angle, away, ability.range);
+      world.throwAt(f, slot, ability, target.x, target.y);
+      for (let n = 1; n < (ability.count ?? 1); n++) {
+        const turn = (n / ((ability.count ?? 1) - 1)) * Math.PI * 2 + world.random() * 0.6;
+        const reach = ability.scatter ?? 1.5;
+        world.later(f, n * 0.08, () =>
+          world.throwAt(f, slot, ability, target.x + Math.cos(turn) * reach, target.y + Math.sin(turn) * reach),
+        );
+      }
+      return;
+    }
+
+    case 'punch': {
+      const hit = () => world.swing(f, slot, angle, ability.range, ability.angle, ability.damage, ability.effects);
+      hit();
+      for (let n = 1; n < (ability.hits ?? 1); n++) world.later(f, n * (ability.hitDelay ?? 0.12), hit);
+      return;
+    }
+
+    case 'dash': {
+      const heading = toRad(angle);
+      if (ability.jump) {
+        const aimed = world.aimedSpot(f, angle, away, ability.range);
+        const target = world.grid.nearestFit(aimed.x, aimed.y, BODY_RADIUS);
+        const flight = ticks(Math.max(0.45, distance(f.x, f.y, target.x, target.y) / ability.speed));
+        f.motion = {
+          kind: 'jump',
+          fromX: f.x,
+          fromY: f.y,
+          toX: target.x,
+          toY: target.y,
+          start: world.tick,
+          until: world.tick + flight,
+          ability,
+          slot,
+        };
+        world.events.push({ t: 'jump', id: f.id, tx: target.x, ty: target.y, n: flight });
+        return;
+      }
+      f.motion = {
+        kind: 'dash',
+        dx: Math.cos(heading) * ability.speed * DT,
+        dy: Math.sin(heading) * ability.speed * DT,
+        until: world.tick + ticks(ability.range / ability.speed),
+        ability,
+        slot,
+        hit: new Set(),
+      };
+      return;
+    }
+
+    case 'buff': {
+      world.events.push({ t: 'buff', id: f.id, slot });
+      const { tick } = world;
+      for (const mate of world.fighters) {
+        if (!mate.alive || mate.team !== f.team) continue;
+        if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;
+        if (ability.heal) world.heal(mate, ability.heal * (1 + f.power * POWER_DAMAGE), f);
+        if (ability.shield) {
+          mate.guard = { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) };
+        }
+        if (ability.speed) {
+          mate.haste = { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) };
+        }
+      }
+      return;
+    }
+
+    case 'summon': {
+      const target = world.aimedSpot(f, angle, away, ability.range);
+      world.addHelper(f, ability, target.x, target.y);
+      return;
+    }
+  }
+}

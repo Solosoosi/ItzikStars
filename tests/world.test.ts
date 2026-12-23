@@ -1,0 +1,277 @@
+import { describe, expect, test } from 'vitest';
+import { BODY_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
+import type { Ability, SuperAbility } from '../shared/brawlers/types.ts';
+import { Grid, slide, Tile } from '../shared/sim/grid.ts';
+import { attack, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
+
+const OPEN = ['..........', '..........', '.1...2....', '..........', '..........'];
+
+const shot = (changes: object = {}): Ability =>
+  ({
+    kind: 'shoot',
+    name: 'Shot',
+    description: '',
+    damage: 1000,
+    range: 8,
+    speed: 12,
+    look: { shape: 'bullet', color: '#ffffff' },
+    ...changes,
+  }) as Ability;
+
+describe('walking', () => {
+  test('goes at the brawler’s speed', () => {
+    const { world, me } = duel(OPEN, { speed: 'normal' });
+    const start = me.x;
+    run(world, 1, () => world.command(me, press({ move: 0 })));
+    expect(me.x - start).toBeCloseTo(SPEEDS.normal, 1);
+  });
+
+  test('never ends up inside a wall, from any direction', () => {
+    const map = drawMap(['.......', '.#.#.#.', '.......', '.#.X.=.', '....~..', '.#.#.#.', '.......']);
+    const grid = new Grid(map.width, map.height, map.tiles);
+    let x = 3.5;
+    let y = 2.5;
+    let random = 7;
+    for (let i = 0; i < 20000; i++) {
+      random = (random * 16807) % 2147483647;
+      const heading = (random % 360) * (Math.PI / 180);
+      const reach = random % 5 === 0 ? 0.6 : 0.1;
+      ({ x, y } = slide(grid, x, y, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS));
+      expect(grid.fits(x, y, BODY_RADIUS - 0.01)).toBe(true);
+    }
+  });
+
+  test('slides along a wall instead of getting stuck on the seams', () => {
+    const map = drawMap(['..........', '..........', '##########']);
+    const grid = new Grid(map.width, map.height, map.tiles);
+    let at = { x: 1, y: 1.6 };
+    for (let i = 0; i < 60; i++) at = slide(grid, at.x, at.y, 0.07, 0.07, BODY_RADIUS);
+    expect(at.x).toBeCloseTo(5.2, 1);
+    expect(at.y).toBeCloseTo(1.6, 2);
+  });
+});
+
+describe('shooting', () => {
+  test('hurts an enemy and uses one ammo', () => {
+    const { world, me, foe } = duel(OPEN, { attack: shot() });
+    world.command(me, attack(0));
+    expect(me.ammo).toBe(MAX_AMMO - 1);
+    run(world, 0.6);
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+  });
+
+  test('is stopped by walls but not by water', () => {
+    const wall = duel(['.1.#.2....'], { attack: shot() });
+    wall.world.command(wall.me, attack(0));
+    run(wall.world, 1);
+    expect(wall.foe.hp).toBe(wall.foe.maxHp);
+
+    const water = duel(['.1.~.2....'], { attack: shot() });
+    water.world.command(water.me, attack(0));
+    run(water.world, 1);
+    expect(water.foe.hp).toBeLessThan(water.foe.maxHp);
+  });
+
+  test('does not go farther than its range', () => {
+    const { world, me, foe } = duel(['.1......2.'], { attack: shot({ range: 5 }) });
+    world.command(me, attack(0));
+    run(world, 1.5);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  test('never hurts teammates', () => {
+    const { world, me, foe } = duel(OPEN, { attack: shot() });
+    foe.team = 0;
+    world.command(me, attack(0));
+    run(world, 1);
+    expect(foe.hp).toBe(foe.maxHp);
+  });
+
+  test('needs ammo, which comes back over time', () => {
+    const { world, me } = duel(OPEN, { attack: shot({ cooldown: 0.1 }), reload: 1 });
+    run(world, 0.9, () => world.command(me, attack(180)));
+    expect(world.events.filter((e) => e.t === 'fire')).toHaveLength(3);
+    run(world, 4);
+    expect(me.ammo).toBe(MAX_AMMO);
+  });
+
+  test('an attack pressed a moment too early still happens', () => {
+    const { world, me } = duel(OPEN, { attack: shot({ cooldown: 0.5 }) });
+    world.command(me, attack(180));
+    run(world, 0.35);
+    world.command(me, attack(180));
+    expect(me.ammo).toBeGreaterThan(2);
+    run(world, 0.3);
+    expect(me.ammo).toBeLessThan(2);
+  });
+
+  test('bounces around a corner when the ability says so', () => {
+    const rows = ['XXXXXXXXXX', 'X1.......X', 'X.......2X', 'XXXXXXXXXX'];
+    const { world, me, foe } = duel(rows, { attack: shot({ bounces: 2, range: 20 }) });
+    foe.x = 1.5;
+    foe.y = 2.5;
+    me.x = 1.5;
+    me.y = 1.5;
+    world.command(me, attack(8));
+    run(world, 2.5);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+  });
+
+  test('heals teammates when the ability says so', () => {
+    const { world, me, foe } = duel(OPEN, { attack: shot({ heal: 500, pierce: true }) });
+    foe.team = 0;
+    foe.hp = 1000;
+    foe.lastHurt = world.tick; // no healing by itself yet
+    world.command(me, attack(0));
+    run(world, 0.8);
+    expect(foe.hp).toBe(1500);
+    expect(me.stats.healing).toBe(500);
+  });
+});
+
+describe('supers', () => {
+  const superShot = (changes: object): SuperAbility => ({ ...shot(changes), charge: 2000 }) as SuperAbility;
+
+  test('fill up from damage and empty when used', () => {
+    const { world, me, foe } = duel(OPEN, { attack: shot(), super: superShot({}) });
+    world.command(me, superAttack(0));
+    run(world, 0.5);
+    expect(foe.hp).toBe(foe.maxHp);
+    world.command(me, attack(0));
+    run(world, 0.7);
+    expect(me.charge).toBeCloseTo(0.5);
+    world.command(me, attack(0));
+    run(world, 0.7);
+    expect(me.charge).toBe(1);
+    world.command(me, superAttack(0));
+    expect(me.charge).toBe(0);
+    run(world, 0.7);
+    expect(me.charge).toBe(0);
+  });
+
+  test('can break walls', () => {
+    const { world, me, foe } = duel(['.1.#=2....'], { super: superShot({ breaksWalls: true }) });
+    me.charge = 1;
+    world.command(me, superAttack(0));
+    run(world, 1);
+    expect(world.grid.tile(3, 0)).toBe(Tile.Floor);
+    expect(world.grid.tile(4, 0)).toBe(Tile.Floor);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    expect(world.broken).toEqual([3, 4]);
+  });
+
+  test('stun, slow, burn and push the enemy', () => {
+    const effects = {
+      stun: 1,
+      slow: { percent: 50, seconds: 3 },
+      burn: { damage: 600, seconds: 2 },
+      knockback: 1.5,
+    };
+    const { world, me, foe } = duel(OPEN, { super: superShot({ effects, damage: 100 }) });
+    me.charge = 1;
+    world.command(me, superAttack(0));
+    run(world, 0.7);
+    expect(foe.x).toBeCloseTo(7, 1);
+    const stunnedAt = foe.x;
+    world.command(foe, press({ move: 0 }));
+    expect(foe.x).toBe(stunnedAt);
+    run(world, 0.8);
+    world.command(foe, press({ move: 0 }));
+    expect(foe.x - stunnedAt).toBeCloseTo((SPEEDS.normal * 0.5) / 30, 3);
+    run(world, 1.5);
+    expect(foe.hp).toBe(foe.maxHp - 700);
+  });
+
+  test('a jump goes over walls and nobody can hit you in the air', () => {
+    const jump = { kind: 'dash', name: '', description: '', damage: 500, range: 6, speed: 9, jump: true, radius: 1.5, color: '#ffffff', charge: 1000 } as SuperAbility;
+    const { world, me, foe } = duel(['.1.XX2....'], { super: jump });
+    me.charge = 1;
+    world.command(me, superAttack(0, 4));
+    run(world, 0.2);
+    expect(world.hurt(me, 500, foe, true)).toBe(0);
+    run(world, 0.6);
+    expect(me.x).toBeCloseTo(5.5, 1);
+    expect(foe.hp).toBe(foe.maxHp - 500);
+  });
+
+  test('a dash stops at walls and hits each enemy once', () => {
+    const dash = { kind: 'dash', name: '', description: '', damage: 500, range: 7, speed: 14, color: '#ffffff', charge: 1000 } as SuperAbility;
+    const { world, me, foe } = duel(['.1...2.X..'], { super: dash });
+    me.charge = 1;
+    world.command(me, superAttack(0));
+    run(world, 1);
+    expect(foe.hp).toBe(foe.maxHp - 500);
+    expect(me.x).toBeCloseTo(7 - BODY_RADIUS, 1);
+  });
+
+  test('a turret shoots by itself and disappears', () => {
+    const turret = {
+      kind: 'summon', name: '', description: '', range: 3, hp: 1000, seconds: 3, color: '#ffffff', charge: 1000,
+      weapon: { damage: 100, every: 0.5, range: 6, speed: 12, look: { shape: 'bullet', color: '#ffffff' } },
+    } as SuperAbility;
+    const { world, me, foe } = duel(OPEN, { super: turret });
+    me.charge = 1;
+    world.command(me, superAttack(0, 2));
+    run(world, 2.5);
+    expect(foe.hp).toBeLessThan(foe.maxHp - 200);
+    expect(me.charge).toBe(0);
+    run(world, 1);
+    expect(world.structures).toHaveLength(0);
+  });
+});
+
+describe('staying alive', () => {
+  test('health comes back after a quiet moment', () => {
+    const { world, me, foe } = duel(OPEN);
+    world.hurt(me, 2000, foe, false);
+    run(world, 2.5);
+    expect(me.hp).toBe(me.maxHp - 2000);
+    run(world, 4);
+    expect(me.hp).toBeGreaterThan(me.maxHp - 200);
+  });
+
+  test('a knocked out fighter comes back, safe for a moment', () => {
+    const { world, me, foe } = duel(OPEN, {}, {}, sandbox({ respawn: 2 }));
+    world.hurt(foe, 99999, me, false);
+    expect(foe.alive).toBe(false);
+    expect(me.stats.knockouts).toBe(1);
+    run(world, 2.1);
+    expect(foe.alive).toBe(true);
+    expect(foe.hp).toBe(foe.maxHp);
+    expect(world.hurt(foe, 1000, me, false)).toBe(0);
+    run(world, 2.1);
+    expect(world.hurt(foe, 1000, me, false)).toBe(1000);
+  });
+});
+
+describe('bushes', () => {
+  const rows = ['..........', '.1....**2.', '......**..'];
+
+  test('hide a fighter until they attack, get hurt or somebody comes close', () => {
+    const { world, me, foe } = duel(rows);
+    expect(world.isVisible(0, foe)).toBe(true);
+    foe.x = 7.5;
+    foe.y = 1.5;
+    expect(world.isVisible(0, foe)).toBe(false);
+    expect(world.isVisible(1, foe)).toBe(true);
+
+    world.command(foe, attack(90));
+    expect(world.isVisible(0, foe)).toBe(true);
+    run(world, 1.2);
+    expect(world.isVisible(0, foe)).toBe(false);
+
+    me.x = 5.7;
+    expect(world.isVisible(0, foe)).toBe(true);
+  });
+});
+
+test('power-ups make you stronger', () => {
+  const { world, me, foe } = duel(OPEN, { attack: shot() });
+  world.dropPickup('power', me.x, me.y, 0);
+  run(world, 0.7);
+  expect(me.power).toBe(1);
+  expect(me.maxHp).toBe(me.def.hp + 500);
+  world.command(me, attack(0));
+  run(world, 0.7);
+  expect(foe.hp).toBe(foe.maxHp - 1100);
+});

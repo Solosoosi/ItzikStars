@@ -1,0 +1,180 @@
+import { describe, expect, test } from 'vitest';
+import { BRAWLERS } from '../shared/brawlers/index.ts';
+import { ticks } from '../shared/config.ts';
+import { mapsFor } from '../shared/maps/index.ts';
+import { findMode, MODES } from '../shared/modes/index.ts';
+import type { ModeId } from '../shared/modes/types.ts';
+import { Flag } from '../shared/protocol.ts';
+import { Match, type Seat } from '../shared/room/match.ts';
+
+function start(modeId: ModeId, players: number, bots = false): Match {
+  const mode = findMode(modeId);
+  if (!mode) throw new Error('no such mode');
+  const seats: Seat[] = Array.from({ length: players }, (_, i) => ({
+    name: `P${i}`,
+    brawler: BRAWLERS[i % BRAWLERS.length].id,
+    team: i % 2,
+    bot: bots,
+  }));
+  const match = new Match({ mode, map: mapsFor(modeId)[0], seats, level: 'normal', seed: 3 });
+  if (!bots) while (match.world.tick < match.world.frozenUntil) match.step();
+  return match;
+}
+
+const pass = (match: Match, seconds: number) => {
+  for (let i = 0; i < ticks(seconds) && !match.over; i++) match.step();
+};
+
+describe('Star Grab', () => {
+  test('is won by holding 10 stars for 15 seconds', () => {
+    const match = start('starGrab', 6);
+    const [me] = match.world.fighters;
+    me.carry = 10;
+    pass(match, 1);
+    expect(match.world.rules.state().countdown).toEqual({ team: 0, seconds: 15 });
+    pass(match, 13);
+    expect(match.over).toBe(false);
+    pass(match, 2);
+    expect(match.world.rules.result).toEqual({ winner: 0 });
+  });
+
+  test('a knocked out carrier drops everything and the countdown stops', () => {
+    const match = start('starGrab', 6);
+    const [me, foe] = match.world.fighters;
+    me.carry = 10;
+    pass(match, 1);
+    match.world.hurt(me, 99999, foe, false);
+    match.step();
+    expect(me.carry).toBe(0);
+    expect(match.world.rules.state().countdown).toBeUndefined();
+    expect(match.world.pickups.filter((p) => p.kind === 'star').length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('Football', () => {
+  test('carrying the ball into the goal scores, and two goals win', () => {
+    const match = start('football', 6);
+    const { world } = match;
+    const [me] = world.fighters;
+    const ball = world.rules.ball;
+    if (!ball) throw new Error('no ball');
+    const score = () => {
+      me.x = ball.x;
+      me.y = ball.y;
+      match.step();
+      expect(me.hasBall).toBe(true);
+      const goal = world.map.goals[1][2];
+      me.x = goal.x;
+      me.y = goal.y;
+      match.step();
+    };
+    score();
+    expect(world.rules.state().score).toEqual([1, 0]);
+    expect(match.over).toBe(false);
+    pass(match, 4);
+    expect(ball.y).toBeCloseTo(world.map.height / 2, 0);
+    score();
+    expect(world.rules.result).toEqual({ winner: 0 });
+  });
+
+  test('attacking with the ball kicks it instead of shooting', () => {
+    const match = start('football', 2);
+    const { world } = match;
+    const [me] = world.fighters;
+    const ball = world.rules.ball;
+    if (!ball) throw new Error('no ball');
+    me.x = ball.x;
+    me.y = ball.y;
+    match.step();
+    world.command(me, { seq: 1, move: -1, fire: { slot: 0, angle: 0, distance: 3 } });
+    expect(me.hasBall).toBe(false);
+    expect(me.ammo).toBe(3);
+    const from = ball.x;
+    pass(match, 0.4);
+    expect(ball.x - from).toBeGreaterThan(2);
+  });
+});
+
+test('Team Fight counts knock-outs for the other team', () => {
+  const match = start('knockout', 2);
+  const [me, foe] = match.world.fighters;
+  for (let i = 0; i < 5; i++) {
+    expect(match.over).toBe(false);
+    foe.immuneUntil = 0;
+    match.world.hurt(foe, 99999, me, false);
+    pass(match, 3.2);
+  }
+  expect(match.world.rules.result).toEqual({ winner: 0 });
+});
+
+test('Last One Standing gives everyone a place', () => {
+  const match = start('showdown', 4);
+  const [a, b, c, d] = match.world.fighters;
+  match.world.hurt(c, 99999, a, false);
+  match.world.hurt(b, 99999, a, false);
+  match.step();
+  expect(match.over).toBe(false);
+  match.world.hurt(a, 99999, d, false);
+  match.step();
+  expect(match.world.rules.result).toEqual({ winner: d.team, places: { 0: 2, 1: 3, 2: 4, 3: 1 } });
+});
+
+describe('snapshots', () => {
+  test('leave out enemies who hide in a bush', () => {
+    const match = start('starGrab', 2);
+    const { world } = match;
+    const [, foe] = world.fighters;
+    const bush = world.map.tiles.findIndex((tile) => tile === 4);
+    foe.x = (bush % world.map.width) + 0.5;
+    foe.y = Math.floor(bush / world.map.width) + 0.5;
+    foe.revealedUntil = 0;
+    expect(match.snapshotFor(0).f.map((f) => f[0])).toEqual([0]);
+    const own = match.snapshotFor(1).f.find((f) => f[0] === 1);
+    expect((own?.[6] ?? 0) & Flag.Hidden).toBeTruthy();
+  });
+
+  test('repeat lists only when they change', () => {
+    const match = start('starGrab', 2);
+    match.world.dropPickup('star', 5, 5, 0);
+    expect(match.snapshotFor(0).p).toHaveLength(1);
+    match.step();
+    expect(match.snapshotFor(0).p).toBeUndefined();
+    // Someone who reconnects gets everything again.
+    match.setAway(0, true);
+    match.setAway(0, false);
+    expect(match.snapshotFor(0).p).toHaveLength(1);
+  });
+
+  test('sending many commands does not make anyone faster', () => {
+    const match = start('starGrab', 2);
+    const [me] = match.world.fighters;
+    pass(match, 1);
+    const from = me.y;
+    let seq = 0;
+    for (let i = 0; i < 60; i++) {
+      match.receive(0, [[++seq, 270], [++seq, 270], [++seq, 270]]);
+      match.step();
+    }
+    // Two seconds of walking, plus the few steps that may be saved up.
+    expect(from - me.y).toBeLessThan(2.65 * 2 + 1);
+  });
+});
+
+test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.name, mode, map] as const)))(
+  'computer players can finish %s on %s',
+  (_mode, _map, mode, map) => {
+    const count = mode.teams ? 6 : 8;
+    const seats: Seat[] = Array.from({ length: count }, (_, i) => ({
+      name: `Bot ${i}`,
+      brawler: BRAWLERS[(i * 3) % BRAWLERS.length].id,
+      team: i % 2,
+      bot: true,
+    }));
+    const match = new Match({ mode, map, seats, level: 'normal', seed: 42 });
+    pass(match, 400);
+    expect(match.over).toBe(true);
+    for (const f of match.world.fighters) {
+      expect(Number.isFinite(f.x + f.y + f.hp + f.ammo + f.charge)).toBe(true);
+    }
+  },
+);

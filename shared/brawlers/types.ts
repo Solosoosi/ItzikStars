@@ -1,0 +1,292 @@
+// What a brawler is made of. Every field has a note, so your editor explains it
+// while you type. To make a new brawler, copy `_template.ts`.
+
+import type { SPEEDS } from '../config.ts';
+
+/** A color such as '#ff8800'. */
+export type Color = string;
+
+// ---------------------------------------------------------------- abilities
+
+/** Extra things that happen to an enemy who gets hit. */
+export interface HitEffects {
+  /** Makes them walk slower. `percent: 40` means 40% slower. */
+  slow?: { percent: number; seconds: number };
+  /** They cannot move or attack for this many seconds. */
+  stun?: number;
+  /** Extra damage spread over a few seconds (fire, poison...). `damage` is the total. */
+  burn?: { damage: number; seconds: number };
+  /** Pushes them away by this many tiles. A minus number pulls them in. */
+  knockback?: number;
+  /** Heals you by this share of the damage. `0.5` is half. */
+  lifesteal?: number;
+}
+
+/** What a flying thing looks like. */
+export type ProjectileShape =
+  | 'bullet'
+  | 'laser'
+  | 'ball'
+  | 'football'
+  | 'star'
+  | 'wave'
+  | 'note'
+  | 'bottle'
+  | 'bomb'
+  | 'rocket'
+  | 'card'
+  | 'pizza'
+  | 'book';
+
+export interface ProjectileLook {
+  shape: ProjectileShape;
+  color: Color;
+}
+
+interface AbilityText {
+  /** Shown on the brawler's card. */
+  name: string;
+  /** One short sentence for the brawler's card. */
+  description: string;
+  /** Seconds before the next attack can start. Default 0.45. */
+  cooldown?: number;
+}
+
+export interface Bullet {
+  damage: number;
+  /** Gives teammates it touches this much health. */
+  heal?: number;
+  /** How far it flies, in tiles. Short is 5, normal is 7-8, sniper is 10. */
+  range: number;
+  /** Tiles per second. Slow is 8, normal is 11, very fast is 16. */
+  speed: number;
+  /** How wide it is (radius in tiles). Default 0.18. */
+  size?: number;
+  /** Flies through enemies and hits all of them. */
+  pierce?: boolean;
+  /** How many times it bounces off walls. */
+  bounces?: number;
+  /** Destroys walls and bushes on its way. */
+  breaksWalls?: boolean;
+  effects?: HitEffects;
+  look: ProjectileLook;
+}
+
+/** Fires bullets: a shotgun, a burst, a sniper shot, a sound wave... */
+export interface ShootAbility extends AbilityText, Bullet {
+  kind: 'shoot';
+  /** Bullets that leave at the same moment, side by side in a fan. Default 1. */
+  bullets?: number;
+  /** How wide the fan is, in degrees. */
+  spread?: number;
+  /** Repeat the shot this many times (a burst). Default 1. */
+  bursts?: number;
+  /** Seconds between the shots of a burst. Default 0.1. */
+  burstDelay?: number;
+}
+
+/** A puddle, fire or cloud that stays on the ground. */
+export interface Pool {
+  radius: number;
+  seconds: number;
+  /** Damage every second to enemies standing in it. */
+  damage?: number;
+  /** Healing every second to your team standing in it. */
+  heal?: number;
+  slow?: { percent: number; seconds: number };
+  color: Color;
+}
+
+/** Throws something over walls. It explodes where it lands. */
+export interface ThrowAbility extends AbilityText {
+  kind: 'throw';
+  damage: number;
+  /** How far it can be thrown, in tiles. */
+  range: number;
+  /** Size of the explosion, in tiles. */
+  radius: number;
+  /** Tiles per second in the air. Default 9. */
+  speed?: number;
+  /** Throw several, landing around the target. Default 1. */
+  count?: number;
+  /** How far apart several throws land, in tiles. */
+  scatter?: number;
+  breaksWalls?: boolean;
+  effects?: HitEffects;
+  /** Leaves something on the ground after the explosion. */
+  pool?: Pool;
+  look: ProjectileLook;
+}
+
+/** Hits everyone right in front: fists, a bat, a spin... */
+export interface PunchAbility extends AbilityText {
+  kind: 'punch';
+  damage: number;
+  /** Reach in tiles. 2.5 is normal. */
+  range: number;
+  /** How wide the swing is, in degrees. 90 is normal, 360 is a full spin. */
+  angle: number;
+  /** Hit this many times in a row. Default 1. */
+  hits?: number;
+  /** Seconds between those hits. Default 0.12. */
+  hitDelay?: number;
+  effects?: HitEffects;
+  color: Color;
+}
+
+/** Moves the brawler fast, hitting everyone on the way or on landing. */
+export interface DashAbility extends AbilityText {
+  kind: 'dash';
+  damage: number;
+  /** How far, in tiles. */
+  range: number;
+  /** Tiles per second. A dash is 12, a jump is 9. */
+  speed: number;
+  /** Jump over walls and land on the chosen spot instead of running. */
+  jump?: boolean;
+  /** Size of the hit around you when you land, in tiles. */
+  radius?: number;
+  breaksWalls?: boolean;
+  effects?: HitEffects;
+  color: Color;
+}
+
+/** Helps you, or your whole team when `radius` is set. */
+export interface BuffAbility extends AbilityText {
+  kind: 'buff';
+  /** Also helps teammates this close, in tiles. Leave out to help only yourself. */
+  radius?: number;
+  /** Health given back at once. */
+  heal?: number;
+  /** Take less damage. `percent: 50` halves it. */
+  shield?: { percent: number; seconds: number };
+  /** Walk faster. `percent: 30` means 30% faster. */
+  speed?: { percent: number; seconds: number };
+  color: Color;
+}
+
+/** Places a helper that fights for you: a turret that stays, or a pet that walks. */
+export interface SummonAbility extends AbilityText {
+  kind: 'summon';
+  /** How far away you can place it, in tiles. */
+  range: number;
+  hp: number;
+  /** Seconds until it disappears. */
+  seconds: number;
+  /** Tiles per second for a pet that walks. Leave out for a turret. */
+  walks?: number;
+  /** What it shoots, and how often (`every` is seconds between shots). */
+  weapon: Bullet & { every: number };
+  color: Color;
+}
+
+export type Ability = ShootAbility | ThrowAbility | PunchAbility | DashAbility | BuffAbility | SummonAbility;
+
+/** A super is any ability plus how hard it is to earn. */
+export type SuperAbility = Ability & {
+  /** Damage you must deal with normal attacks to fill it. About 5-8 good hits, e.g. 6000. */
+  charge: number;
+};
+
+// -------------------------------------------------------------------- looks
+
+export type HairStyle =
+  | 'short'
+  | 'buzz'
+  | 'spiky'
+  | 'curly'
+  | 'afro'
+  | 'side'
+  | 'long'
+  | 'ponytail'
+  | 'bun'
+  | 'mohawk'
+  | 'bald on top';
+export type BeardStyle = 'stubble' | 'mustache' | 'goatee' | 'full' | 'long';
+export type GlassesStyle = 'round' | 'square' | 'sunglasses' | 'goggles';
+export type HatStyle =
+  | 'cap'
+  | 'backwards cap'
+  | 'beanie'
+  | 'bucket'
+  | 'kippah'
+  | 'chef'
+  | 'crown'
+  | 'headband'
+  | 'headphones'
+  | 'helmet'
+  | 'cowboy'
+  | 'party';
+export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron';
+export type PantsStyle = 'long' | 'shorts' | 'skirt';
+export type ItemStyle =
+  | 'none'
+  | 'blaster'
+  | 'shotgun'
+  | 'sniper'
+  | 'gloves'
+  | 'bat'
+  | 'bottle'
+  | 'pan'
+  | 'guitar'
+  | 'microphone'
+  | 'speaker'
+  | 'wrench'
+  | 'phone'
+  | 'gamepad'
+  | 'football'
+  | 'book';
+export type FaceStyle = 'happy' | 'cool' | 'angry' | 'grin' | 'sleepy' | 'surprised';
+export type ExtraStyle = 'backpack' | 'cape' | 'scarf' | 'chain' | 'earrings' | 'freckles' | 'blush';
+
+/** How the 3D character looks. Only `skin`, `shirt` and `pants` are needed. */
+export interface Look {
+  skin: Color;
+  /** 1 is normal. 0.85 is short, 1.15 is tall. */
+  height?: number;
+  /** 1 is normal. 0.85 is skinny, 1.3 is big. */
+  width?: number;
+  hair?: { style: HairStyle; color: Color };
+  beard?: { style: BeardStyle; color?: Color };
+  glasses?: { style: GlassesStyle; color?: Color };
+  hat?: { style: HatStyle; color: Color; accent?: Color };
+  face?: FaceStyle;
+  eyes?: Color;
+  shirt: {
+    style: ShirtStyle;
+    color: Color;
+    accent?: Color;
+    /** Short text on the front, such as a shirt number. */
+    text?: string;
+  };
+  pants: { style: PantsStyle; color: Color };
+  shoes?: Color;
+  item?: { style: ItemStyle; color?: Color; accent?: Color };
+  extras?: ExtraStyle[];
+  /** Color for the scarf, cape or backpack. */
+  extrasColor?: Color;
+}
+
+// ------------------------------------------------------------------ brawler
+
+export type Role = 'Fighter' | 'Tank' | 'Sniper' | 'Thrower' | 'Support' | 'Assassin' | 'Builder';
+
+export interface BrawlerDef {
+  /** A unique short name in lowercase letters, e.g. 'itzik'. Never change it later. */
+  id: string;
+  /** The name players see. Any language works. */
+  name: string;
+  /** A few funny words under the name. */
+  title: string;
+  role: Role;
+  /** Background color of the brawler's card. */
+  color: Color;
+  /** Health. Weak is 4000, normal is 5000, tank is 8000. */
+  hp: number;
+  speed: keyof typeof SPEEDS;
+  /** Seconds to get one attack back. Fast is 1, normal is 1.6, slow is 2.2. */
+  reload: number;
+  attack: Ability;
+  super: SuperAbility;
+  look: Look;
+}

@@ -1,0 +1,246 @@
+// Runs one match: takes what players press, moves the world, and tells every
+// player what they can see.
+
+import { findBrawler } from '../brawlers/index.ts';
+import { INTRO_SECONDS, ticks } from '../config.ts';
+import type { GameMap } from '../maps/types.ts';
+import type { ModeDef } from '../modes/types.ts';
+import {
+  Flag,
+  type MatchResults,
+  type MatchView,
+  type Snapshot,
+  type WireCommand,
+  type WireFighter,
+} from '../protocol.ts';
+import { Bot, type BotLevel } from '../sim/bots.ts';
+import { canWalk, type Command, createFighter, type Fighter, isStunned, walkingSpeed } from '../sim/fighter.ts';
+import { World } from '../sim/world.ts';
+
+export interface Seat {
+  name: string;
+  brawler: string;
+  team: number;
+  bot: boolean;
+}
+
+interface Player {
+  fighter: Fighter;
+  /** Set while the computer plays: for bots, and for people who lost their connection. */
+  bot: Bot | null;
+  commands: Command[];
+  /** Steps this player may still use up. Stops anyone from moving faster than time. */
+  budget: number;
+  lastSeq: number;
+  sent: Sent;
+}
+
+/** What a player already has on screen, so only changes are sent. */
+interface Sent {
+  structures: number;
+  pools: number;
+  pickups: number;
+  mode: string;
+  ball: string;
+}
+
+const NOTHING_SENT: Sent = { structures: 0, pools: 0, pickups: 0, mode: '', ball: '' };
+
+/** Commands that may be used at once after a network hiccup. */
+const MAX_SAVED_STEPS = 8;
+/** With more than this many waiting, use two per step to catch up. */
+const COMFORTABLE_QUEUE = 2;
+const MAX_QUEUE = 30;
+
+export class Match {
+  readonly world: World;
+  private readonly players: Player[];
+  private readonly level: BotLevel;
+
+  constructor(options: { mode: ModeDef; map: GameMap; seats: Seat[]; level: BotLevel; seed: number }) {
+    this.level = options.level;
+    const fighters = options.seats.map((seat, id) => {
+      const def = findBrawler(seat.brawler);
+      if (!def) throw new Error(`Unknown brawler "${seat.brawler}"`);
+      // Without teams everyone is their own team.
+      return createFighter(id, seat.name, def, options.mode.teams ? seat.team : id, seat.bot);
+    });
+    this.world = new World(options.map, options.mode, fighters, options.seed);
+    this.world.frozenUntil = ticks(INTRO_SECONDS);
+    this.players = fighters.map((fighter) => ({
+      fighter,
+      bot: fighter.bot ? new Bot(this.world, fighter, options.level) : null,
+      commands: [],
+      budget: 0,
+      lastSeq: 0,
+      sent: { ...NOTHING_SENT },
+    }));
+  }
+
+  get over(): boolean {
+    return this.world.rules.result !== null;
+  }
+
+  /** Queues what a player pressed. Called whenever their messages arrive. */
+  receive(id: number, commands: WireCommand[]): void {
+    const player = this.players[id];
+    for (const [seq, move, slot, angle, distance] of commands) {
+      if (seq <= player.lastSeq || (player.commands.at(-1)?.seq ?? 0) >= seq) continue;
+      const command: Command = { seq, move };
+      if (slot !== undefined) command.fire = { slot, angle: (angle ?? 0) / 10, distance: (distance ?? 0) / 100 };
+      player.commands.push(command);
+    }
+    // Somebody who falls this far behind skips ahead instead of replaying old moves.
+    if (player.commands.length > MAX_QUEUE) player.commands.splice(0, player.commands.length - COMFORTABLE_QUEUE);
+  }
+
+  /** Lets the computer play for someone who lost their connection, or gives the controls back. */
+  setAway(id: number, away: boolean): void {
+    const player = this.players[id];
+    if (player.fighter.bot) return;
+    player.bot = away ? new Bot(this.world, player.fighter, this.level) : null;
+    if (!away) {
+      // A returning player starts counting from one again and needs everything resent.
+      player.commands = [];
+      player.lastSeq = 0;
+      player.sent = { ...NOTHING_SENT };
+    }
+  }
+
+  step(): void {
+    this.world.events = [];
+    for (const player of this.players) {
+      if (player.bot) {
+        this.world.command(player.fighter, player.bot.think());
+        continue;
+      }
+      player.budget = Math.min(player.budget + 1, MAX_SAVED_STEPS);
+      while (player.budget > 0) {
+        const command = player.commands.shift();
+        if (!command) break;
+        player.budget--;
+        player.lastSeq = command.seq;
+        this.world.command(player.fighter, command);
+        if (player.commands.length <= COMFORTABLE_QUEUE) break;
+      }
+    }
+    this.world.step();
+  }
+
+  emote(id: number, e: number): void {
+    if (this.players[id].fighter.alive) this.world.events.push({ t: 'emote', id, e });
+  }
+
+  viewFor(id: number): MatchView {
+    const { world } = this;
+    return {
+      mode: world.mode.id,
+      map: world.map.id,
+      you: id,
+      tick: world.tick,
+      begins: world.frozenUntil,
+      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, team: f.team, bot: f.bot })),
+      broken: [...world.broken],
+    };
+  }
+
+  /** What one player sees right now. Hidden enemies are left out, so nobody can cheat them onto the screen. */
+  snapshotFor(id: number): Snapshot {
+    const { world } = this;
+    const { fighter: self, sent, lastSeq } = this.players[id];
+    const snapshot: Snapshot = {
+      t: 's',
+      k: world.tick,
+      a: lastSeq,
+      f: world.fighters.filter((f) => world.isVisible(self.team, f)).map((f) => packFighter(world, f)),
+      me: [
+        Math.floor(self.ammo * 100),
+        Math.floor(self.charge * 100),
+        Math.round(walkingSpeed(self, world.tick) * 1000),
+        canWalk(self, world.tick) && world.tick >= world.frozenUntil ? 1 : 0,
+        self.respawnAt,
+      ],
+    };
+    if (world.events.length > 0) snapshot.e = world.events;
+
+    if (sent.structures !== world.version.structures) {
+      sent.structures = world.version.structures;
+      snapshot.s = world.structures.map((s) => [
+        s.id,
+        s.kind === 'box' ? 0 : 1,
+        s.team,
+        cents(s.x),
+        cents(s.y),
+        s.hp,
+        s.maxHp,
+        Math.round(s.facing),
+        s.owner?.id ?? -1,
+      ]);
+    }
+    if (sent.pickups !== world.version.pickups) {
+      sent.pickups = world.version.pickups;
+      snapshot.p = world.pickups.map((p) => [p.id, p.kind, cents(p.x), cents(p.y), cents(p.fromX), cents(p.fromY)]);
+    }
+    if (sent.pools !== world.version.pools) {
+      sent.pools = world.version.pools;
+      snapshot.z = world.pools.map((p) => [p.id, p.owner.id, p.src, cents(p.x), cents(p.y), p.until]);
+    }
+    const { ball } = world.rules;
+    if (ball) {
+      const packed: [number, number, number] = [cents(ball.x), cents(ball.y), ball.holder];
+      const key = packed.join();
+      if (sent.ball !== key) {
+        sent.ball = key;
+        snapshot.b = packed;
+      }
+    }
+    const state = world.rules.state();
+    const key = JSON.stringify(state);
+    if (sent.mode !== key) {
+      sent.mode = key;
+      snapshot.m = state;
+    }
+    return snapshot;
+  }
+
+  resultsFor(id: number): MatchResults {
+    const { world } = this;
+    const result = world.rules.result ?? { winner: -1 };
+    const score = (f: Fighter) => f.stats.damage + f.stats.healing + f.stats.knockouts * 1500;
+    const winners = world.fighters.filter((f) => result.winner < 0 || f.team === result.winner);
+    const best = winners.reduce((a, b) => (score(b) > score(a) ? b : a), winners[0]);
+    return {
+      mode: world.mode.id,
+      winner: result.winner,
+      you: id,
+      best: best?.id ?? 0,
+      rows: world.fighters.map((f) => ({
+        id: f.id,
+        name: f.name,
+        brawler: f.def.id,
+        team: f.team,
+        bot: f.bot,
+        place: result.places?.[f.id] ?? 0,
+        ...f.stats,
+      })),
+    };
+  }
+}
+
+const cents = (v: number): number => Math.round(v * 100);
+
+function packFighter(world: World, f: Fighter): WireFighter {
+  const { tick } = world;
+  let flags = 0;
+  if (f.alive) flags |= Flag.Alive;
+  if (f.immuneUntil > tick) flags |= Flag.Immune;
+  if (isStunned(f, tick)) flags |= Flag.Stunned;
+  if (f.slow && f.slow.until > tick) flags |= Flag.Slowed;
+  if (f.haste && f.haste.until > tick) flags |= Flag.Hasted;
+  if (f.guard && f.guard.until > tick) flags |= Flag.Guarded;
+  if (f.burn) flags |= Flag.Burning;
+  if (f.alive && f.revealedUntil <= tick && world.grid.inBush(f.x, f.y)) flags |= Flag.Hidden;
+  if (f.charge >= 1) flags |= Flag.SuperReady;
+  if (f.hasBall) flags |= Flag.HasBall;
+  return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power];
+}

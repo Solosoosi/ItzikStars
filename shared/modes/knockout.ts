@@ -1,0 +1,61 @@
+import { ticks } from '../config.ts';
+import { distance } from '../math.ts';
+import type { ModeDef, ModeResult } from './types.ts';
+
+const TIME = 150;
+const OVERTIME = 45;
+
+export const knockout: ModeDef = {
+  id: 'knockout',
+  name: 'Team Fight',
+  goal: 'Knock out the other team more times than they get you',
+  teams: true,
+  respawn: 3,
+
+  create(world) {
+    const score: [number, number] = [0, 0];
+    // Bigger teams score faster, so they need more: 5 for 1v1, 13 for 3v3, 21 for 5v5.
+    const largest = Math.max(...[0, 1].map((team) => world.fighters.filter((f) => f.team === team).length));
+    const goal = 1 + largest * 4;
+    let result: ModeResult | null = null;
+    const played = () => Math.max(0, world.tick - world.frozenUntil);
+
+    return {
+      get result() {
+        return result;
+      },
+
+      step() {
+        const leader = score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1;
+        if (Math.max(...score) >= goal && leader >= 0) result = { winner: leader };
+        else if (played() >= ticks(TIME)) {
+          if (leader >= 0) result = { winner: leader };
+          else if (played() >= ticks(TIME + OVERTIME)) result = { winner: -1 };
+        }
+      },
+
+      onKnockout(victim) {
+        score[1 - victim.team]++;
+      },
+
+      state: () => ({ time: Math.max(0, Math.ceil(TIME - played() / ticks(1))), score: [score[0], score[1]] }),
+
+      objective(f) {
+        let best = null;
+        let bestDistance = Infinity;
+        for (const enemy of world.fighters) {
+          if (!enemy.alive || enemy.team === f.team) continue;
+          const d = distance(f.x, f.y, enemy.x, enemy.y);
+          if (d < bestDistance) {
+            best = enemy;
+            bestDistance = d;
+          }
+        }
+        // Meet in the middle instead of camping at the other team's door.
+        const { center } = world.map;
+        if (!best) return { x: center.x, y: center.y, rank: 'idle' };
+        return { x: (best.x + center.x) / 2, y: (best.y + center.y) / 2, rank: 'idle' };
+      },
+    };
+  },
+};

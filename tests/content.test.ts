@@ -1,0 +1,117 @@
+// Checks everything people add to the game: brawlers and maps.
+// When one of these fails, the message says what to fix.
+
+import { describe, expect, test } from 'vitest';
+import { template } from '../shared/brawlers/_template.ts';
+import { BRAWLERS } from '../shared/brawlers/index.ts';
+import type { Ability, BrawlerDef } from '../shared/brawlers/types.ts';
+import { BODY_RADIUS } from '../shared/config.ts';
+import { MAPS, mapsFor } from '../shared/maps/index.ts';
+import { MODES } from '../shared/modes/index.ts';
+import { distancesTo } from '../shared/sim/bots.ts';
+import { Grid } from '../shared/sim/grid.ts';
+
+/** Damage when everything hits one enemy. */
+function fullDamage(ability: Ability): number {
+  const burn = 'effects' in ability ? (ability.effects?.burn?.damage ?? 0) : 0;
+  switch (ability.kind) {
+    case 'shoot':
+      return ability.damage * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
+    case 'throw':
+      return ability.damage + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);
+    case 'punch':
+      return ability.damage * (ability.hits ?? 1) + burn;
+    case 'dash':
+      return ability.damage + burn;
+    default:
+      return 0;
+  }
+}
+
+const colors = (value: unknown): string[] =>
+  typeof value === 'string'
+    ? value.startsWith('#')
+      ? [value]
+      : []
+    : value && typeof value === 'object'
+      ? Object.values(value).flatMap(colors)
+      : [];
+
+describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, BrawlerDef]))('brawler %s', (_, b) => {
+  test('has a simple id', () => {
+    expect(b.id, 'use only lowercase letters, numbers and dashes, like "big-dan"').toMatch(/^[a-z][a-z0-9-]*$/);
+  });
+
+  test('has texts that fit on the card', () => {
+    expect(b.name.length, 'the name is too long').toBeLessThanOrEqual(14);
+    expect(b.name.trim()).not.toBe('');
+    expect(b.title.length, 'the title is too long').toBeLessThanOrEqual(32);
+    for (const ability of [b.attack, b.super]) {
+      expect(ability.name.trim()).not.toBe('');
+      expect(ability.description.length, `"${ability.name}" needs a shorter description`).toBeLessThanOrEqual(90);
+    }
+  });
+
+  test('is not far too strong or weak', () => {
+    expect(b.hp).toBeGreaterThanOrEqual(3000);
+    expect(b.hp).toBeLessThanOrEqual(10000);
+    expect(b.reload).toBeGreaterThanOrEqual(0.6);
+    expect(b.reload).toBeLessThanOrEqual(3);
+    const damage = fullDamage(b.attack);
+    expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
+    expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
+    expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeGreaterThanOrEqual(2.5);
+    expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeLessThanOrEqual(10);
+  });
+
+  test('uses real colors', () => {
+    for (const color of colors(b)) expect(color, 'write colors like #ff8800').toMatch(/^#[0-9a-f]{6}$/i);
+  });
+});
+
+test('no two brawlers share an id or a name', () => {
+  expect(new Set(BRAWLERS.map((b) => b.id)).size).toBe(BRAWLERS.length);
+  expect(new Set(BRAWLERS.map((b) => b.name)).size).toBe(BRAWLERS.length);
+});
+
+describe.each(MAPS.map((m) => [m.name, m] as const))('map %s', (_, map) => {
+  const grid = new Grid(map.width, map.height, map.tiles);
+  const starts = [...map.teamSpawns[0], ...map.teamSpawns[1], ...map.soloSpawns];
+
+  test('has what its modes need', () => {
+    for (const id of map.modes) {
+      const mode = MODES.find((m) => m.id === id);
+      expect(mode, `there is no mode called "${id}"`).toBeDefined();
+      if (mode?.teams) {
+        expect(map.teamSpawns[0].length, 'needs at least 3 places marked 1').toBeGreaterThanOrEqual(3);
+        expect(map.teamSpawns[1].length).toBe(map.teamSpawns[0].length);
+      } else {
+        expect(map.soloSpawns.length, 'needs at least 8 places marked P').toBeGreaterThanOrEqual(8);
+      }
+      if (id === 'football') {
+        expect(map.goals[0].length, 'needs a goal: mark it with G').toBeGreaterThan(0);
+        expect(map.goals[1].length).toBe(map.goals[0].length);
+      }
+    }
+  });
+
+  test('is the same for both teams', () => {
+    const turned = [...map.tiles].reverse();
+    expect(turned).toEqual(map.tiles);
+  });
+
+  test('lets everyone reach everything', () => {
+    for (const start of starts) expect(grid.fits(start.x, start.y, BODY_RADIUS), 'somebody starts inside a wall').toBe(true);
+    const steps = distancesTo(grid, Math.floor(starts[0].y) * map.width + Math.floor(starts[0].x));
+    const goals = [...starts, ...map.boxes, ...map.goals.flat(), grid.nearestFit(map.center.x, map.center.y, BODY_RADIUS)];
+    for (const goal of goals) {
+      const near = grid.nearestFit(goal.x, goal.y, BODY_RADIUS);
+      const tile = Math.floor(near.y) * map.width + Math.floor(near.x);
+      expect(steps[tile], `nobody can walk to column ${Math.floor(goal.x) + 1}, row ${Math.floor(goal.y) + 1}`).toBeLessThan(Infinity);
+    }
+  });
+});
+
+test('every mode has a map', () => {
+  for (const mode of MODES) expect(mapsFor(mode.id).length, `${mode.name} has no map`).toBeGreaterThan(0);
+});

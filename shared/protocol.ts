@@ -1,0 +1,163 @@
+// The messages between the game on your screen and the server.
+// Matches against bots use the same messages, only without a network in between.
+
+import type { ModeId, ModeState } from './modes/types.ts';
+import type { BotLevel } from './sim/bots.ts';
+import type { GameEvent, PickupKind, Source } from './sim/events.ts';
+import type { Slot } from './sim/fighter.ts';
+
+// ------------------------------------------------------------ player → server
+
+/** [seq, move] or [seq, move, slot, angle × 10, distance × 100] */
+export type WireCommand = [number, number] | [number, number, Slot, number, number];
+
+export type BotSetting = BotLevel | 'off';
+
+export interface Setup {
+  mode: ModeId;
+  map: string;
+  /** Players per team. */
+  size: number;
+  /** Computer players for the empty places. */
+  bots: BotSetting;
+}
+
+export type ClientMessage =
+  /** First message on every connection. The token is a secret that lets you come back after losing signal. */
+  | { t: 'hello'; v: number; token: string; name: string; brawler: string }
+  | { t: 'quick'; mode: ModeId }
+  | { t: 'create'; setup?: Partial<Setup> }
+  | { t: 'join'; code: string }
+  | { t: 'leave' }
+  | { t: 'me'; name?: string; brawler?: string; team?: number }
+  | { t: 'setup'; setup: Partial<Setup> }
+  | { t: 'start' }
+  | { t: 'in'; c: WireCommand[] }
+  | { t: 'emote'; e: number }
+  | { t: 'ping'; at: number };
+
+// ------------------------------------------------------------ server → player
+
+export interface MemberView {
+  id: string;
+  name: string;
+  brawler: string;
+  team: number;
+  online: boolean;
+}
+
+export interface RoomView {
+  code: string;
+  /** Friends join with a code, public rooms fill up with anyone, solo is just you. */
+  kind: 'friends' | 'public' | 'solo';
+  playing: boolean;
+  you: string;
+  host: string;
+  setup: Setup;
+  members: MemberView[];
+  /** Public rooms start by themselves after this many seconds. */
+  startsIn?: number;
+}
+
+export interface PlayerView {
+  id: number;
+  name: string;
+  brawler: string;
+  team: number;
+  bot: boolean;
+}
+
+export interface MatchView {
+  mode: ModeId;
+  map: string;
+  /** Your fighter. */
+  you: number;
+  tick: number;
+  /** The step at which everyone may move. */
+  begins: number;
+  players: PlayerView[];
+  /** Tiles that are already destroyed. */
+  broken: number[];
+}
+
+/** Short on/off facts about a fighter, packed into one number. */
+export const Flag = {
+  Alive: 1,
+  Immune: 2,
+  Stunned: 4,
+  Slowed: 8,
+  Hasted: 16,
+  Guarded: 32,
+  Burning: 64,
+  /** Standing in a bush where enemies cannot see them. */
+  Hidden: 128,
+  SuperReady: 256,
+  HasBall: 512,
+} as const;
+
+/** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
+export type WireFighter = [number, number, number, number, number, number, number, number, number];
+/** [id, kind (0 box, 1 helper), team, x × 100, y × 100, health, full health, facing, owner] */
+export type WireStructure = [number, 0 | 1, number, number, number, number, number, number, number];
+/** [id, kind, x × 100, y × 100, from x × 100, from y × 100] */
+export type WirePickup = [number, PickupKind, number, number, number, number];
+/** [id, owner, source, x × 100, y × 100, step at which it is gone] */
+export type WirePool = [number, number, Source, number, number, number];
+/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1] */
+export type WireSelf = [number, number, number, 0 | 1, number];
+
+export interface Snapshot {
+  t: 's';
+  /** Step number. */
+  k: number;
+  /** The last of your commands that is already part of this. */
+  a: number;
+  /** The fighters you can see. */
+  f: WireFighter[];
+  me: WireSelf;
+  e?: GameEvent[];
+  // These are only sent when they changed.
+  s?: WireStructure[];
+  p?: WirePickup[];
+  z?: WirePool[];
+  b?: [number, number, number];
+  m?: ModeState;
+}
+
+export interface ResultRow extends PlayerView {
+  /** Final place in modes without teams. */
+  place: number;
+  knockouts: number;
+  deaths: number;
+  damage: number;
+  healing: number;
+}
+
+export interface MatchResults {
+  mode: ModeId;
+  /** The winning team, or -1 for a draw. */
+  winner: number;
+  you: number;
+  rows: ResultRow[];
+  /** The fighter who did the most. */
+  best: number;
+}
+
+export type ErrorCode = 'old-version' | 'no-room' | 'room-full' | 'server-full' | 'bad-message';
+
+export type ServerMessage =
+  | { t: 'welcome'; v: number }
+  | { t: 'room'; room: RoomView }
+  /** You are not in a room any more. */
+  | { t: 'left' }
+  | { t: 'match'; match: MatchView }
+  | Snapshot
+  | { t: 'end'; results: MatchResults }
+  | { t: 'error'; code: ErrorCode }
+  | { t: 'pong'; at: number };
+
+export const EMOTES = ['😂', '😎', '😡', '😭', '👍', '🔥'];
+
+/** Codes have no letters or numbers that look alike. */
+export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+export const CODE_LENGTH = 4;

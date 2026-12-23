@@ -1,0 +1,107 @@
+import { ticks } from '../config.ts';
+import { distance } from '../math.ts';
+import type { Fighter } from '../sim/fighter.ts';
+import type { ModeDef, ModeResult } from './types.ts';
+
+/** Hold this many stars... */
+const GOAL = 10;
+/** ...for this many seconds to win. */
+const HOLD = 15;
+const TIME = 210;
+/** With a tie at the end the match goes on for this long. The next lead wins. */
+const OVERTIME = 60;
+const FIRST_STAR = 2;
+const STAR_EVERY = 6;
+/** The fountain rests while this many stars lie around. */
+const MAX_ON_GROUND = 8;
+
+export const starGrab: ModeDef = {
+  id: 'starGrab',
+  name: 'Star Grab',
+  goal: `Collect ${GOAL} stars with your team and hold them for ${HOLD} seconds`,
+  teams: true,
+  respawn: 3,
+
+  create(world) {
+    const { center } = world.map;
+    const start = () => world.frozenUntil;
+    let nextStar = -1;
+    let hold: { team: number; until: number } | null = null;
+    let result: ModeResult | null = null;
+
+    const count = (team: number) => world.fighters.reduce((sum, f) => sum + (f.team === team ? f.carry : 0), 0);
+    const timeLeft = () => Math.max(0, Math.ceil(TIME - Math.max(0, world.tick - start()) / ticks(1)));
+
+    return {
+      get result() {
+        return result;
+      },
+
+      step() {
+        if (world.tick < start()) return;
+        if (nextStar < 0) nextStar = start() + ticks(FIRST_STAR);
+        if (world.tick >= nextStar) {
+          nextStar = world.tick + ticks(STAR_EVERY);
+          const lying = world.pickups.filter((p) => p.kind === 'star').length;
+          if (lying < MAX_ON_GROUND) world.dropPickup('star', center.x, center.y, 1.8);
+        }
+
+        const blue = count(0);
+        const red = count(1);
+        const leader = blue === red ? -1 : blue > red ? 0 : 1;
+        const best = Math.max(blue, red);
+
+        if (leader >= 0 && best >= GOAL) {
+          if (hold?.team !== leader) hold = { team: leader, until: world.tick + ticks(HOLD) };
+          if (world.tick >= hold.until) result = { winner: leader };
+        } else {
+          hold = null;
+        }
+
+        const played = world.tick - start();
+        if (!result && !hold && played >= ticks(TIME)) {
+          if (leader >= 0) result = { winner: leader };
+          else if (played >= ticks(TIME + OVERTIME)) result = { winner: -1 };
+        }
+      },
+
+      onKnockout(victim) {
+        for (let i = 0; i < victim.carry; i++) world.dropPickup('star', victim.x, victim.y, 1.7);
+        victim.carry = 0;
+      },
+
+      state: () => ({
+        time: timeLeft(),
+        score: [count(0), count(1)],
+        ...(hold && { countdown: { team: hold.team, seconds: Math.ceil((hold.until - world.tick) / ticks(1)) } }),
+      }),
+
+      objective(f: Fighter) {
+        const home = world.map.teamSpawns[f.team][0] ?? center;
+        // We are winning: whoever carries many stars stays back.
+        if (hold?.team === f.team && f.carry >= 3) {
+          return { x: (center.x + home.x) / 2, y: center.y + (home.y - center.y) * 0.75, rank: 'critical' };
+        }
+        // They are winning: go after the one with the most stars.
+        if (hold && hold.team !== f.team) {
+          const carriers = world.fighters.filter((o) => o.team === hold?.team && o.alive && o.carry > 0);
+          const richest = carriers.sort((a, b) => b.carry - a.carry)[0];
+          if (richest) return { x: richest.x, y: richest.y, rank: 'important' };
+        }
+        let best: { x: number; y: number } | null = null;
+        let bestDistance = 12;
+        for (const p of world.pickups) {
+          const d = distance(f.x, f.y, p.x, p.y);
+          if (p.kind === 'star' && d < bestDistance) {
+            best = p;
+            bestDistance = d;
+          }
+        }
+        if (best) return { x: best.x, y: best.y, rank: bestDistance < 5 ? 'important' : 'idle' };
+        // Wait around the fountain, each a little to the side.
+        const side = (f.id % 3) - 1;
+        return { x: center.x + side * 3.5, y: center.y + (f.team === 0 ? 2.5 : -2.5), rank: 'idle' };
+      },
+    };
+  },
+};

@@ -1,0 +1,74 @@
+import type { Fighter, Fire } from '../sim/fighter.ts';
+import type { Point } from '../maps/types.ts';
+import type { World } from '../sim/world.ts';
+
+export type ModeId = 'starGrab' | 'football' | 'knockout' | 'showdown';
+
+/** What the scoreboard at the top of the screen shows. Sent to players when it changes. */
+export interface ModeState {
+  /** Seconds left, or -1 when there is no clock. */
+  time: number;
+  /** Points of [blue, red]. In a match without teams: [players still in, players at the start]. */
+  score: [number, number];
+  /** Seconds left on a winning countdown, and which team it belongs to. */
+  countdown?: { team: number; seconds: number };
+  /** The area that is still safe: left, top, right, bottom. */
+  safe?: [number, number, number, number];
+}
+
+export interface ModeResult {
+  /** The winning team, or -1 for a draw. Without teams every player is their own team. */
+  winner: number;
+  /** Final place of every fighter id (1 is best), for modes without teams. */
+  places?: Record<number, number>;
+}
+
+/** The rules of one running match. */
+export interface ModeRules {
+  /** Runs once per game step. */
+  step(): void;
+  onKnockout?(victim: Fighter, by: Fighter | null): void;
+  state(): ModeState;
+  /** Set as soon as the match is decided. */
+  result: ModeResult | null;
+  /** Where a computer player should go. */
+  objective(fighter: Fighter): Objective | null;
+  /** How close an enemy has to be before computer players go after them. Default 11 tiles. */
+  fightRange?(): number;
+
+  // Only for modes with a ball:
+  ball?: Ball;
+  /** The fighter with the ball pressed attack or super. */
+  kick?(fighter: Fighter, fire: Fire): void;
+  /** Something made the fighter lose the ball. */
+  dropBall?(fighter: Fighter): void;
+}
+
+export interface Objective extends Point {
+  /**
+   * How much it matters to a computer player:
+   *   'idle'       go there when there is nobody to fight
+   *   'important'  do this instead of chasing enemies
+   *   'critical'   do this even when almost knocked out
+   */
+  rank: 'idle' | 'important' | 'critical';
+}
+
+export interface Ball {
+  x: number;
+  y: number;
+  /** The fighter running with it, or -1. */
+  holder: number;
+}
+
+export interface ModeDef {
+  id: ModeId;
+  name: string;
+  /** One line that tells a new player how to win. */
+  goal: string;
+  /** Two teams, or everyone for themselves. */
+  teams: boolean;
+  /** Seconds until a knocked out player is back. `null` means they are out. */
+  respawn: number | null;
+  create(world: World): ModeRules;
+}

@@ -1,0 +1,32 @@
+{
+  "name": "itzikstars",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ItzikStars - a top-down arena brawler to play with friends, on the web and on Android",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch-path=server --watch-path=shared server/index.ts --dev",
+    "build": "vite build",
+    "start": "node server/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource/lilita-one": "5.3.1",
+    "@fontsource/rubik": "5.3.1",
+    "@types/node": "24.19.5",
+    "@types/three": "0.188.0",
+    "@types/ws": "8.18.2",
+    "three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}
