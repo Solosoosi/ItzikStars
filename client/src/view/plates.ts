@@ -170,6 +170,14 @@ export class Plates {
     plate.move(at.x, at.y);
   }
 
+  /** The same for one of many plates that stand still: those outside the screen cost nothing. */
+  placeFixed(plate: Plate, x: number, height: number, y: number): void {
+    const at = this.stage.toScreen(x, height, y);
+    const inside = this.stage.isInside(at, 60);
+    plate.show(inside);
+    if (inside) plate.move(at.x, at.y);
+  }
+
   number(x: number, y: number, text: string, kind: NumberKind): void {
     if (this.popped.length > 24) return;
     const node = el('div', { class: `number ${kind}` }, el('span', { text }));

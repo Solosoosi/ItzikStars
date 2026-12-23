@@ -39,6 +39,10 @@ export interface ModeRules {
   objective(fighter: Fighter): Objective | null;
   /** How close an enemy has to be before computer players go after them. Default 11 tiles. */
   fightRange?(): number;
+  /** How brave computer players are right now: 1 is normal, 0.5 only fights when twice as strong. */
+  nerve?(fighter: Fighter): number;
+  /** False where the storm is, or will be soon. `margin` keeps some more tiles away from it. */
+  isSafe?(x: number, y: number, margin: number): boolean;
 
   // Only for modes with a ball:
   ball?: Ball;
@@ -56,6 +60,8 @@ export interface Objective extends Point {
    *   'critical'   do this even when almost knocked out
    */
   rank: 'idle' | 'important' | 'critical';
+  /** Being this close is enough, in tiles. Leave out to go to the very spot. */
+  within?: number;
 }
 
 export interface Ball {

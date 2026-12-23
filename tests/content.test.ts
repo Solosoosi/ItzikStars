@@ -10,7 +10,7 @@ import { withStar } from '../shared/kit.ts';
 import { BODY_RADIUS } from '../shared/config.ts';
 import { MAPS, mapsFor } from '../shared/maps/index.ts';
 import { MODES } from '../shared/modes/index.ts';
-import { distancesTo } from '../shared/sim/bots.ts';
+import { distancesTo } from '../shared/sim/paths.ts';
 import { Grid } from '../shared/sim/grid.ts';
 
 /** Damage when everything hits one enemy. */

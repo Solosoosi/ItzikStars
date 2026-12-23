@@ -46,6 +46,10 @@ export const knockout: ModeDef = {
       }),
 
       objective(f) {
+        // Nobody goes in alone: stay close to the person in the team, or to the others.
+        const mates = world.fighters.filter((o) => o !== f && o.alive && o.team === f.team);
+        const friend = mates.find((o) => !o.bot) ?? mates[0];
+        if (friend && (!friend.bot || friend.id < f.id) && distance(f.x, f.y, friend.x, friend.y) > 6) return { x: friend.x, y: friend.y, rank: 'idle', within: 2.5 };
         let best = null;
         let bestDistance = Infinity;
         for (const enemy of world.fighters) {

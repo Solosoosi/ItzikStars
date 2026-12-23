@@ -23,6 +23,8 @@
   pointer-events: none;
 }
 
+.plates { isolation: isolate; }
+
 .hud button {
   pointer-events: auto;
 }
@@ -143,9 +145,11 @@
 .plate.box,
 .plate.helper { width: 3.4em; }
 .plate.box .fill { background: linear-gradient(#d9c2ff 0 38%, #a77bff 38%); }
-.plate.box .bar,
+/* There are many boxes, and names matter more. */
+.plate.box { z-index: -1; }
+.plate.box .bar { height: 0.9em; }
+.plate.box .bar b { font-size: 0.76em; }
 .plate.helper .bar { height: 0.72em; }
-.plate.box .bar b,
 .plate.helper .bar b { display: none; }
 
 .badges {

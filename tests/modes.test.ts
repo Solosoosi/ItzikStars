@@ -149,6 +149,36 @@ test('Duos: you come back while your partner is in, and the team shares one plac
   expect(world.rules.result).toEqual({ winner: c.team, places: { [a.id]: 3, [a2.id]: 3, [b.id]: 2, [b2.id]: 2, [c.id]: 1, [c2.id]: 1 } });
 });
 
+test('a power cube makes the whole team stronger, also whoever is waiting to come back', () => {
+  const match = start('trios', 12, 4);
+  const { world } = match;
+  const [a, b] = world.fighters;
+  const [, a2, a3] = world.fighters.filter((f) => f.team === a.team);
+  world.hurt(a3, 99999, b, false);
+  const [hp, drops] = [a2.maxHp, world.pickups.length];
+  world.pickups = [];
+  world.dropPickup('power', a.x, a.y, 0);
+  pass(match, 0.6);
+  expect(drops, 'one is left behind by whoever is out').toBe(1);
+  expect(world.pickups).toHaveLength(0);
+  expect([a, a2, a3, b].map((f) => f.power)).toEqual([1, 1, 1, 0]);
+  expect(a2.maxHp).toBe(hp + POWER_HP);
+  expect(a2.hp).toBe(a2.maxHp);
+  pass(match, 15);
+  expect(a3.alive).toBe(true);
+  expect(a3.power).toBe(1);
+  expect(a3.hp).toBe(a3.def.hp + POWER_HP);
+});
+
+test('alone, a power cube is only for the one who takes it', () => {
+  const match = start('showdown', 4);
+  const { world } = match;
+  const [a] = world.fighters;
+  world.dropPickup('power', a.x, a.y, 0);
+  pass(match, 0.6);
+  expect(world.fighters.map((f) => f.power)).toEqual([1, 0, 0, 0]);
+});
+
 test('small teams fill up one after the other, and nobody is left without a place', () => {
   const inbox: ServerMessage[] = [];
   const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'trios' }, random: () => 0.4 });

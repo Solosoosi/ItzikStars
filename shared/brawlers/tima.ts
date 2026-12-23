@@ -16,7 +16,7 @@ export const tima: BrawlerDef = {
     name: 'Tank Fist',
     description: 'One punch as heavy as a tank. It sends you flying backwards.',
     cooldown: 0.55,
-    damage: 1230,
+    damage: 1550,
     range: 2.9,
     angle: 80,
     effects: { knockback: 0.9 },

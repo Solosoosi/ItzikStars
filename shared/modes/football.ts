@@ -179,22 +179,27 @@ export const football: ModeDef = {
       objective(f) {
         const target = goalMiddle(1 - f.team);
         if (f.hasBall) return { ...target, rank: 'critical' };
+        const own = goalMiddle(f.team);
         const carrier = holder();
         const mates = world.fighters.filter((o) => o.team === f.team && o.alive);
-        const byDistance = [...mates].sort(
-          (a, b) => distance(a.x, a.y, ball.x, ball.y) - distance(b.x, b.y, ball.x, ball.y),
-        );
+        /** My place in the team, sorted by how close everybody is to a spot. */
+        const order = (x: number, y: number) =>
+          mates.filter((o) => o !== f && distance(o.x, o.y, x, y) < distance(f.x, f.y, x, y)).length;
+        /** The last one of a full team watches the goal, on the line between it and the ball. */
+        const keeper = mates.length > 2 && order(own.x, own.y) === 0;
+        const guard = (share: number) => ({ x: own.x + (ball.x - own.x) * share, y: own.y + (ball.y - own.y) * share });
         if (!carrier) {
-          // The two closest go for the ball, the others keep an eye on the goal.
-          if (byDistance.indexOf(f) < 2) return { x: ball.x, y: ball.y, rank: 'important' };
-          const own = goalMiddle(f.team);
-          return { x: (ball.x + own.x) / 2, y: (ball.y + own.y) / 2, rank: 'idle' };
+          if (order(ball.x, ball.y) < (keeper ? 1 : 2)) return { x: ball.x, y: ball.y, rank: 'important' };
+          return { ...guard(0.5), rank: 'idle' };
         }
         if (carrier.team === f.team) {
-          // Run ahead of a teammate, a little to the side.
-          const heading = toRad(headingTo(carrier.x, carrier.y, target.x, target.y) + (f.id % 2 ? 50 : -50));
+          if (keeper) return { ...guard(0.6), rank: 'idle' };
+          // Run ahead of a teammate, a little to the side, where a pass can reach them.
+          const heading = toRad(headingTo(carrier.x, carrier.y, target.x, target.y) + (f.id % 2 ? 40 : -40));
           return { x: carrier.x + Math.cos(heading) * 4, y: carrier.y + Math.sin(heading) * 4, rank: 'idle' };
         }
+        // They have it: one stays between the ball and the goal, the others go after it.
+        if (order(own.x, own.y) === 0) return { ...guard(0.35), rank: distance(ball.x, ball.y, own.x, own.y) < 9 ? 'important' : 'idle' };
         return { x: carrier.x, y: carrier.y, rank: 'idle' };
       },
     };

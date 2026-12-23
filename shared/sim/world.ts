@@ -71,8 +71,10 @@ export interface Structure {
 
 export type Unit = Fighter | Structure;
 
-interface FlyingBullet {
+export interface FlyingBullet {
   id: number;
+  /** The step in which it was shot. */
+  born: number;
   owner: Fighter;
   src: Source;
   spec: BulletSpec;
@@ -89,7 +91,8 @@ interface FlyingBullet {
   stopped: boolean;
 }
 
-interface Lob {
+export interface Lob {
+  id: number;
   owner: Fighter;
   src: Source;
   spec: ThrowAbility;
@@ -155,8 +158,9 @@ export class World {
   private readonly soloSpots: Point[];
   /** One corner of the map for every small team. */
   private readonly corners: Point[];
-  private bullets: FlyingBullet[] = [];
-  private lobs: Lob[] = [];
+  /** Everything that flies right now, straight or in a high arc. */
+  bullets: FlyingBullet[] = [];
+  lobs: Lob[] = [];
   private scheduled: Scheduled[] = [];
   private nextId = 100;
 
@@ -513,9 +517,6 @@ export class World {
     f.dance = null;
     f.doubleUntil = 0;
     f.respawnAt = -1;
-    // The power cubes stayed where they fell.
-    f.maxHp -= f.power * POWER_HP;
-    f.power = 0;
     f.hp = f.maxHp;
     f.shield = f.maxShield;
     f.nextDodge = 0;
@@ -568,6 +569,7 @@ export class World {
     this.events.push({ t: 'hit', id: target.id, n: amount, by: by?.id ?? -1 });
     if (by && by !== target) {
       if (target.kind === 'fighter') by.stats.damage += dealt;
+      by.foe = { unit: target, at: this.tick };
       if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (1 + by.edge.charge)) / by.def.super.charge);
     }
     if (target.hp <= 0) this.knockOut(target, by === target ? null : by);
@@ -737,6 +739,9 @@ export class World {
     }
     this.events.push({ t: 'ko', id: target.id, by: by?.id ?? -1 });
     this.rules.onKnockout?.(target, by);
+    // The power cubes stay where they fell.
+    target.maxHp -= target.power * POWER_HP;
+    target.power = 0;
   }
 
   // ------------------------------------------------------ bullets and throws
@@ -746,6 +751,7 @@ export class World {
     const heading = toRad(angle);
     const bullet: FlyingBullet = {
       id: this.newId(),
+      born: this.tick,
       owner,
       src,
       spec,
@@ -843,10 +849,11 @@ export class World {
   throwAt(owner: Fighter, src: Source, spec: ThrowAbility, x: number, y: number): void {
     const away = distance(owner.x, owner.y, x, y);
     const flight = ticks(Math.max(0.4, 0.25 + away / (spec.speed ?? 9)));
-    this.lobs.push({ owner, src, spec, x, y, lands: this.tick + flight });
+    const id = this.newId();
+    this.lobs.push({ id, owner, src, spec, x, y, lands: this.tick + flight });
     this.events.push({
       t: 'lob',
-      id: this.newId(),
+      id,
       by: owner.id,
       src,
       x: round(owner.x),
@@ -1048,6 +1055,18 @@ export class World {
     this.version.pickups++;
   }
 
+  /** A power cube makes the whole team stronger, also those who are waiting to come back. */
+  private empower(team: number): void {
+    for (const f of this.fighters) {
+      if (f.team !== team || (!f.alive && f.respawnAt < 0)) continue;
+      f.power++;
+      f.maxHp += POWER_HP;
+      if (!f.alive) continue;
+      f.hp += POWER_HP;
+      this.events.push({ t: 'pick', id: f.id, k: 'power' });
+    }
+  }
+
   private collectPickups(): void {
     if (this.pickups.length === 0 || this.rules.result) return;
     const left = this.pickups.filter((p) => {
@@ -1063,13 +1082,10 @@ export class World {
         }
       }
       if (!taker) return true;
-      if (p.kind === 'star') taker.carry++;
-      else {
-        taker.power++;
-        taker.maxHp += POWER_HP;
-        taker.hp += POWER_HP;
-      }
-      this.events.push({ t: 'pick', id: taker.id, k: p.kind });
+      if (p.kind === 'star') {
+        taker.carry++;
+        this.events.push({ t: 'pick', id: taker.id, k: 'star' });
+      } else this.empower(taker.team);
       return false;
     });
     if (left.length !== this.pickups.length) {

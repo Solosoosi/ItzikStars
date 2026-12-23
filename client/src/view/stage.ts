@@ -266,6 +266,11 @@ export class Stage {
     return { x: (this.point.x * 0.5 + 0.5) * this.screen.width, y: (0.5 - this.point.y * 0.5) * this.screen.height };
   }
 
+  /** Is this pixel on the screen, or at most `margin` pixels next to it? */
+  isInside(at: { x: number; y: number }, margin: number): boolean {
+    return at.x > -margin && at.y > -margin && at.x < this.screen.width + margin && at.y < this.screen.height + margin;
+  }
+
   private readonly ray = new Raycaster();
   private readonly floor = new Plane(new Vector3(0, 1, 0), -0.4);
 

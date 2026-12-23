@@ -337,7 +337,6 @@ export class Game {
       thing.wire = wire;
       thing.track.push(step, x / 100, y / 100, facing);
       thing.plate.set({ hp, maxHp });
-      thing.plate.show(kind > 0 || hp < maxHp);
     }
   }
 
@@ -1141,7 +1140,8 @@ export class Game {
     }
     for (const { plate, track, wire, body } of this.things.values()) {
       const spot = track.newest;
-      if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
+      if (spot && wire[1] === 0) this.plates.placeFixed(plate, spot.x, 1.4, spot.y);
+      else if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
     }
   }
 

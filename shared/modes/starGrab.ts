@@ -78,11 +78,16 @@ export const starGrab: ModeDef = {
         ...(hold && { countdown: { team: hold.team, seconds: Math.ceil((hold.until - world.tick) / ticks(1)) } }),
       }),
 
+      // With the stars to win, nobody has to prove anything.
+      nerve: (f) => (hold?.team === f.team ? 0.75 : 1),
+
       objective(f: Fighter) {
         const home = world.map.teamSpawns[f.team][0] ?? center;
-        // We are winning: whoever carries many stars stays back.
-        if (hold?.team === f.team && f.carry >= 3) {
-          return { x: (center.x + home.x) / 2, y: center.y + (home.y - center.y) * 0.75, rank: 'critical' };
+        const side = (f.id % 3) - 1;
+        if (hold?.team === f.team) {
+          // We are winning: whoever carries many stars stays back, and the others stand in front of them.
+          if (f.carry >= 3) return { x: (center.x + home.x) / 2, y: center.y + (home.y - center.y) * 0.75, rank: 'critical' };
+          return { x: center.x + side * 3.5, y: center.y + (home.y - center.y) * 0.45, rank: 'idle' };
         }
         // They are winning: go after the one with the most stars.
         if (hold && hold.team !== f.team) {
@@ -90,18 +95,19 @@ export const starGrab: ModeDef = {
           const richest = carriers.sort((a, b) => b.carry - a.carry)[0];
           if (richest) return { x: richest.x, y: richest.y, rank: 'important' };
         }
+        const mates = world.fighters.filter((o) => o !== f && o.alive && o.team === f.team);
         let best: { x: number; y: number } | null = null;
         let bestDistance = 12;
         for (const p of world.pickups) {
           const d = distance(f.x, f.y, p.x, p.y);
-          if (p.kind === 'star' && d < bestDistance) {
-            best = p;
-            bestDistance = d;
-          }
+          if (p.kind !== 'star' || d >= bestDistance) continue;
+          // One of us is enough for one star.
+          if (mates.some((o) => distance(o.x, o.y, p.x, p.y) < d - 0.5)) continue;
+          best = p;
+          bestDistance = d;
         }
         if (best) return { x: best.x, y: best.y, rank: bestDistance < 5 ? 'important' : 'idle' };
         // Wait around the fountain, each a little to the side.
-        const side = (f.id % 3) - 1;
         return { x: center.x + side * 3.5, y: center.y + (f.team === 0 ? 2.5 : -2.5), rank: 'idle' };
       },
     };

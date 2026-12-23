@@ -1,6 +1,7 @@
 import type { Ability, BrawlerDef, DashAbility, HitEffects, Perk } from '../brawlers/types.ts';
 import { HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
 import { type Kit, perksOf, withStar } from '../kit.ts';
+import type { Unit } from './world.ts';
 
 /** 0 is the normal attack, 1 is the super. */
 export type Slot = 0 | 1;
@@ -125,6 +126,8 @@ export interface Fighter {
   /** `next` is the step of the next beat. */
   dance: { every: number; damage: number; radius: number; effects?: HitEffects; slot: Part; until: number; next: number } | null;
   motion: Motion | null;
+  /** Who they are after, and since when. Computer players help their team with that. */
+  foe: { unit: Unit; at: number } | null;
   lastHurt: number;
   lastAttack: number;
   nextRegen: number;
@@ -182,6 +185,7 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     ride: null,
     dance: null,
     motion: null,
+    foe: null,
     lastHurt: -9999,
     lastAttack: -9999,
     nextRegen: 0,
