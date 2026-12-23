@@ -7,7 +7,7 @@ export const odex: BrawlerDef = {
   title: 'The parkour kid',
   role: 'Assassin',
   color: '#3f7fd6',
-  hp: 4900,
+  hp: 4800,
   speed: 'very fast',
   reload: 1.9,
   attack: {

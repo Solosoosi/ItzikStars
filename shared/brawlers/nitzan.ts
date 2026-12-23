@@ -7,21 +7,20 @@ export const nitzan: BrawlerDef = {
   title: 'Never misses a protest',
   role: 'Fighter',
   color: '#2f7bff',
-  hp: 5000,
+  hp: 5100,
   speed: 'normal',
   reload: 1.5,
   attack: {
     kind: 'shoot',
     name: 'Waves of Democracy',
-    description: 'Three loud waves out of the megaphone. They go through everyone.',
+    description: 'Three loud waves out of the megaphone, one after the other.',
     shout: 'De-mo-cra-cy!',
-    damage: 420,
+    damage: 480,
     bursts: 3,
     burstDelay: 0.14,
     range: 5.6,
     speed: 11,
     size: 0.45,
-    pierce: true,
     look: { shape: 'wave', color: '#2f7bff', others: [{ shape: 'wave', color: '#ffffff' }] },
   },
   super: {
@@ -70,7 +69,7 @@ export const nitzan: BrawlerDef = {
   hebrew: {
     name: 'ניצן',
     title: 'השמאלני הקפלניסט',
-    attack: { name: 'גלי דמוקרטיה', description: 'שלושה גלים חזקים מהמגפון, שעוברים דרך כולם.', shout: 'דֶ-מוֹ-קְרַטְ-יָה!' },
+    attack: { name: 'גלי דמוקרטיה', description: 'שלושה גלים חזקים מהמגפון, אחד אחרי השני.', shout: 'דֶ-מוֹ-קְרַטְ-יָה!' },
     super: { name: 'טינופת ימנית', description: 'צועק במגפון, וכל מי שמסביב עף רחוק אחורה וחוטף נזק.', shout: 'טינופת ימנית!' },
   },
 };

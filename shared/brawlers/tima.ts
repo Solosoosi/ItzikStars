@@ -7,7 +7,7 @@ export const tima: BrawlerDef = {
   title: 'The tank',
   role: 'Tank',
   color: '#6f8f4a',
-  hp: 7800,
+  hp: 7700,
   size: 1.15,
   speed: 'fast',
   reload: 1.5,

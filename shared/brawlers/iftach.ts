@@ -7,19 +7,18 @@ export const iftach: BrawlerDef = {
   title: 'The cart',
   role: 'Tank',
   color: '#3bb3a4',
-  hp: 6600,
+  hp: 7000,
   speed: 'normal',
-  reload: 1.5,
+  reload: 1.25,
   attack: {
     kind: 'shoot',
     name: 'Roll Out the Barrel',
-    description: 'Rolls a big barrel over everyone in the way.',
+    description: 'Rolls a big, heavy barrel at the first one who stands in the way.',
     cooldown: 0.5,
-    damage: 1120,
+    damage: 1210,
     range: 5.6,
-    speed: 8.5,
+    speed: 10,
     size: 0.44,
-    pierce: true,
     look: { shape: 'barrel', color: '#a8672f' },
   },
   super: {
@@ -62,7 +61,7 @@ export const iftach: BrawlerDef = {
   hebrew: {
     name: 'יפתח',
     title: 'העגלה',
-    attack: { name: 'חבית מתגלגלת', description: 'מגלגל חבית גדולה על כל מי שבדרך.' },
+    attack: { name: 'חבית מתגלגלת', description: 'מגלגל חבית גדולה וכבדה על הראשון שעומד בדרך.' },
     super: { name: 'כרכרה', description: 'הופך לכרכרה. מי שנדרס חוטף נזק ועף הצידה.' },
   },
 };

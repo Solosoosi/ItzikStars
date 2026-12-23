@@ -7,19 +7,18 @@ export const amon: BrawlerDef = {
   title: 'The aura farmer',
   role: 'Fighter',
   color: '#8b5cf6',
-  hp: 5700,
+  hp: 6000,
   speed: 'normal',
-  reload: 1.5,
+  reload: 1.35,
   attack: {
     kind: 'shoot',
     name: 'Joy of Life',
-    description: 'A smiling sun that goes through everyone. Some of the joy comes back as health.',
-    damage: 1050,
+    description: 'Throws a smiling sun at you. Some of the joy comes back to him as health.',
+    damage: 1130,
     range: 5.8,
     speed: 10.5,
     size: 0.4,
-    pierce: true,
-    effects: { lifesteal: 0.15 },
+    effects: { lifesteal: 0.2 },
     look: { shape: 'sunshine', color: '#ffc928' },
   },
   super: {
@@ -65,7 +64,7 @@ export const amon: BrawlerDef = {
   hebrew: {
     name: 'אמון',
     title: 'האאורה פארמר',
-    attack: { name: 'שמחת חיים', description: 'שמש מחייכת שעוברת דרך כולם. חלק מהשמחה חוזר אליו בתור חיים.' },
+    attack: { name: 'שמחת חיים', description: 'זורק עליך שמש מחייכת. חלק מהשמחה חוזר אליו בתור חיים.' },
     super: { name: 'מים סודיים', description: 'שותה בקבוק מים שלם. 7 שניות של יותר נזק, מהירות וקצב ירי.' },
   },
 };
