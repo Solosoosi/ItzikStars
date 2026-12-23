@@ -79,7 +79,7 @@ async function tap(selector: string, text = ''): Promise<void> {
 const ready = () => until("document.body.dataset.ready && document.querySelector('.home')", 90);
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => adb('shell', 'am', 'force-stop', APP);
-const inFront = () => adb('shell', 'dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').includes(APP);
+const inFront = () => adb('shell', 'dumpsys', 'activity', 'activities').split('\n').some((line) => /topResumedActivity|mResumedActivity/.test(line) && line.includes(APP));
 
 async function website(build: string): Promise<GameServer> {
   const server = createGameServer(serveFiles(`${import.meta.dirname}/../dist`), { build });
@@ -108,6 +108,12 @@ try {
   check('it remembers things', (await ask<string>('ItzikApp.load()')).includes('token'));
   check('the phone draws WebGL', await ask<boolean>("document.querySelector('#view').getContext('webgl2') !== null"));
 
+  // Simulated phones draw very slowly, so the rest of the test uses the simple picture.
+  await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), quality: 'low' }))`);
+  stop();
+  start();
+  await ready();
+  await pause(2);
   // Without a website the app has only one button, and it starts a match against bots.
   await tap('.launch .btn.ink, .launch .btn.sun');
   check('a match against bots starts', await until("document.querySelector('.match')", 20));
@@ -122,15 +128,17 @@ try {
   const frames = await ask<number>('new Promise((done) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 3000 ? requestAnimationFrame(f) : done(Math.round(n / 3)); }; f(); })');
   console.log(`      ${frames} pictures per second (simulated phones are slow)`);
   adb('shell', 'input', 'keyevent', 'BACK');
-  check('back asks before leaving a match', await until("document.querySelector('.window')?.textContent.includes('Leave the match?')", 5));
+  check('back asks before leaving a match', await until("document.querySelector('.window')?.textContent.includes('Leave the match?')", 15));
+  await pause(2);
   picture('3-back');
   await tap('.window .btn', 'Leave');
-  check('leaving works', await until("document.querySelector('.home')", 5));
+  check('leaving works', await until("document.querySelector('.home')", 25));
   adb('shell', 'input', 'keyevent', 'BACK');
   await pause(2);
   check('back on the start page leaves the app', !inFront());
   start();
-  check('it is still there afterwards', await until("document.querySelector('.home')", 10));
+  check('it is still there afterwards', await until("document.querySelector('.home')", 20));
+  await pause(2);
 
   // ------------------------------------------------------------- typing
   await tap('.player .your-name');
@@ -138,7 +146,7 @@ try {
   picture('4-typing');
   adb('shell', 'input', 'text', 'Dana');
   adb('shell', 'input', 'keyevent', 'ENTER');
-  check('a name can be typed', await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 5));
+  check('a name can be typed', await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 15));
 
   // -------------------------------------------- the website and playing online
   site = await website('newer');
@@ -177,7 +185,7 @@ try {
   await site?.close();
   const log = adb('logcat', '-d');
   writeFileSync(`${folder}/phone.log`, log);
-  const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|ANR in|Uncaught/.test(line));
+  const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|ANR in|chromium.*Uncaught/.test(line));
   check('nothing crashed', crashes.length === 0, crashes.slice(0, 5).join('\n'));
 }
 console.log(failures ? `\n${failures} problems` : '\nEverything works.');

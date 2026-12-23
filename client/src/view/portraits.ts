@@ -50,7 +50,7 @@ export class Portraits {
   }
 
   private pose(def: BrawlerDef): Character {
-    const character = new Character(def, { outline: 0.016, fine: true });
+    const character = new Character(def, { outline: 0.016 });
     character.face((72 * Math.PI) / 180);
     character.update(0.001, { speed: 0, heading: (72 * Math.PI) / 180 });
     return character;
