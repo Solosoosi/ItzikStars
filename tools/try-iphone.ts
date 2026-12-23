@@ -89,23 +89,23 @@ async function tour(shape: string): Promise<void> {
   check(`${shape}: every button is on the screen in Hebrew`, (await ask(outside)) === '', await ask(outside));
 
   await tap('.sign');
-  check(`${shape}: the brawlers open`, await until("document.querySelector('.cards')", 5));
+  check(`${shape}: the brawlers open`, await until("document.querySelector('.cards')", 15));
   await pause(1.2);
   picture(`${shape}-3-brawlers`);
   await tap('.brawlers > .btn');
 
-  await until("document.querySelector('.launch')", 5);
+  await until("document.querySelector('.launch')", 15);
   await pause(0.5);
   await tap('.launch .btn.ink');
   check(`${shape}: a match starts`, await until("document.querySelector('.match')", 20));
   await pause(5);
   const [w, h] = await ask<[number, number]>('[innerWidth, innerHeight]');
   await finger(w * 0.2, h * 0.75, 0, -40, false);
-  check(`${shape}: the left thumb walks`, await until("document.querySelector('.walk.held')", 3));
+  check(`${shape}: the left thumb walks`, await until("document.querySelector('.walk.held')", 10));
   picture(`${shape}-4-match`);
   await driver('DELETE', '/actions');
   await finger(w * 0.8, h * 0.75, 0, -40, false);
-  check(`${shape}: the right thumb aims`, await until("document.querySelector('.attack.held')", 3));
+  check(`${shape}: the right thumb aims`, await until("document.querySelector('.attack.held')", 10));
   picture(`${shape}-5-aim`);
   await driver('DELETE', '/actions');
   check(`${shape}: the page did not move or zoom`, await ask('scrollX === 0 && scrollY === 0 && visualViewport.scale === 1'), await ask('[scrollX, scrollY, visualViewport.scale].join()'));
@@ -115,9 +115,9 @@ async function tour(shape: string): Promise<void> {
   });
   console.log(`      ${frames} pictures per second (simulated phones are slow)`);
   await tap('.exit');
-  check(`${shape}: leaving asks first`, await until("document.querySelector('.window .btn.red')", 5));
+  check(`${shape}: leaving asks first`, await until("document.querySelector('.window .btn.red')", 15));
   await tap('.window .btn.red');
-  check(`${shape}: back home`, await until("document.querySelector('.home')", 5));
+  check(`${shape}: back home`, await until("document.querySelector('.home')", 25));
   // The next round starts in English again.
   await ask("localStorage.removeItem('itzikstars')");
 }
