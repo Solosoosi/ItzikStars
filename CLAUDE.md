@@ -20,14 +20,14 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `shared/maps/index.ts`: maps drawn with letters. `types.ts` explains the letters
 - `shared/modes/*.ts`: rules for winning. `group` in `types.ts` makes many small teams, like Duos and Trios
 - `shared/sim/`: one step of the game world (30 per second), bots, abilities
-- `shared/room/`: rooms and matches, used by the server and in the browser. `host.ts` is a room on the device of the player who made it, with friends on direct lines. That is only used when `SERVER` in `shared/config.ts` is empty; now it names the free server at Render, which every push updates
+- `shared/room/`: rooms and matches, used by the server and in the browser. A room of friends stays open between matches, and everybody has to be ready (`play`). Friends who play together against others go to a public room as one team (`arena`) while their own room waits. `host.ts` is a room on the device of the player who made it, with friends on direct lines. That is only used when `SERVER` in `shared/config.ts` is empty; now it names the free server at Render, which every push updates
 - `client/src/net/`: `peers.ts` finds other devices (WebRTC, PeerJS meeting point), `hosting.ts` runs a room for them, `link.ts` talks to a server or a host
 - `shared/config.ts`: numbers for the whole game, the addresses of the website and the server, and the app download
 - `server/`: HTTP files, `/ws`, `/health`
 - `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
 - `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
 - `client/src/lang/`: Hebrew. `t('Play again')` says a text in the chosen language, `he.ts` has the Hebrew for it
-- `client/src/ui/`: menus. `client/src/stats.ts` counts your matches on the device, for the statistics page. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
+- `client/src/ui/`: menus. `party.ts` is a room of up to three friends on one stage, `lobby.ts` the list for more or for playing against each other. `client/src/stats.ts` counts your matches on the device, for the statistics page. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
 
 The place where the room runs decides everything: the server, or the `Host` of whoever made the room. Never let a guest decide damage, positions or wins.
 

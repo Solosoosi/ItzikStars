@@ -45,6 +45,8 @@ const lastStanding = (words: Pick<ModeDef, 'id' | 'name' | 'goal' | 'hebrew' | '
     const teams = new Set(world.fighters.map((f) => f.team)).size;
 
     return {
+      places,
+
       get result() {
         return result;
       },

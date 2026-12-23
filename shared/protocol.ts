@@ -21,6 +21,8 @@ export interface Setup {
   size: number;
   /** Computer players for the empty places. */
   bots: BotSetting;
+  /** Friends play together against other people, or against each other. */
+  against: 'others' | 'friends';
 }
 
 export type ClientMessage =
@@ -32,7 +34,12 @@ export type ClientMessage =
   | { t: 'leave' }
   | { t: 'me'; name?: string; brawler?: string; kit?: Kit; team?: number }
   | { t: 'setup'; setup: Partial<Setup> }
-  | { t: 'start' }
+  /** Ready for a match, or not any more. It starts when everybody in the room is. */
+  | { t: 'play'; on: boolean }
+  /** Out of the match and back to the room, which stays open. */
+  | { t: 'exit' }
+  /** The leader of the room sends somebody away. */
+  | { t: 'kick'; id: string }
   /** The arena is on the screen, so the countdown may begin. */
   | { t: 'ready' }
   | { t: 'in'; c: WireCommand[] }
@@ -47,6 +54,10 @@ export interface MemberView {
   brawler: string;
   team: number;
   online: boolean;
+  /** Pressed Play and waits for the others. */
+  ready: boolean;
+  /** Is in the match that runs right now. */
+  playing: boolean;
 }
 
 export interface RoomView {
@@ -60,6 +71,8 @@ export interface RoomView {
   members: MemberView[];
   /** Public rooms start by themselves after this many seconds. */
   startsIn?: number;
+  /** A room of friends is looking for others to play against. So many are there already, out of so many. */
+  found?: [people: number, places: number];
 }
 
 export interface PlayerView {
@@ -143,7 +156,7 @@ export interface Snapshot {
 }
 
 export interface ResultRow extends PlayerView {
-  /** Final place in modes without teams. */
+  /** Final place in modes without teams. 0 while they are still playing. */
   place: number;
   knockouts: number;
   deaths: number;
@@ -168,7 +181,7 @@ export type ServerMessage =
   | { t: 'welcome'; v: number; build?: string }
   | { t: 'room'; room: RoomView }
   /** You are not in a room any more. */
-  | { t: 'left' }
+  | { t: 'left'; kicked?: true }
   | { t: 'match'; match: MatchView }
   | Snapshot
   | { t: 'end'; results: MatchResults }

@@ -6,6 +6,7 @@ import type { App } from '../app.ts';
 import { ordinal, playerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { button, face, short } from './parts.ts';
+import { eagerFriends } from './party.ts';
 
 function row(app: App, results: MatchResults, player: ResultRow, teams: boolean): HTMLElement {
   const partner = !teams && player.id !== results.you && player.team === results.rows.find((r) => r.id === results.you)?.team;
@@ -13,7 +14,7 @@ function row(app: App, results: MatchResults, player: ResultRow, teams: boolean)
   return el(
     'li',
     { class: `score${player.id === results.you ? ' you' : partner ? ' partner' : ''}` },
-    !teams && el('b', { class: 'place', text: player.place }),
+    !teams && el('b', { class: 'place', text: player.place || '…' }),
     face(app, player.brawler),
     el('div', { class: 'who-is' }, nameOf(playerName(player)), star && el('small', { class: 'best' }, icon('star'), t('Star player'))),
     el('span', { class: 'stat', attrs: { title: t('Knockouts'), 'aria-label': t('{n} knockouts', { n: player.knockouts }) } }, icon('burst'), String(player.knockouts)),
@@ -45,10 +46,7 @@ export function resultsScreen(app: App): HTMLElement {
       return line;
     }));
 
-  const main =
-    room?.kind === 'friends'
-      ? button(t('Back to the room'), { icon: 'people', look: 'sun', big: true, tap: () => app.again() })
-      : button(t('Play again'), { icon: 'play', look: 'sun', big: true, tap: () => app.again() });
+  const friends = room?.kind === 'friends';
   return el(
     'main',
     { class: `results ${won ? 'won' : results.winner < 0 ? 'draw' : 'lost'}` },
@@ -67,9 +65,13 @@ export function resultsScreen(app: App): HTMLElement {
     el(
       'footer',
       {},
-      button(t('Home'), { icon: 'house', look: 'ink', tap: () => app.leaveRoom() }),
+      friends && eagerFriends(app, room),
+      // The room of your friends stays open. You leave it from there.
+      friends
+        ? button(t('Back to the room'), { icon: 'people', tap: () => app.go('lobby') })
+        : button(t('Home'), { icon: 'house', look: 'ink', tap: () => app.leaveRoom() }),
       room?.kind === 'solo' && button(t('Change'), { icon: 'gear', tap: () => app.go('lobby') }),
-      main,
+      button(t('Play again'), { icon: 'play', look: 'sun', big: true, tap: () => app.again() }),
     ),
   );
 }

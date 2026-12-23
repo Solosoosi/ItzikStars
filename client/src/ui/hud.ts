@@ -39,6 +39,8 @@ export class Hud {
   private readonly match: MatchView;
   private readonly portraits: Portraits;
   private readonly onHold: (mine: boolean) => void;
+  private readonly done: HTMLElement;
+  private readonly grow: HTMLElement;
   private lastHolder = -1;
   private lastBack = '';
   private watched: PlayerView | null = null;
@@ -47,6 +49,10 @@ export class Hud {
     match: MatchView;
     portraits: Portraits;
     leave: () => void;
+    /** Out for good, and enough seen. */
+    done: () => void;
+    /** Take the whole screen again. */
+    fill: () => void;
     emote: (index: number) => void;
     /** Big changes on the scoreboard also make a sound. */
     onHold: (mine: boolean) => void;
@@ -56,6 +62,7 @@ export class Hud {
     this.portraits = options.portraits;
     this.myTeam = match.players[match.you].team;
     this.onHold = options.onHold;
+    this.done = el('button', { class: 'btn sun', tap: options.done }, el('span', { text: t('Continue') }), icon('next', 'icon flip-me'));
     const mode = findMode(match.mode);
     const sign = SCORE_ICONS[match.mode] ?? 'star';
 
@@ -82,7 +89,8 @@ export class Hud {
         }),
       );
     }
-    this.signal.hidden = this.eyes.hidden = true;
+    this.grow = el('button', { class: 'round grow', tap: options.fill, attrs: { 'aria-label': t('Full screen') } }, icon('expand'));
+    this.signal.hidden = this.eyes.hidden = this.grow.hidden = true;
     this.node.append(
       this.alarm,
       board,
@@ -97,6 +105,7 @@ export class Hud {
         { class: 'round talk', tap: () => this.emotes.classList.toggle('open'), attrs: { 'aria-label': t('Send an emoji') } },
         icon('smile'),
       ),
+      this.grow,
       this.emotes,
       this.signal,
     );
@@ -196,12 +205,14 @@ export class Hud {
     this.back.replaceChildren(...(text ? [small && el('small', { text: small }), el('b', { text })].filter((part) => part !== '') : []));
   }
 
-  /** Shows who you are watching after you are out. */
-  watching(player: PlayerView | null): void {
-    if (player === this.watched) return;
-    this.watched = player;
-    this.eyes.hidden = !player;
-    this.eyes.replaceChildren(...(player ? [t('Watching'), this.person(player)] : []));
+  /** Shows who you are watching after you are out, and the way out when it may take a while. */
+  watching(player: PlayerView | null, wayOut = false): void {
+    if (player !== this.watched) {
+      this.watched = player;
+      this.eyes.hidden = !player;
+      this.eyes.replaceChildren(...(player ? [el('div', { class: 'eyes' }, t('Watching'), this.person(player)), this.done] : []));
+    }
+    this.done.hidden = !wayOut;
   }
 
   hurt(): void {
@@ -219,6 +230,10 @@ export class Hud {
     const rain = el('div', { class: 'code-rain', attrs: { 'aria-hidden': 'true' } }, ...drops);
     this.node.prepend(rain);
     window.setTimeout(() => rain.remove(), 1700);
+  }
+
+  offerScreen(show: boolean): void {
+    this.grow.hidden = !show;
   }
 
   online(ok: boolean): void {

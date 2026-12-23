@@ -71,6 +71,7 @@ const ICONS = {
   check: '<path d="M9.5 20.2 2 12.7l3-3 4.5 4.5L19 4.7l3 3z"/>',
   swap: '<path d="M7.5 3 2 8.5 7.5 14v-3.8H20V6.8H7.5zM16.5 10v3.8H4v3.4h12.5V21l5.5-5.5z"/>',
   expand: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>',
+  shrink: '<path d="M7 3h3v7H3V7h4zM14 3h3v4h4v3h-7zM3 14h7v7H7v-4H3zM14 14h7v3h-4v4h-3z"/>',
   heart: '<path d="M12 21.5 3.3 12.7a5.7 5.7 0 0 1 8.1-8l.6.6.6-.6a5.7 5.7 0 0 1 8.1 8z"/>',
   shoe: '<path d="M2 7.5c1.6 1.5 3.9 1.8 6 .5l5 5.3c1.2 1.2 3 1.9 5.3 2.1 2.4.2 3.7 1.5 3.7 3.6H2zM2 20.3h20V22H2z"/>',
   clock: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4ZM10.5 6h3v5.4l3.7 2.1-1.5 2.6-5.2-3z"/>',

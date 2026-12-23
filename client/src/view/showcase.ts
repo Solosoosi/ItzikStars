@@ -13,6 +13,7 @@ import {
   ShadowMaterial,
   Shape,
   ShapeGeometry,
+  Vector3,
 } from 'three';
 import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { Character } from './character.ts';
@@ -67,6 +68,10 @@ export class Showcase {
   private character: Character | null = null;
   private friends: Character[] = [];
   private mood: Mood = 'normal';
+  /** Keeps places for friends free, although nobody stands there yet. */
+  private wide = false;
+  /** Where the feet are, in pixels of the page. Signs with names hang there. */
+  private readonly spots = { beside: 0, feet: 0, 'feet-beside': 0 };
   private turn = RESTING;
   private wantedTurn = RESTING;
   /** 0 when a brawler just jumped onto the stage, 1 when they stand. */
@@ -99,9 +104,12 @@ export class Showcase {
     this.scene.add(this.backdrop, this.holder, this.plinth);
   }
 
-  /** Puts a brawler on the stage, and after a match their team next to them. */
-  show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = []): void {
+  /** Puts a brawler on the stage, and their team next to them. */
+  show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = [], wide = friends.length > 0): void {
     this.mood = mood;
+    this.wide = wide;
+    // Everybody gets floor to stand on.
+    this.plinth.scale.set(wide ? 2.05 : 1, 1, wide ? 1.6 : 1);
     this.stale = true;
     const same = friends.length === this.friends.length && friends.every((f, i) => f === this.friends[i].def);
     if (!same) {
@@ -114,8 +122,6 @@ export class Showcase {
         return character;
       });
       this.entry = 0;
-      // Everybody gets floor to stand on.
-      this.plinth.scale.set(friends.length ? 2.05 : 1, 1, friends.length ? 1.6 : 1);
     }
     if (this.character?.def === def) return;
     this.character?.dispose();
@@ -227,7 +233,7 @@ export class Showcase {
     camera.setViewOffset(box.width, box.height, -box.left, -box.top, width, height);
     const tall = character.height + 0.7;
     const half = Math.tan(MathUtils.degToRad(camera.fov) / 2);
-    const distance = Math.max(tall / 2 / half, (this.friends.length ? 1.85 : 1) / half / camera.aspect);
+    const distance = Math.max(tall / 2 / half, (this.wide ? 1.85 : 1) / half / camera.aspect);
     const middle = character.height / 2 - 0.08;
     camera.position.set(0, middle + distance * 0.17, distance);
     camera.lookAt(0, middle, 0);
@@ -241,5 +247,23 @@ export class Showcase {
     this.backdrop.scale.setScalar(tall * 1.15 * pop);
 
     renderer.render(this.scene, camera);
+    this.tellSpots(box);
+  }
+
+  /** The page hangs names under the feet: --beside from the middle, --feet and --feet-beside from the top of the box. */
+  private tellSpots(box: DOMRect): void {
+    const { width, height } = this.screen;
+    const at = (x: number, z: number) => {
+      const spot = new Vector3(x, 0, z).project(this.camera);
+      return { x: ((spot.x + 1) / 2) * width - box.left, y: ((1 - spot.y) / 2) * height - box.top };
+    };
+    const middle = at(0, 0.3);
+    const side = at(BESIDE[1].x, BESIDE[1].z + 0.3);
+    const now = { beside: side.x - box.width / 2, feet: middle.y, 'feet-beside': side.y };
+    for (const [name, pixels] of Object.entries(now) as [keyof typeof now, number][]) {
+      if (Math.abs(this.spots[name] - pixels) < 0.5) continue;
+      this.spots[name] = pixels;
+      document.documentElement.style.setProperty(`--${name}`, `${pixels.toFixed(1)}px`);
+    }
   }
 }

@@ -29,6 +29,7 @@ function readSetup(raw: unknown): Partial<Setup> | null {
   if (typeof raw.map === 'string' && findMap(raw.map)) setup.map = raw.map;
   if (isInt(raw.size, 1, 5)) setup.size = raw.size;
   if (['off', 'easy', 'normal', 'hard'].includes(raw.bots as string)) setup.bots = raw.bots as BotSetting;
+  if (raw.against === 'others' || raw.against === 'friends') setup.against = raw.against;
   return setup;
 }
 
@@ -81,8 +82,12 @@ export function readMessage(text: string): ClientMessage | null {
       const setup = readSetup(raw.setup);
       return setup && { t: 'setup', setup };
     }
-    case 'start':
-      return { t: 'start' };
+    case 'play':
+      return { t: 'play', on: raw.on !== false };
+    case 'exit':
+      return { t: 'exit' };
+    case 'kick':
+      return typeof raw.id === 'string' ? { t: 'kick', id: raw.id.slice(0, 40) } : null;
     case 'ready':
       return { t: 'ready' };
     case 'in': {

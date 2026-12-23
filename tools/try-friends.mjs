@@ -37,7 +37,7 @@ const until = (page, code, seconds, value) =>
     () => false,
   );
 const tap = (page, selector, text) => page.locator(selector, text ? { hasText: text } : {}).first().click();
-const people = (number) => [(n) => document.querySelectorAll('.lobby .seat:not(.free)').length === n, 30, number];
+const people = (number) => [(n) => document.querySelectorAll('.lobby .seat:not(.free), .lobby li.spot .who').length === n, 30, number];
 
 /** Everything that happened between the two, for when something fails. */
 const letters = [];
@@ -117,8 +117,11 @@ try {
   check('the one who made the room sees the friend', await until(dana, ...people(2)));
   await omer.screenshot({ path: `${folder}/1-room.png` });
 
-  await tap(dana, '.lobby .btn', 'Start');
   const inMatch = () => document.querySelector('.match');
+  await tap(dana, '.pad .btn', 'Ready!');
+  check('the friend sees who is ready', await until(omer, () => document.querySelector('.pad .note'), 10), await omer.locator('.pad').textContent());
+  check('nothing starts before everybody is ready', !(await omer.evaluate(inMatch)));
+  await tap(omer, '.pad .btn', 'Ready!');
   check('both are in the match', (await until(dana, inMatch, 20)) && (await until(omer, inMatch, 20)));
   await omer.waitForTimeout(4000);
   await omer.keyboard.down('w');
@@ -128,6 +131,11 @@ try {
 
   await omer.reload();
   check('after loading the page again the friend is back in the match', await until(omer, inMatch, 40));
+  await tap(dana, '.round.exit');
+  await tap(dana, '.window .btn', 'Leave');
+  check('whoever leaves the match is back in the same room', await until(dana, (n) => document.querySelector('.room-code bdi')?.textContent === n, 10, code));
+  check('and sees that the friend still plays', await until(dana, () => document.querySelector('.pad .note')?.textContent.includes('Omer'), 10));
+  await dana.screenshot({ path: `${folder}/3-back.png` });
   await dana.context().close();
   if (SERVER && letters.some((letter) => letter.endsWith(`opens a line to ${new URL(SERVER).host}`))) {
     console.log('      They played on the server.');

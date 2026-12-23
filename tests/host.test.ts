@@ -70,7 +70,7 @@ function pass(seconds: number, awake: TestWire[] = []): void {
 beforeEach(() => make());
 
 describe('a room on the device of a player', () => {
-  test('friends come in, only the owner starts, and everybody is in the same match', () => {
+  test('friends come in, and when everybody is ready they are in the same match', () => {
     const omer = friend('Omer');
     expect(omer.last('welcome')?.build).toBe('new');
     expect(omer.room?.members.map((m) => m.name)).toEqual(['Dana', 'Omer']);
@@ -79,9 +79,9 @@ describe('a room on the device of a player', () => {
     // The secret token of a friend must never be visible.
     expect(JSON.stringify(boss.all)).not.toContain('secret');
 
-    omer.say({ t: 'start' });
+    omer.say({ t: 'play', on: true });
     expect(boss.last('match')).toBeUndefined();
-    host.handle({ t: 'start' });
+    host.handle({ t: 'play', on: true });
     host.handle({ t: 'ready' });
     omer.say({ t: 'ready' });
     expect(boss.last('match')?.match.players).toEqual(omer.last('match')?.match.players);
@@ -94,7 +94,8 @@ describe('a room on the device of a player', () => {
 
   test('a friend who lost the connection gets the same place back', () => {
     const omer = friend('Omer');
-    host.handle({ t: 'start' });
+    omer.say({ t: 'play', on: true });
+    host.handle({ t: 'play', on: true });
     const { you } = omer.last('match')!.match;
     omer.close();
     expect(boss.room?.members[1].online).toBe(false);
@@ -149,7 +150,7 @@ describe('a room on the device of a player', () => {
   test('nonsense and strangers without a hello change nothing', () => {
     const wire = new TestWire();
     host.connect(wire);
-    for (const text of ['', '{', '[]', '{"t":"start"}', 'x'.repeat(9000)]) wire.say(text);
+    for (const text of ['', '{', '[]', '{"t":"play","on":true}', 'x'.repeat(9000)]) wire.say(text);
     wire.say({ t: 'setup', setup: { size: 5 } });
     expect(boss.room?.members).toHaveLength(1);
     expect(boss.room?.setup.size).toBe(2);

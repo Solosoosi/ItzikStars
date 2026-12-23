@@ -33,6 +33,8 @@ export interface ModeRules {
   state(): ModeState;
   /** Set as soon as the match is decided. */
   result: ModeResult | null;
+  /** The final places of those who are already out, while the others go on. */
+  places?: Record<number, number>;
   /** Where a computer player should go. */
   objective(fighter: Fighter): Objective | null;
   /** How close an enemy has to be before computer players go after them. Default 11 tiles. */

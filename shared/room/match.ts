@@ -92,6 +92,11 @@ export class Match {
     return this.world.mode.respawn === null && !alive && respawnAt < 0;
   }
 
+  /** Out for good, so nothing is left to do but watch. In modes with rounds the next one is still to come. */
+  isDone(id: number): boolean {
+    return !this.world.mode.teams && this.isOut(id);
+  }
+
   /** Queues what a player pressed. Called whenever their messages arrive. */
   receive(id: number, commands: WireCommand[]): void {
     const player = this.players[id];
@@ -233,7 +238,7 @@ export class Match {
         star: this.players[f.id].star,
         team: f.team,
         bot: f.bot,
-        place: result.places?.[f.id] ?? 0,
+        place: result.places?.[f.id] ?? world.rules.places?.[f.id] ?? 0,
         ...f.stats,
       })),
     };

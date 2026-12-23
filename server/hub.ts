@@ -6,7 +6,7 @@ import { BRAWLERS, findBrawler } from '../shared/brawlers/index.ts';
 import { PROTOCOL_VERSION, TICK_RATE } from '../shared/config.ts';
 import type { Kit } from '../shared/kit.ts';
 import { type ClientMessage, CODE_LENGTH, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
-import { Room } from '../shared/room/room.ts';
+import { type Matchmaker, Room } from '../shared/room/room.ts';
 import { readMessage } from '../shared/room/messages.ts';
 
 const MAX_ROOMS = 300;
@@ -83,11 +83,8 @@ export class Hub {
         // A bug in one match must not end everybody else's.
         console.error(`Room ${code} crashed and was closed:`, error);
         this.rooms.delete(code);
-        for (const s of this.sessions.values()) {
-          if (s.room !== room) continue;
-          s.room = null;
-          send(s.socket, { t: 'left' });
-        }
+        room.close();
+        for (const s of this.sessions.values()) if (s.room === room) s.room = null;
         continue;
       }
       if (room.empty) this.rooms.delete(code);
@@ -196,10 +193,7 @@ export class Hub {
         return;
       }
       case 'quick': {
-        const waiting = [...this.rooms.values()].find(
-          (r) => r.kind === 'public' && r.mode === message.mode && !r.playing && !r.full && !r.empty,
-        );
-        const room = waiting ?? this.open('public', { mode: message.mode });
+        const room = this.findPublic(message.mode, 1);
         if (!room) return fail(socket, 'server-full');
         this.enterRoom(session, room);
         return;
@@ -226,13 +220,19 @@ export class Hub {
     room.join({ id: session.id, name: session.name, brawler: session.brawler, kit: session.kit, send: (m) => send(socket, m) });
   }
 
+  /** Where these people can play with others: a room that waits for players, or a new one. */
+  private readonly findPublic: Matchmaker = (mode, people) => {
+    const waiting = [...this.rooms.values()].find((r) => r.kind === 'public' && r.mode === mode && !r.empty && r.placesFor(people));
+    return waiting ?? this.open('public', { mode });
+  };
+
   private open(kind: 'friends' | 'public', setup?: ConstructorParameters<typeof Room>[0]['setup']): Room | null {
     if (this.rooms.size >= MAX_ROOMS) return null;
     let code: string;
     do {
       code = String(randomInt(10 ** CODE_LENGTH)).padStart(CODE_LENGTH, '0');
     } while (this.rooms.has(code));
-    const room = new Room({ code, kind, setup });
+    const room = new Room({ code, kind, setup, find: this.findPublic });
     this.rooms.set(code, room);
     return room;
   }

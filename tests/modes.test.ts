@@ -151,7 +151,7 @@ test('Duos: you come back while your partner is in, and the team shares one plac
 
 test('small teams fill up one after the other, and nobody is left without a place', () => {
   const inbox: ServerMessage[] = [];
-  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'trios' }, random: () => 0.4 });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'trios' }, random: () => 0.4 });
   for (let i = 0; i < 5; i++) room.join({ id: `p${i}`, name: `P${i}`, brawler: 'rotem', kit: USUAL_KIT, send: (m) => i === 0 && inbox.push(m) });
   const teams = () => {
     const last = inbox.findLast((m) => m.t === 'room');
@@ -165,7 +165,7 @@ test('small teams fill up one after the other, and nobody is left without a plac
   room.handle('p0', { t: 'setup', setup: { mode: 'starGrab' } });
   expect(teams().filter((team) => team > 1)).toEqual([]);
   room.handle('p0', { t: 'setup', setup: { mode: 'trios' } });
-  room.handle('p0', { t: 'start' });
+  for (let i = 0; i < 5; i++) room.handle(`p${i}`, { t: 'play', on: true });
   const match = inbox.findLast((m) => m.t === 'match');
   const players = match?.t === 'match' ? match.match.players : [];
   expect(players).toHaveLength(12);
@@ -234,9 +234,9 @@ test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.
 
 test('the countdown waits until everybody sees the arena', () => {
   const inbox: ServerMessage[] = [];
-  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'showdown' }, random: () => 0.4 });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'showdown' }, random: () => 0.4 });
   for (const id of ['fast', 'slow']) room.join({ id, name: id, brawler: 'rotem', kit: USUAL_KIT, send: (m) => id === 'fast' && inbox.push(m) });
-  room.handle('fast', { t: 'start' });
+  for (const id of ['fast', 'slow']) room.handle(id, { t: 'play', on: true });
   const steps = () => inbox.filter((m) => m.t === 's').length;
   room.handle('fast', { t: 'ready' });
   for (let i = 0; i < ticks(5); i++) room.step();
@@ -248,11 +248,11 @@ test('the countdown waits until everybody sees the arena', () => {
 
 test('somebody without signal at the start still has a place in the match', () => {
   const inbox: ServerMessage[] = [];
-  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'knockout', bots: 'off' }, random: () => 0.4 });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'knockout', bots: 'off' }, random: () => 0.4 });
   room.join({ id: 'host', name: 'Host', brawler: 'rotem', kit: USUAL_KIT, send: () => {} });
   room.join({ id: 'tunnel', name: 'Tunnel', brawler: 'nir', kit: USUAL_KIT, send: () => {} });
   room.setOffline('tunnel');
-  room.handle('host', { t: 'start' });
+  room.handle('host', { t: 'play', on: true });
   room.setOnline('tunnel', (m) => inbox.push(m));
   const match = inbox.find((m) => m.t === 'match');
   expect(match?.t === 'match' && match.match.players[match.match.you].name).toBe('Tunnel');
@@ -260,9 +260,9 @@ test('somebody without signal at the start still has a place in the match', () =
 
 test('nobody waits forever for a phone that does not answer', () => {
   const inbox: ServerMessage[] = [];
-  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'showdown' }, random: () => 0.4 });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'showdown' }, random: () => 0.4 });
   room.join({ id: 'me', name: 'Me', brawler: 'rotem', kit: USUAL_KIT, send: (m) => inbox.push(m) });
-  room.handle('me', { t: 'start' });
+  room.handle('me', { t: 'play', on: true });
   for (let i = 0; i < ticks(13); i++) room.step();
   expect(inbox.some((m) => m.t === 's')).toBe(true);
 });
@@ -271,7 +271,7 @@ test('a match with only bots left is decided quickly', () => {
   const inbox: ServerMessage[] = [];
   const room = new Room({ code: '1', kind: 'solo', setup: { mode: 'showdown' }, random: () => 0.4 });
   room.join({ id: 'me', name: 'Me', brawler: 'rotem', kit: USUAL_KIT, send: (m) => inbox.push(m) });
-  room.handle('me', { t: 'start' });
+  room.handle('me', { t: 'play', on: true });
   room.handle('me', { t: 'ready' });
   // Standing still in the open ends badly sooner or later.
   let steps = 0;

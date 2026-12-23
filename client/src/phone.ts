@@ -25,7 +25,7 @@ export const onApple = /iPhone|iPad|iPod/.test(userAgent) || (userAgent.includes
 export const onAndroid = userAgent.includes('Android');
 
 /** Opened from the Home Screen, without any browser around it. */
-const standalone = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+export const standalone = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 
 /** An iPhone where the browser takes a part of the screen away. Only the Home Screen helps there. */
 export const iPhoneBrowser = onApple && !standalone && window.top === window;

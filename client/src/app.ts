@@ -7,8 +7,8 @@ import { type Kit, readKit } from '../../shared/kit.ts';
 import { mapsFor } from '../../shared/maps/index.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
-import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
-import { keepAwake } from './browser.ts';
+import type { ErrorCode, MatchResults, MemberView, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
+import { canFill, fillScreen, isFull, keepAwake, onFillChange } from './browser.ts';
 import { Game } from './game/game.ts';
 import { type Language, setLanguage, t, type Text } from './lang/index.ts';
 import { apart, gameServer, inviteLink, previewOnly, versionAt, website } from './net/address.ts';
@@ -27,6 +27,7 @@ import { friendsWindow, noServerWindow } from './ui/friends.ts';
 import { homeScreen } from './ui/home.ts';
 import { lobbyScreen } from './ui/lobby.ts';
 import { button, windowBox } from './ui/parts.ts';
+import { ON_STAGE } from './ui/party.ts';
 import { resultsScreen } from './ui/results.ts';
 import { statsScreen } from './ui/stats.ts';
 import { waitingScreen } from './ui/waiting.ts';
@@ -124,6 +125,10 @@ export class App {
     const release = () => setTimeout(() => this.released(), 60);
     for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, release, { capture: true });
     addEventListener('keydown', (e) => e.key === 'Escape' && this.closeWindow());
+    onFillChange(() => {
+      this.refresh();
+      this.game?.offerScreen(canFill && saved.fullscreen && !isFull());
+    });
     this.draw(true);
   }
 
@@ -219,6 +224,7 @@ export class App {
     else if (this.place === 'match') this.askToLeave();
     else if (this.place === 'brawlers') this.leavePicker();
     else if (this.place === 'stats') this.go('home');
+    else if (this.place === 'results' && this.room?.kind === 'friends') this.go('lobby');
     else this.leaveRoom();
     return true;
   }
@@ -236,10 +242,15 @@ export class App {
 
   go(place: Place): void {
     if (place === 'brawlers' && this.place !== 'brawlers') this.before = this.place;
+    // Nobody is pulled into a match while they still choose.
+    if (place === 'brawlers' && this.me?.ready) this.wait();
     const changed = place !== this.place;
     this.place = place;
     this.pressing = false;
-    if (place !== 'match') this.endGame();
+    if (place !== 'match') {
+      this.endGame();
+      clearTimeout(this.resultsTimer);
+    }
     this.paper.hidden = place === 'match';
     this.draw(changed);
     this.switchWhenIdle();
@@ -287,7 +298,10 @@ export class App {
       if (focused >= 0) next.querySelectorAll<HTMLElement>('button, input')[focused]?.focus({ preventScroll: true });
     }
     const { results } = this;
-    if (this.place !== 'results' || !results) this.paint(this.brawler);
+    if (this.place === 'lobby' && this.room?.kind === 'friends') {
+      const others = this.room.members.filter((m) => m.id !== this.room?.you);
+      this.paint(this.brawler, 'normal', others.slice(0, ON_STAGE - 1).map((m) => findBrawler(m.brawler) ?? BRAWLERS[0]), true);
+    } else if (this.place !== 'results' || !results) this.paint(this.brawler);
     else {
       const me = results.rows.find((r) => r.id === results.you);
       const teams = findMode(results.mode)?.teams;
@@ -303,8 +317,8 @@ export class App {
   }
 
   /** Puts this brawler on the stage. The paper behind takes on their color. */
-  paint(def: BrawlerDef, mood?: Mood, friends?: BrawlerDef[]): void {
-    this.showcase.show(def, mood, friends);
+  paint(def: BrawlerDef, mood?: Mood, friends?: BrawlerDef[], wide?: boolean): void {
+    this.showcase.show(def, mood, friends, wide);
     this.paper.style.setProperty('--world', def.color);
   }
 
@@ -349,6 +363,11 @@ export class App {
     return !previewOnly;
   }
 
+  /** You, in the room you are in. */
+  private get me(): MemberView | undefined {
+    return this.room?.members.find((m) => m.id === this.room?.you);
+  }
+
   /** The room runs on this device. */
   get hosting(): boolean {
     return this.link instanceof HostLink;
@@ -388,6 +407,12 @@ export class App {
     this.sound.on = on;
   }
 
+  /** Full screen on phones: right now, and every time a match starts. */
+  setFullscreen(on: boolean): void {
+    save({ fullscreen: on });
+    void fillScreen(on);
+  }
+
   setQuality(quality: Quality): void {
     save({ quality });
     this.screen.setQuality(quality);
@@ -404,7 +429,7 @@ export class App {
       { mode, bots: saved.bots, map: maps[Math.floor(Math.random() * maps.length)].id },
       { message: (m) => this.hear(m) },
     );
-    this.link.send({ t: 'start' });
+    this.link.send({ t: 'play', on: true });
   }
 
   playOnline(mode: ModeId): void {
@@ -511,16 +536,47 @@ export class App {
     this.link?.send({ t: 'me', team });
   }
 
+  /** Ready! The match starts when everybody in the room is. */
   start(): void {
     this.fullscreen();
-    this.link?.send({ t: 'start' });
+    this.link?.send({ t: 'play', on: true });
+  }
+
+  /** Not ready after all. */
+  wait(): void {
+    this.link?.send({ t: 'play', on: false });
+  }
+
+  askToKick(member: MemberView): void {
+    this.open(
+      windowBox(
+        this,
+        t('Send {name} out of the room?', { name: member.name }),
+        el('p', { text: t('They can come back with the code.') }),
+        el(
+          'div',
+          { class: 'row' },
+          button(t('Stay'), { look: 'sun', tap: () => this.closeWindow() }),
+          button(t('Send {name} away', { name: member.name }), {
+            icon: 'door',
+            look: 'red',
+            tap: () => {
+              this.closeWindow();
+              this.link?.send({ t: 'kick', id: member.id });
+            },
+          }),
+        ),
+      ),
+    );
   }
 
   /** The big button after a match. */
   again(): void {
     const { room } = this;
-    if (room?.kind === 'friends') this.go('lobby');
-    else if (room?.kind === 'solo') {
+    if (room?.kind === 'friends') {
+      this.go('lobby');
+      this.start();
+    } else if (room?.kind === 'solo') {
       // The arena may still be behind its curtain. Then start as soon as it is free.
       if (room.playing) this.startAgain = true;
       else this.start();
@@ -651,6 +707,7 @@ export class App {
           match: message.match,
           send: (m) => this.link?.send(m),
           leave: () => this.askToLeave(),
+          fill: () => this.setFullscreen(true),
         });
         this.go('match');
         keepAwake(true);
@@ -661,12 +718,14 @@ export class App {
           const won = this.won(message.results);
           save({ wins: saved.wins + Number(won), stats: addMatch(saved.stats, message.results, won, !!findMode(message.results.mode)?.teams) });
         }
-        this.game?.finish(message.results);
         this.closeWindow();
+        // Out, and the others play on: nothing to celebrate here, so straight to your place.
+        if (message.results.rows.some((r) => r.place === 0) && !findMode(message.results.mode)?.teams) return this.go('results');
+        this.game?.finish(message.results);
         this.resultsTimer = window.setTimeout(() => this.go('results'), DANCE);
         return;
       case 'left':
-        this.sentAway();
+        this.sentAway(message.kicked);
         return;
       case 'error':
         this.failed(message.code);
@@ -684,6 +743,8 @@ export class App {
     const known = this.room;
     this.room = room;
     if (known && known.members.length < room.members.length) this.sound.play('join');
+    const eager = (r: RoomView | null) => r?.members.filter((m) => m.ready && m.id !== r.you).length ?? 0;
+    if (eager(room) > eager(known) && this.place !== 'match') this.sound.play('join');
     if (room.kind === 'friends' && known?.code !== room.code) {
       if (!(this.link instanceof HostLink)) rememberRoom(room.code);
       history.replaceState(history.state, '', `#${room.code}`);
@@ -693,6 +754,10 @@ export class App {
       this.start();
       return;
     }
+    // The match is gone, and nobody said how it ended.
+    if (this.place === 'match' && room.kind === 'friends' && !this.results && !this.me?.playing) return this.go('lobby');
+    // Shows who is ready for the next match.
+    if (this.place === 'results' && room.kind === 'friends') this.refresh();
     // Do not pull anyone out of a match, the results or the brawler picker.
     if (this.place === 'match' || this.place === 'results' || (this.place === 'brawlers' && this.before === 'lobby')) return;
     // Against bots there is nothing to wait for.
@@ -703,7 +768,7 @@ export class App {
   }
 
   /** The server says that we are in no room. */
-  private sentAway(): void {
+  private sentAway(kicked = false): void {
     const { room } = this;
     // Right after connecting this is normal.
     if (!room) return;
@@ -716,7 +781,7 @@ export class App {
     }
     // A public room lets go of everyone when its match is over.
     if (this.results && (this.place === 'match' || this.place === 'results')) return;
-    this.goHomeWith(t('The room is closed.'));
+    this.goHomeWith(t(kicked ? 'The leader of the room sent you out.' : 'The room is closed.'));
   }
 
   private failed(code: ErrorCode): void {
@@ -743,19 +808,26 @@ export class App {
   }
 
   private askToLeave(): void {
-    // Without the device it runs on, a room is gone.
-    const boss = this.link instanceof HostLink && this.link.friends > 0;
-    if (this.results && !boss) {
-      this.leave();
-      return;
-    }
-    const alone = this.room?.kind === 'solo' || this.link instanceof HostLink;
     const playing = this.place === 'match' && !this.results;
+    const friends = this.room?.kind === 'friends';
+    // The room of your friends stays open, so the way out of a match leads there.
+    const back = () => {
+      if (playing) this.link?.send({ t: 'exit' });
+      this.go('lobby');
+    };
+    if (this.place === 'match' && this.results) return friends ? back() : this.leave();
+    const words: Text = !playing
+      ? 'The room runs on your device. When you leave, it closes for everybody.'
+      : friends
+        ? 'A bot will take over for you. You go back to your friends’ room.'
+        : this.room?.kind === 'solo' || this.hosting
+          ? 'The match against the bots ends here.'
+          : 'A bot will take over for you.';
     this.open(
       windowBox(
         this,
         t(playing ? 'Leave the match?' : 'Close the room?'),
-        el('p', { text: t(boss ? 'The room runs on your device. When you leave, it closes for everybody.' : alone ? 'The match against the bots ends here.' : 'A bot will take over for you.') }),
+        el('p', { text: t(words) }),
         el(
           'div',
           { class: 'row' },
@@ -765,7 +837,8 @@ export class App {
             look: 'red',
             tap: () => {
               this.closeWindow();
-              this.leave();
+              if (playing && friends) back();
+              else this.leave();
             },
           }),
         ),
@@ -783,12 +856,6 @@ export class App {
 
   /** Phones get the whole screen, sideways. Computers stay as they are. */
   private fullscreen(): void {
-    if (inApp || document.fullscreenElement || !matchMedia('(pointer: coarse)').matches || window.top !== window) return;
-    document.documentElement
-      .requestFullscreen?.({ navigationUI: 'hide' })
-      .then(() => (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape'))
-      .catch(() => {
-        // Not every phone allows it. The game works without.
-      });
+    if (saved.fullscreen) void fillScreen(true);
   }
 }

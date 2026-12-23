@@ -270,7 +270,8 @@ input::placeholder { color: #6d6585; }
     "ways stand launch" minmax(0, 1fr) / minmax(14rem, 1fr) 1.15fr minmax(18.5rem, 1.12fr);
 }
 
-.home .stand { grid-area: 1 / 2 / 3 / 3; margin-top: 3.4rem; }
+.home > .stand,
+.home > .spots { grid-area: 1 / 2 / 3 / 3; margin-top: 3.4rem; }
 
 .corner {
   grid-area: corner;
@@ -1267,6 +1268,206 @@ button.seat {
   background: rgb(27 20 48 / 0.6);
 }
 
+/* ---------------------------------------------- friends on one stage */
+
+.lobby.party {
+  grid-template:
+    "bar bar bar" auto
+    "ways stand launch" minmax(0, 1fr) / minmax(13rem, 0.95fr) 1.7fr minmax(17rem, 1.05fr);
+}
+
+.party > .stand,
+.party > .spots { grid-area: 1 / 1 / 3 / 4; margin-top: 2.6rem; }
+
+.party > .stand,
+.party > .spots { margin-inline: 25% 31%; }
+
+.party .bar { z-index: 1; pointer-events: none; }
+.party .bar > * { pointer-events: auto; }
+
+/* Lies over the stage. The brawlers tell where their feet are. */
+.spots {
+  position: relative;
+  pointer-events: none;
+}
+
+.spot {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--feet, 80%) + 0.55rem);
+  z-index: 1;
+  transform: translateX(-50%);
+}
+
+.spot.left { left: calc(50% - var(--beside, 30%)); top: calc(var(--feet-beside, 76%) + 0.55rem); }
+.spot.right { left: calc(50% + var(--beside, 30%)); top: calc(var(--feet-beside, 76%) + 0.55rem); }
+
+li.spot {
+  width: max-content;
+  display: grid;
+  justify-items: center;
+  gap: 0.12rem;
+  max-width: calc(var(--beside, 7rem) - 0.3rem);
+  color: #fff;
+}
+
+.spot .who {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.12rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.55rem;
+  background: rgb(27 20 48 / 0.82);
+}
+
+.spot.middle .who { border-color: var(--sun); }
+
+.spot .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 900 1.02rem/1.25 var(--display);
+  font-synthesis: none;
+}
+
+.spot .host { flex: none; width: 1em; height: 1em; color: var(--sun); }
+.spot .as { display: none; }
+.spot.away { opacity: 0.65; }
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: 700 0.82rem/1.3 var(--text);
+  white-space: nowrap;
+}
+
+.spot .state {
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  background: rgb(27 20 48 / 0.6);
+}
+
+.state.ready { color: #8dff7a; }
+.spot .state.ready { background: #1d7a35; color: #fff; }
+.state .icon { width: 0.85em; height: 0.85em; }
+
+.kick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.4rem;
+  background: #ff6c61;
+  color: #fff;
+  font-size: 0.7rem;
+  pointer-events: auto;
+}
+
+/* Small to look at, big enough for a thumb. */
+.kick::after { content: ""; position: absolute; inset: -0.65rem; }
+.spot .kick { position: absolute; top: -0.85rem; inset-inline-end: -0.7rem; }
+.seat .who-is { min-width: 0; overflow: hidden; }
+.seat .kick { margin-inline-start: auto; }
+.seat .host + .kick { margin-inline-start: 0; }
+
+/* A plus where a friend could stand, never outside of the stage. */
+.spot.free.left { left: calc(50% - min(var(--beside, 30%), 50% - 1.8rem)); }
+.spot.free.right { left: calc(50% + min(var(--beside, 30%), 50% - 1.8rem)); }
+
+.spot.free {
+  display: grid;
+  place-items: center;
+  top: calc(var(--feet-beside, 70%) - 4.4rem);
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 3px dashed rgb(255 255 255 / 0.75);
+  border-radius: 50%;
+  background: rgb(27 20 48 / 0.28);
+  color: #fff;
+  font-size: 1.35rem;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .spot.free:hover { background: rgb(27 20 48 / 0.5); }
+}
+
+.party .ways { width: min(100%, 16rem); }
+
+/* With more friends the choice moves up, next to the code. */
+.bar .sides { flex: 0 1 24rem; margin-inline: auto; }
+.bar .sides ~ .btn { margin-inline-start: 0; }
+.rules.simple { align-content: center; }
+.lobby .rules.simple .goal { display: block; font-size: 1.05rem; }
+
+.sides .label { display: none; }
+.sides.setting { grid-template-columns: 1fr; }
+.sides .choice button { font-size: 0.95rem; line-height: 1.05; }
+
+/* The big button of a room, with what everybody waits for above it. */
+.pad {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.7rem;
+}
+
+.pad .note { text-wrap: balance; }
+
+.launch .pad { flex-direction: column; align-items: stretch; }
+.launch .pad .note { padding: 0.35rem 0.8rem; text-align: center; }
+.launch .pad .btn { flex: none; min-height: max(58px, 4.2rem); }
+.launch .pad .btn.ink,
+.launch .pad .btn.red { flex-direction: row; gap: 0.5rem; font-size: 1.4rem; }
+
+.looking {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.9rem;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.7rem;
+  background: var(--panel);
+}
+
+.looking b {
+  font: 900 1.1rem/1.2 var(--display);
+  font-synthesis: none;
+}
+
+.dots { display: flex; gap: 0.3rem; }
+
+.dots i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.25);
+}
+
+.dots .on { background: var(--sun); }
+
+/* Friends who want to go on already, next to the buttons of the results. */
+.eager {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-inline-end: auto;
+  padding: 0.2rem 0.7rem 0.2rem 0.25rem;
+  border-radius: 0.6rem;
+  background: #1d7a35;
+  font: 900 1rem/1.2 var(--display);
+  font-synthesis: none;
+}
+
+.eager .face { width: 1.9rem; height: 1.9rem; }
+
 /* -------------------------------------------------------------- waiting */
 
 .waiting {
@@ -1624,7 +1825,21 @@ input.code {
       "ways ways" auto
       "launch launch" auto / 1fr auto;
   }
-  .home .stand { grid-area: stand; margin-top: 0; }
+  .home > .stand,
+  .home > .spots { grid-area: stand; margin-top: 0; }
+  /* Your name needs the space, and the cup next to it leads there, too. */
+  .to-stats { display: none; }
+
+  .lobby.party {
+    grid-template:
+      "bar" auto
+      "stand" minmax(0, 1fr)
+      "ways" auto
+      "launch" auto / minmax(0, 1fr);
+  }
+  .party > .stand,
+  .party > .spots { grid-area: stand; margin: 0; }
+  .party .ways { width: min(100%, 32rem); }
   .ways {
     justify-self: stretch;
     width: min(100%, 32rem);
@@ -1674,6 +1889,9 @@ input.code {
       "foot" auto / minmax(0, 1fr);
   }
   .lobby .teams { max-height: 42vh; }
+  .bar:has(.sides) { flex-wrap: wrap; gap: 0.6rem; }
+  .bar .sides { order: 1; flex: 1 0 100%; }
+  .bar .sides ~ .btn { margin-inline-start: auto; }
   .lobby footer .big { min-width: 9rem; }
 
   .waiting {

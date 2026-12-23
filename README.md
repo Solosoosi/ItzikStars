@@ -27,6 +27,7 @@ Rooms run on a small server at [Render](https://render.com): **<https://itziksta
 
 - Rooms stay open when somebody leaves, and it works on mobile internet and in strict networks, too.
 - **Play** brings you together with whoever else is online. Bots fill the empty places.
+- In a room, friends play **together** against others, or **against each other**. A match starts when everybody is ready, and afterwards all of you are back in the same room.
 - When nobody has played for 15 minutes, the server falls asleep. The next player waits about a minute.
 - The free plan has a limit for every month. It is enough for about a thousand matches with six friends.
 

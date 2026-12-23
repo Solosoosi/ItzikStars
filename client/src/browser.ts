@@ -1,6 +1,6 @@
 // Things that phone browsers do by themselves and that get in the way of a game.
 
-import { inApp } from './phone.ts';
+import { inApp, standalone } from './phone.ts';
 
 /** With less than this left above the keyboard, windows only show the field you type in. */
 const TIGHT = 300;
@@ -31,6 +31,40 @@ export function tameBrowser(): void {
   for (const kind of ['gesturestart', 'gesturechange']) document.addEventListener(kind, (e) => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => e.target instanceof HTMLInputElement || e.preventDefault());
+}
+
+// ----------------------------------------------------------- the whole screen
+
+// Safari on iPads only knows the old names. iPhones may know none of them: there the Home Screen helps.
+type Old = { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type OldElement = { webkitRequestFullscreen?: () => void };
+const page = document.documentElement as HTMLElement & OldElement;
+const old = document as Document & Old;
+
+/** A phone or tablet whose browser gives a website the whole screen. The app has it anyway. */
+export const canFill = !inApp && !standalone && matchMedia('(pointer: coarse)').matches && window.top === window && Boolean(page.requestFullscreen ?? page.webkitRequestFullscreen);
+
+export const isFull = (): boolean => Boolean(document.fullscreenElement ?? old.webkitFullscreenElement);
+
+/** Takes the whole screen, sideways, or gives it back. Browsers only allow it right after a tap. */
+export async function fillScreen(on: boolean): Promise<void> {
+  if (!canFill || on === isFull()) return;
+  try {
+    if (!on) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else old.webkitExitFullscreen?.();
+      return;
+    }
+    if (page.requestFullscreen) await page.requestFullscreen({ navigationUI: 'hide' });
+    else page.webkitRequestFullscreen?.();
+    await (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape');
+  } catch {
+    // Not every phone allows it. The game works without.
+  }
+}
+
+export function onFillChange(tell: () => void): void {
+  for (const kind of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(kind, tell);
 }
 
 // ------------------------------------------------------- the screen stays on

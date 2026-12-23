@@ -25,6 +25,8 @@ export interface Saved {
   /** Everything else that is counted, see `stats.ts`. */
   stats: Stats;
   quality: Quality;
+  /** On phones the matches take the whole screen, without the bars of the browser. */
+  fullscreen: boolean;
   /** Missing until somebody chooses one: then it follows the phone. */
   language?: 'en' | 'he';
   /** In the app: the address of the game website, if it is not the usual one. */
@@ -50,6 +52,7 @@ function load(): Saved {
     wins: 0,
     stats: noStats(Date.now()),
     quality: 'auto',
+    fullscreen: true,
     server: '',
   };
   try {

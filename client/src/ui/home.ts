@@ -1,19 +1,23 @@
 // The first screen: your brawler in the middle, everything else around it.
 
 import { findMode, MODES } from '../../../shared/modes/index.ts';
+import type { ModeId } from '../../../shared/modes/types.ts';
 import type { App } from '../app.ts';
+import { canFill, isFull } from '../browser.ts';
 import { brawlerName, brawlerTitle, hebrew, t } from '../lang/index.ts';
 import { iPhoneBrowser } from '../phone.ts';
 import { save, saved } from '../store.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { friendsWindow } from './friends.ts';
 import { button, face, GEAR_ICONS, iconButton, modeCard, nameField, windowBox } from './parts.ts';
+import { freeSpot } from './party.ts';
 import { homeScreenTip, settingsWindow } from './settings.ts';
 
 export const logo = (): HTMLElement =>
   el('h1', { class: 'logo inked', attrs: { 'aria-label': 'ItzikStars', dir: 'ltr' } }, 'Itzik', el('b', { attrs: { 'aria-hidden': 'true' } }, 'St', icon('star'), 'rs'));
 
-function modesWindow(app: App): HTMLElement {
+/** All modes. `pick` runs after one was chosen. */
+export function modesWindow(app: App, pick?: (mode: ModeId) => void): HTMLElement {
   return windowBox(
     app,
     t('Choose a game mode'),
@@ -24,6 +28,7 @@ function modesWindow(app: App): HTMLElement {
         const card = modeCard(mode, () => {
           save({ mode: mode.id });
           app.closeWindow();
+          pick?.(mode.id);
           app.refresh();
         });
         card.setAttribute('aria-pressed', String(mode.id === saved.mode));
@@ -40,6 +45,7 @@ export function homeScreen(app: App): HTMLElement {
     'main',
     { class: 'home' },
     app.stand(),
+    app.canGoOnline && el('div', { class: 'spots' }, ...(['left', 'right'] as const).map((side) => freeSpot(side, () => app.open(friendsWindow(app))))),
     el(
       'div',
       { class: 'corner' },
@@ -72,14 +78,16 @@ export function homeScreen(app: App): HTMLElement {
     el(
       'div',
       { class: 'tools' },
-      iPhoneBrowser && iconButton('expand', t('Play in full screen'), () => app.open(homeScreenTip(app))),
+      canFill
+        ? iconButton(isFull() ? 'shrink' : 'expand', t(isFull() ? 'Leave full screen' : 'Full screen'), () => app.setFullscreen(!isFull()))
+        : iPhoneBrowser && iconButton('expand', t('Full screen'), () => app.open(homeScreenTip(app))),
       el('button', {
         class: 'chip words',
         text: hebrew() ? 'EN' : 'עב',
         tap: () => app.setLanguage(hebrew() ? 'en' : 'he'),
         attrs: { 'aria-label': hebrew() ? 'English' : 'עברית', lang: hebrew() ? 'en' : 'he' },
       }),
-      iconButton('chart', t('Statistics'), () => app.go('stats')),
+      iconButton('chart', t('Statistics'), () => app.go('stats'), 'to-stats'),
       iconButton('gear', t('Settings'), () => app.open(settingsWindow(app))),
     ),
     el(

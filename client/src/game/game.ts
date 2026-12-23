@@ -103,6 +103,8 @@ export interface GameOptions {
   match: MatchView;
   send(message: ClientMessage): void;
   leave(): void;
+  /** Take the whole screen of the phone. */
+  fill(): void;
 }
 
 export class Game {
@@ -147,6 +149,8 @@ export class Game {
   private knockedBy: number = -1;
   private diedAt = 0;
   private watching: FighterView | null = null;
+  /** Who is knocked out right now, also those we cannot see. */
+  private readonly down = new Set<number>();
   private wasReady = false;
   private numbers = new Map<number, Tally>();
   /** Pixels per tile that the page knows about. */
@@ -209,6 +213,8 @@ export class Game {
       match,
       portraits: options.portraits,
       leave: () => options.leave(),
+      done: () => options.send({ t: 'exit' }),
+      fill: () => options.fill(),
       emote: (e) => options.send({ t: 'emote', e }),
       onHold: (mine) => options.sound.play(mine ? 'ready' : 'alarm'),
     });
@@ -303,6 +309,7 @@ export class Game {
 
   private learnThings(wires: WireStructure[], step: number): void {
     const present = new Set(wires.map((w) => w[0]));
+    for (const w of wires) if (w[6] & Flag.Alive) this.down.delete(w[0]);
     for (const [id, thing] of this.things) {
       if (present.has(id)) continue;
       const spot = thing.track.newest;
@@ -378,6 +385,11 @@ export class Game {
     if (happy) {
       for (const delay of [0, 500, 1000]) setTimeout(() => this.effects.confetti(this.me.x, this.me.y, 34), delay);
     }
+  }
+
+  /** The phone took its bars back. Shows a button that gives us the whole screen again. */
+  offerScreen(show: boolean): void {
+    this.hud.offerScreen(show);
   }
 
   /** The connection was gone for a while and is back. */
@@ -786,6 +798,7 @@ export class Game {
       this.effects.knockout(spot.x, spot.y, view.def.color);
       this.noise('knockout', spot.x, spot.y);
     }
+    this.down.add(event.id);
     const by = this.fighters[event.by] ?? null;
     this.hud.knockout(view.player, by?.player ?? null);
     if (view === this.me) {
@@ -899,11 +912,19 @@ export class Game {
     return this.fighters.find((f) => f !== this.me && f.relation !== 'enemy' && f.alive) ?? null;
   }
 
+  /** Is another person still in, or somebody of their team? */
+  private get peopleLeft(): boolean {
+    const { players, you } = this.match;
+    const { team } = players[you];
+    return players.some((p) => !p.bot && p.team !== team && players.some((q) => q.team === p.team && !this.down.has(q.id)));
+  }
+
   private followWithCamera(dt: number): void {
     const { me } = this;
     if (me.alive) {
       this.watching = null;
       this.hud.watching(null);
+      this.controls.node.classList.remove('idle');
       this.hud.comeback('');
       this.stage.follow(me.x, me.y, dt);
       return;
@@ -922,8 +943,11 @@ export class Game {
     if (this.now - this.diedAt > 1.4 && !this.watching?.present) {
       const killer = this.fighters[this.knockedBy];
       this.watching = killer?.present ? killer : (this.fighters.find((f) => f.present) ?? null);
-      this.hud.watching(this.results ? null : (this.watching?.player ?? null));
     }
+    // Nothing to press while you only watch.
+    this.controls.node.classList.toggle('idle', this.watching !== null);
+    // Bots finish quickly on their own, but people may still play for minutes.
+    this.hud.watching(this.results ? null : (this.watching?.player ?? null), !this.mode.teams && this.peopleLeft);
     const target = this.watching ?? me;
     this.stage.follow(target.x, target.y, dt);
   }

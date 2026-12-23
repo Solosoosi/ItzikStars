@@ -54,7 +54,7 @@ interface Report {
 function run(lagMs: number, jitterMs: number, seconds = 25): Report {
   const random = numbers(lagMs * 31 + jitterMs + 7);
   const lag = () => (lagMs + random() * jitterMs) / 1000;
-  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'knockout', map: 'star-square', bots: 'off', size: 1 }, random });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'knockout', map: 'star-square', bots: 'off', size: 1 }, random });
   const speed = SPEEDS.normal;
 
   const people = ['a', 'b'].map((id, i) => {
@@ -66,7 +66,7 @@ function run(lagMs: number, jitterMs: number, seconds = 25): Report {
   });
   let now = 0;
   for (const p of people) room.join({ id: p.id, name: p.id, brawler: 'rotem', kit: USUAL_KIT, send: (m) => p.down.send(m, now) });
-  room.handle('a', { t: 'start' });
+  for (const p of people) room.handle(p.id, { t: 'play', on: true });
   for (const p of people) room.handle(p.id, { t: 'ready' });
 
   const report: Report = { ownJump: 0, ownGap: 0, otherJump: 0, walked: 0 };

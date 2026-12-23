@@ -564,16 +564,28 @@
   left: 50%;
   bottom: calc(1rem + var(--bottom));
   transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  color: #fff;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.watching[hidden],
+.watching .btn[hidden] { display: none; }
+
+.watching .eyes {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.9rem;
   border-radius: 2rem;
   background: rgb(27 20 48 / 0.78);
-  color: #fff;
-  font-weight: 500;
-  white-space: nowrap;
 }
+
+.watching .btn { pointer-events: auto; font-size: 1.3rem; }
+[dir="rtl"] .watching .flip-me { transform: scaleX(-1); }
 
 .alarm {
   position: absolute;
@@ -620,6 +632,9 @@
   font-size: 17px;
 }
 
+/* The thumb sticks, while you only watch. */
+.idle { visibility: hidden; }
+
 /* Bigger for your finger than for your eyes. */
 .round::before {
   content: "";
@@ -629,6 +644,8 @@
 
 .round:active { transform: scale(0.92); }
 .exit { left: calc(8px + var(--left)); }
+.grow { left: calc(60px + var(--left)); }
+.round[hidden] { display: none; }
 .talk { right: calc(8px + var(--right)); }
 
 .emotes {

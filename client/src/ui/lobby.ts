@@ -1,4 +1,5 @@
-// A room with friends (or with bots): teams, mode, map, and the start button.
+// A room with friends who play against each other (or with bots): teams, mode, map, and the
+// start button. Friends who play together see `party.ts` instead.
 
 import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { findMap, mapsFor } from '../../../shared/maps/index.ts';
@@ -8,7 +9,8 @@ import { MAX_TEAM_SIZE } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
 import { brawlerName, mapName, modeGoal, t, type Text } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { button, choice, face, iconButton, mapPicture, modeTiles } from './parts.ts';
+import { choice, face, iconButton, mapPicture, modeTiles } from './parts.ts';
+import { isBusy, kickButton, launchPad, ON_STAGE, partyScreen, roomBar, sidesChoice, stateOf } from './party.ts';
 
 const BOT_WORDS: [RoomView['setup']['bots'], Text][] = [
   ['off', 'No bots'],
@@ -17,6 +19,9 @@ const BOT_WORDS: [RoomView['setup']['bots'], Text][] = [
   ['hard', 'Hard'],
 ];
 
+/** All friends on one side. */
+const together = (room: RoomView): boolean => room.kind === 'friends' && room.setup.against === 'others';
+
 function person(app: App, room: RoomView, member: MemberView): HTMLElement {
   const you = member.id === room.you;
   const def = findBrawler(member.brawler);
@@ -24,8 +29,14 @@ function person(app: App, room: RoomView, member: MemberView): HTMLElement {
     'li',
     { class: `seat${you ? ' you' : ''}${member.online ? '' : ' away'}` },
     face(app, member.brawler),
-    el('div', {}, nameOf(member.name), el('small', { text: member.online ? (def ? brawlerName(def) : '') : t('Lost connection…'), attrs: { dir: 'auto' } })),
+    el(
+      'div',
+      { class: 'who-is' },
+      nameOf(member.name),
+      room.kind === 'friends' && (room.members.length > 1 || !member.online) ? stateOf(member) : el('small', { text: def ? brawlerName(def) : '', attrs: { dir: 'auto' } }),
+    ),
     room.kind === 'friends' && member.id === room.host && icon('crown', 'icon host'),
+    kickButton(app, room, member),
   );
 }
 
@@ -46,7 +57,7 @@ function teams(app: App, room: RoomView): HTMLElement {
   const mine = me?.team ?? 0;
   const list = (team: number) => {
     const seats = members.filter((m) => m.team === team).map((m) => person(app, room, m));
-    if (team !== mine && seats.length < size && !room.playing && room.kind !== 'solo') seats.push(switchSeat(app, team));
+    if (team !== mine && seats.length < size && !isBusy(room) && room.kind !== 'solo') seats.push(switchSeat(app, team));
     while (seats.length < size) seats.push(emptySeat(bots));
     return el('ul', {}, ...seats);
   };
@@ -69,14 +80,14 @@ function teams(app: App, room: RoomView): HTMLElement {
 }
 
 function everyone(app: App, room: RoomView): HTMLElement {
-  const bots = room.setup.bots !== 'off';
+  const bots = !together(room) && room.setup.bots !== 'off';
   return el(
     'section',
     { class: 'teams single', attrs: { 'data-keep': 'teams' } },
     el(
       'div',
       { class: 'team all' },
-      el('h2', { text: t('Everyone for themselves') }),
+      el('h2', { text: t(together(room) ? 'Together against others' : 'Everyone for themselves') }),
       el('ul', {}, ...room.members.map((m) => person(app, room, m)), bots && emptySeat(true)),
     ),
   );
@@ -84,7 +95,7 @@ function everyone(app: App, room: RoomView): HTMLElement {
 
 function rules(app: App, room: RoomView): HTMLElement {
   const { setup } = room;
-  const locked = room.you !== room.host || room.playing;
+  const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(setup.mode);
   const maps = mapsFor(setup.mode);
   const map = findMap(setup.map) ?? maps[0];
@@ -102,17 +113,18 @@ function rules(app: App, room: RoomView): HTMLElement {
   };
   return el(
     'section',
-    { class: 'rules', attrs: { 'data-keep': 'rules' } },
+    { class: `rules${together(room) ? ' simple' : ''}`, attrs: { 'data-keep': 'rules' } },
     modeTiles(setup.mode, (id) => app.changeSetup({ mode: id }), locked),
     el('p', { class: 'goal', text: mode ? modeGoal(mode) : '' }),
-    el(
+    // Against others the map is a surprise.
+    !together(room) && el(
       'div',
       { class: 'map' },
       arrow('back', t('Map before'), -1),
       el('figure', {}, mapPicture(map), el('figcaption', { text: mapName(map) })),
       arrow('next', t('Next map'), 1),
     ),
-    el(
+    !together(room) && el(
       'div',
       { class: 'details' },
       mode?.teams &&
@@ -131,24 +143,13 @@ function rules(app: App, room: RoomView): HTMLElement {
 export function lobbyScreen(app: App): HTMLElement {
   const { room } = app;
   if (!room) return el('main');
-  const host = room.members.find((m) => m.id === room.host);
-  const mine = room.you === room.host;
-  const friends = room.kind === 'friends';
+  if (together(room) && room.members.length <= ON_STAGE) return partyScreen(app, room);
   const mode = findMode(room.setup.mode);
-  const note = room.playing ? t('A match is running. You are in the next one!') : t('{name} starts the match', { name: host?.name ?? t('Player') });
   return el(
     'main',
     { class: 'lobby' },
-    el(
-      'header',
-      { class: 'bar' },
-      iconButton('back', t('Leave the room'), () => app.leaveRoom(), 'flip'),
-      friends
-        ? el('h1', { class: 'inked room-code' }, el('small', { text: t('Room') }), el('bdi', { text: room.code }))
-        : el('h1', { class: 'inked', text: t('Against bots') }),
-      friends && button(t('Invite'), { icon: 'share', look: 'green', tap: () => app.invite() }),
-    ),
-    mode?.teams || mode?.group ? teams(app, room) : everyone(app, room),
+    roomBar(app, room, room.kind === 'friends' && sidesChoice(app, room)),
+    (mode?.teams || mode?.group) && !together(room) ? teams(app, room) : everyone(app, room),
     rules(app, room),
     el(
       'footer',
@@ -159,9 +160,7 @@ export function lobbyScreen(app: App): HTMLElement {
         face(app, app.brawler.id),
         el('span', {}, nameOf(brawlerName(app.brawler)), el('small', { text: t('Change brawler') })),
       ),
-      mine && !room.playing
-        ? button(t('Start'), { icon: 'play', look: 'sun', big: true, tap: () => app.start() })
-        : el('p', { class: 'note' }, note),
+      launchPad(app, room),
     ),
   );
 }

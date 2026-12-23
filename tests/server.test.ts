@@ -62,8 +62,8 @@ class Friend {
   }
 
   /** Waits until a message of this kind passes the check. */
-  async wait<T extends ServerMessage['t']>(t: T, check: (m: Of<T>) => boolean = () => true): Promise<Of<T>> {
-    const end = Date.now() + 5000;
+  async wait<T extends ServerMessage['t']>(t: T, check: (m: Of<T>) => boolean = () => true, patience = 5000): Promise<Of<T>> {
+    const end = Date.now() + patience;
     for (;;) {
       const found = this.inbox.findLast((m): m is Of<T> => m.t === t && check(m as Of<T>));
       if (found) return found;
@@ -107,12 +107,15 @@ describe('playing with friends', () => {
     // The secret token of a friend must never be visible.
     expect(JSON.stringify(omer.inbox)).not.toContain('Dana-secret');
 
-    omer.send({ t: 'start' }); // only the host can do this
-    dana.send({ t: 'setup', setup: { mode: 'knockout', size: 2, bots: 'easy' } });
+    omer.send({ t: 'play', on: true }); // not everybody is ready
+    dana.send({ t: 'setup', setup: { against: 'friends', mode: 'knockout', size: 2, bots: 'easy' } });
     await omer.wait('room', (m) => m.room.setup.size === 2);
+    // A yes to another match does not count.
+    expect(omer.last('room')?.room.members.some((m) => m.ready)).toBe(false);
+    dana.send({ t: 'play', on: true });
+    await omer.wait('room', (m) => m.room.members[0].ready);
     expect(omer.last('match')).toBeUndefined();
-
-    dana.send({ t: 'start' });
+    omer.send({ t: 'play', on: true });
     const a = await dana.wait('match');
     const b = await omer.wait('match');
     expect(a.match.players).toEqual(b.match.players);
@@ -124,8 +127,10 @@ describe('playing with friends', () => {
 
   test('walking on one screen shows up on the other', async () => {
     const { dana, omer } = await together();
-    dana.send({ t: 'setup', setup: { mode: 'knockout', size: 1, bots: 'off' } });
-    dana.send({ t: 'start' });
+    dana.send({ t: 'setup', setup: { against: 'friends', mode: 'knockout', size: 1, bots: 'off' } });
+    await omer.wait('room', (m) => m.room.setup.size === 1);
+    omer.send({ t: 'play', on: true });
+    dana.send({ t: 'play', on: true });
     const { match } = await dana.wait('match');
     const placeOf = (m: Of<'s'>) => m.f.find((f) => f[0] === match.you);
     const before = placeOf(await omer.wait('s', (m) => m.k >= match.begins && placeOf(m) !== undefined));
@@ -143,7 +148,10 @@ describe('playing with friends', () => {
 
   test('coming back after losing the connection continues the same match', async () => {
     const { dana, omer } = await together();
-    dana.send({ t: 'start' });
+    dana.send({ t: 'setup', setup: { against: 'friends' } });
+    await omer.wait('room', (m) => m.room.setup.against === 'friends');
+    omer.send({ t: 'play', on: true });
+    dana.send({ t: 'play', on: true });
     const { match } = await omer.wait('match');
     await omer.wait('s');
     omer.socket.terminate();
@@ -167,7 +175,7 @@ describe('playing with friends', () => {
 
   test('teams grow when many friends join, and full teams cannot be joined', async () => {
     const { dana, code } = await together();
-    dana.send({ t: 'setup', setup: { size: 1 } });
+    dana.send({ t: 'setup', setup: { against: 'friends', size: 1 } });
     await dana.wait('room', (m) => m.room.setup.size === 1);
     dana.send({ t: 'me', team: 1 });
     const { room } = await dana.wait('room', (m) => m.room.setup.size === 1);
@@ -214,6 +222,31 @@ test('people who press Play at the same time get matched together', async () => 
   other.send({ t: 'quick', mode: 'football' });
   expect((await other.wait('room')).room.members).toHaveLength(1);
 });
+
+test('two rooms of friends meet each other in one match, and go home to their own room', async () => {
+  const people = [await connect('Dana'), await connect('Omer'), await connect('Noa')];
+  const [dana, omer, noa] = people;
+  for (const leader of [dana, noa]) leader.send({ t: 'create', setup: { mode: 'starGrab' } });
+  const { code } = (await dana.wait('room')).room;
+  omer.send({ t: 'join', code });
+  await omer.wait('room');
+  const other = (await noa.wait('room')).room.code;
+  expect(other).not.toBe(code);
+  for (const f of people) f.send({ t: 'play', on: true });
+  await dana.wait('room', (m) => m.room.found?.[0] === 3);
+  const [a, , c] = await Promise.all(people.map((f) => f.wait('match', () => true, 12000)));
+  expect(a.match.players).toEqual(c.match.players);
+  const teams = Object.fromEntries(a.match.players.map((p) => [p.name, p.team]));
+  expect(teams.Dana).toBe(teams.Omer);
+  expect(teams.Noa).not.toBe(teams.Dana);
+  omer.send({ t: 'exit' });
+  const { room } = await omer.wait('room', (m) => m.room.members.some((x) => x.playing) && m.room.members.some((x) => !x.playing));
+  expect(room.code).toBe(code);
+  dana.send({ t: 'exit' });
+  await dana.wait('room', (m) => !m.room.playing && m.room.members.length === 2 && m.room.found === undefined);
+  // Noa is still in the match.
+  expect((await noa.wait('room')).room.playing).toBe(true);
+}, 20000);
 
 describe('bad visitors', () => {
   test('nonsense gets an error and nothing breaks', async () => {

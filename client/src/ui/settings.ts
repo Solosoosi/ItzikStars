@@ -1,4 +1,5 @@
 import type { App } from '../app.ts';
+import { canFill } from '../browser.ts';
 import { APP_DOWNLOAD } from '../../../shared/config.ts';
 import { language, t, type Language, type Text } from '../lang/index.ts';
 import { cleanAddress, previewOnly } from '../net/address.ts';
@@ -66,6 +67,11 @@ export function settingsWindow(app: App): HTMLElement {
       app.setQuality(quality);
       again();
     }),
+    canFill &&
+      choice(t('Full screen'), [['on', t('On')], ['off', t('Off')]], saved.fullscreen ? 'on' : 'off', (value) => {
+        app.setFullscreen(value === 'on');
+        again();
+      }),
     choice(t('Bot level'), [['easy', t('Easy')], ['normal', t('Medium')], ['hard', t('Hard')]], saved.bots, (bots) => {
       save({ bots });
       again();
@@ -77,8 +83,8 @@ export function settingsWindow(app: App): HTMLElement {
       ...HELP.flatMap(([key, what]) => [el('dt', { text: KEYS.includes(key) ? key : t(key as Text) }), el('dd', { text: t(what) })]),
     ),
     el('p', { class: 'tip', text: t('Bushes hide you. Stay out of trouble for three seconds and your health comes back.') }),
-    iPhoneBrowser && el('h3', { text: t('Play in full screen') }),
-    iPhoneBrowser && homeScreenHint(),
+    iPhoneBrowser && !canFill && el('h3', { text: t('Play in full screen') }),
+    iPhoneBrowser && !canFill && homeScreenHint(),
     onAndroid &&
       !inApp &&
       !previewOnly &&
