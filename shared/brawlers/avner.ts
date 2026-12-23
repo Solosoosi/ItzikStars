@@ -7,7 +7,7 @@ export const avner: BrawlerDef = {
   title: 'Short and angry',
   role: 'Fighter',
   color: '#e5383b',
-  hp: 6000,
+  hp: 6300,
   size: 0.82,
   speed: 'fast',
   reload: 1.15,
