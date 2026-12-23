@@ -171,8 +171,9 @@ export class Flights {
       this.move(b, dt);
       if (b.spec.cloud) {
         if (b.left < 0.001 || b.stuck > 0) b.stays -= dt;
-        if (b.stays > 0) this.drawCloud(b);
-        else this.bullets.delete(id);
+        if (b.stays <= 0) this.bullets.delete(id);
+        else if (b.look.shape === 'flame') this.drawFlame(b);
+        else this.drawCloud(b);
         continue;
       }
       // Not exactly 0: adding up many small steps leaves a tiny rest.
@@ -296,6 +297,17 @@ export class Flights {
     const param = Math.abs(b.dx * 7 + b.dy * 3) % 1;
     this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: 0.034, size, color: look.color, alpha: 0.6 * fade });
     this.particles.draw({ shape: Shape.Fume, param, x, y, z: 0.35 + size * 0.35, size: size * 1.05, color: look.color, alpha: 0.85 * fade });
+  }
+
+  /** A flame that runs over the floor, stands up where it ends, and goes out. */
+  private drawFlame(b: FlyingBullet): void {
+    const { look, x, y, age } = b;
+    const fade = Math.min(1, b.stays / 0.25);
+    const size = sizeOf(b.spec, b.left) * Math.min(1, 0.5 + age * 6) * (0.35 + 0.65 * fade);
+    const param = Math.abs(b.dx * 7 + b.dy * 3 + b.spec.range) % 1;
+    this.particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.034, size: size * 1.5, color: look.color, alpha: 0.4 * fade });
+    this.particles.draw({ shape: Shape.Fire, param, x, y, z: size * 0.75, size, color: look.color, alpha: Math.min(1, fade * 2) });
+    if (Math.random() < 0.06) this.particles.emit({ shape: Shape.Puff, x: x + (Math.random() - 0.5) * size, y, z: size, size: 0.07, grow: 0, color: '#ffc93c', life: 0.45, dz: 2.2, solid: true });
   }
 
   private drawLob(l: FlyingLob): void {

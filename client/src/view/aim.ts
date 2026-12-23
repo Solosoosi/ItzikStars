@@ -63,7 +63,7 @@ export class AimView {
         case 'shoot': {
           const wide = ability.spread ?? 0;
           if ((ability.bullets ?? 1) > 1 && wide >= 8) {
-            this.fan(x, y, heading, toRad(wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
+            this.fan(x, y, heading, toRad(wide >= 300 ? 360 : wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
           } else this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
           break;
         }

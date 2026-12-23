@@ -65,12 +65,13 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       const count = (ability.bullets ?? 1) * (twice ? 2 : 1);
       // Two next to each other stay so close that both can hit.
       const spread = Math.max(ability.spread ?? 0, twice ? 8 : 0);
-      const volley = () => {
-        const hit = ability.cloud && new Map<number, number>();
+      // All clouds of one attack count as one, also when they leave one after the other.
+      const hit = ability.cloud && new Map<number, number>();
+      const volley = (n: number) => {
         for (let i = 0; i < count; i++) {
           const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
           const missed = ability.misses && world.random() * 100 < ability.misses;
-          const aim = angle + offset + (missed ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
+          const aim = angle + offset + n * (ability.turns ?? 0) + (missed ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
           const heading = toRad(aim);
           // Start at the edge of the body, but never on the far side of a wall.
           const x = f.x + Math.cos(heading) * 0.45;
@@ -79,8 +80,8 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
           world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, hit);
         }
       };
-      volley();
-      for (let n = 1; n < (ability.bursts ?? 1); n++) world.later(f, n * (ability.burstDelay ?? 0.1), volley);
+      volley(0);
+      for (let n = 1; n < (ability.bursts ?? 1); n++) world.later(f, n * (ability.burstDelay ?? 0.1), () => volley(n));
       return;
     }
 

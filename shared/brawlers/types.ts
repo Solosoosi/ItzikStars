@@ -79,6 +79,8 @@ export type ProjectileShape =
   /** A giant open hand. `color` is the skin. */
   | 'hand'
   | 'snowball'
+  /** Fire. With `cloud` it burns on for a moment where it ends. */
+  | 'flame'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -143,6 +145,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   bursts?: number;
   /** Seconds between the shots of a burst. Default 0.1. */
   burstDelay?: number;
+  /** Every shot of a burst is turned by this many degrees, so a fan becomes a spiral. */
+  turns?: number;
   /** Something to hold only while shooting this. */
   holds?: ProjectileLook;
   /** Where it comes from. Usually the hands. For `behind` they turn around first. */

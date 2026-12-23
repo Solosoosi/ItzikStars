@@ -631,3 +631,21 @@ test('wild punches do not all land', () => {
   expect(hp - foe.hp).toBeGreaterThan(50);
   expect(hp - foe.hp).toBeLessThan(350);
 });
+
+test('flames in all directions hit everybody around, whatever the aim, and count as one fire', () => {
+  const special = {
+    kind: 'shoot', name: '', description: '', charge: 1000, damage: 200, bullets: 8, spread: 315, bursts: 6, burstDelay: 0.2, turns: 17, range: 4, speed: 10, size: 0.3, pierce: true,
+    cloud: { size: 0.8, stays: 0.3, every: 0.4 }, look: { shape: 'flame', color: '#ff6a1f' },
+  } as SuperAbility;
+  for (const aim of [0, 90, 180, 200]) {
+    const { world, me, foe } = duel(OPEN, { super: special }, { hp: 9000 });
+    [foe.x, foe.y] = [me.x + 2, me.y];
+    me.charge = 1;
+    world.command(me, superAttack(aim, 4));
+    run(world, 3);
+    const hits = (foe.maxHp - foe.hp) / 200;
+    expect(hits).toBeGreaterThanOrEqual(2);
+    // Never more often than once every 0.4 seconds, although dozens of flames fly by.
+    expect(hits).toBeLessThanOrEqual(7);
+  }
+});

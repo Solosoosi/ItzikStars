@@ -44,6 +44,8 @@ export const Shape = {
   Loading: 13,
   /** A see-through ball of smoke with a bumpy edge that keeps moving. `param` makes each one different. */
   Fume: 14,
+  /** A flame that flickers, with a yellow heart. Stands up. `param` makes each one different. */
+  Fire: 15,
 } as const;
 
 export interface Grain {
@@ -306,6 +308,23 @@ const FRAGMENT = /* glsl */ `
       color = mix(color, vec3(1.0), rim * 0.35);
     } else if (kind < 9.5) {
       alpha = inside(d - 0.98) * 0.32 + inside(d - 0.98) * inside(0.98 - param - d) * 0.6;
+    } else if (kind > 14.5) {
+      float luck = param * 6.2831853;
+      // From the bottom to the tip: 0 to 1.
+      float up = vAt.y * 0.5 + 0.5;
+      float sway = (sin(uTime * 9.0 + luck + vAt.y * 2.6) * 0.15 + sin(uTime * 15.0 + luck * 3.0 + vAt.y * 5.0) * 0.06) * up;
+      float x = abs(vAt.x - sway);
+      float lick = 0.09 * sin(vAt.y * 9.0 - uTime * 13.0 + luck * 2.0 + sign(vAt.x - sway) * 1.3) * up;
+      float tall = clamp((up - 0.03) / (0.9 + 0.07 * sin(uTime * 11.0 + luck)), 0.0, 1.0);
+      float wide = (0.68 + lick) * pow(sin(3.14159265 * pow(tall, 0.52)), 0.85);
+      float heart = 0.46 * pow(sin(3.14159265 * pow(clamp((up - 0.09) / 0.56, 0.0, 1.0), 0.55)), 0.85);
+      float core = 0.24 * pow(sin(3.14159265 * pow(clamp((up - 0.12) / 0.32, 0.0, 1.0), 0.6)), 0.85);
+      // Not inside(): its edge would tear at the tip, where the width changes quickly.
+      alpha = smoothstep(0.0, 0.05, wide - x);
+      color = mix(color * vec3(0.55, 0.2, 0.15), color, smoothstep(0.05, 0.11, wide - x));
+      color = mix(color, vec3(1.0, 0.62, 0.08), smoothstep(0.0, 0.05, heart - x));
+      color = mix(color, vec3(1.0, 0.95, 0.6), smoothstep(0.0, 0.05, core - x));
+      light = 0.12;
     } else if (kind > 13.5) {
       float blob = d - 0.62;
       float lit = length(vAt - vec2(-0.1, 0.16)) - 0.5;

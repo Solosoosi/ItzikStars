@@ -429,6 +429,10 @@ export class Game {
       this.noise('rage', view.x, view.y);
       if (view === this.me) this.stage.bump(0.45);
     }
+    if (ability.kind === 'shoot' && ability.look.shape === 'flame' && view.present) {
+      this.noise('blaze', view.x, view.y);
+      if (view === this.me) this.stage.bump(0.4);
+    }
     const shout = shoutOf(view.def, ability);
     if (!shout || !view.present || Math.random() * 100 >= (ability.shoutsOften ?? 100)) return;
     if (view.plate.shout(shout)) this.noise('shout', view.x, view.y, ability === view.def.super ? 1 : 0.5);
@@ -594,7 +598,7 @@ export class Game {
         const spec = bulletOf(view.def, event.src);
         if (!spec) return;
         this.flights.shoot(event, spec, view.color);
-        effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
+        if (spec.look.shape !== 'flame') effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
         if (event.src === 2) {
           this.noise('shoot', event.x, event.y, 0.5);
           if (view.def.super.kind === 'summon') this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });

@@ -63,7 +63,7 @@ Every attack and every super has a `kind`. You can use any kind for both.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
-| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (rolls a barrel), `ili.ts` (one giant hand), `nitzan.ts` (sound waves), `yam.ts` (snowballs), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends!) |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (rolls a barrel), `ili.ts` (one giant hand), `nitzan.ts` (sound waves), `yam.ts` (snowballs), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends!), `dolev.ts` (flames in all directions) |
 | `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `avinoam.ts` (shakes it first), `yuval.ts` |
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place), `nitzan.ts` (screams everybody away) |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `odex.ts` (backflip, and a corkscrew), `ili.ts` (four jumps in a row) |

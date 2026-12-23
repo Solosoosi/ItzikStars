@@ -272,6 +272,13 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
         put(ball(size, 12), lighter(color, 0.12 + y), { at: [x, y, z], shine: 0, shade: 0.3 });
       }
       break;
+    case 'flame':
+      // It flies with the tip behind it, like a comet.
+      put(ball(0.78, 16), color, { at: [0, 0, 0.35], shine: 0, shade: 0.15 });
+      for (const [x, y, z, size, tall, turn] of [[0, 0.05, -0.75, 0.68, 1.9, 0], [0.42, 0, -0.35, 0.36, 1.2, -16], [-0.42, 0, -0.4, 0.36, 1.3, 16]]) put(cone(size, tall, 14), color, { at: [x, y, z], turn: [-90, turn, 0], shine: 0, shade: 0.15 });
+      put(ball(0.55, 14), '#ffb31f', { at: [0, 0.38, 0.45], shine: 0, shade: 0, line: 0 });
+      put(ball(0.34, 12), '#fff0a0', { at: [0, 0.68, 0.55], shine: 0, shade: 0, line: 0 });
+      break;
     case 'head': {
       const skin = '#f2c9a8';
       put(ball(0.95, 16), skin, { shine: 0.2 });

@@ -14,12 +14,12 @@ const look: Look = {
   item: { style: 'none' },
 };
 
-/** Throws javelins. And when things get serious, he calls his big brother. */
+/** Throws javelins. And when he has had enough, everything around him burns. */
 export const dolev: BrawlerDef = {
   id: 'dolev',
   name: 'Dolev',
   title: 'The javelin thrower',
-  role: 'Support',
+  role: 'Fighter',
   color: '#8a4fd0',
   hp: 4800,
   speed: 'normal',
@@ -39,29 +39,25 @@ export const dolev: BrawlerDef = {
     look: { shape: 'javelin', color: '#6d3fc4' },
   },
   super: {
-    kind: 'summon',
-    name: 'Big Brother',
-    description: 'Calls his big brother, who runs after enemies and throws javelins too.',
-    shout: "It's not you, it's me!",
-    shoutsOften: 50,
+    kind: 'shoot',
+    name: 'Hellfire',
+    description: 'Shoots flames everywhere, all around him. Whoever is close burns.',
+    shout: 'Amen, burn in the fires of hell!',
     charge: 13000,
-    range: 4,
-    hp: 4200,
-    seconds: 18,
-    walks: 2.6,
-    size: 1.45,
-    // The same face, but older, wider and with a beard.
-    body: {
-      ...look,
-      width: 1.12,
-      head: { ...look.head, wide: 0.05, jaw: 0.5, brows: 1.1 },
-      body: { shoulders: 0.5, arms: 1.2, hands: 1.1 },
-      beard: { style: 'full', color: '#1b1514' },
-      face: 'cool',
-      shirt: { style: 'tshirt', color: '#2b2b38', accent: '#8a4fd0' },
-    },
-    weapon: { damage: 510, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'javelin', color: '#6d3fc4' } },
-    color: '#8a4fd0',
+    cooldown: 0.8,
+    damage: 400,
+    bullets: 8,
+    spread: 315,
+    bursts: 8,
+    burstDelay: 0.2,
+    turns: 17,
+    range: 5.2,
+    speed: 10,
+    size: 0.3,
+    pierce: true,
+    cloud: { size: 0.8, stays: 0.35, every: 0.35 },
+    effects: { burn: { damage: 500, seconds: 2 } },
+    look: { shape: 'flame', color: '#ff6a1f' },
   },
   stars: [
     {
@@ -82,6 +78,6 @@ export const dolev: BrawlerDef = {
     name: 'דולב',
     title: 'זורק הכידונים',
     attack: { name: 'כידון', description: 'זורק כידון, כמו באולימפיאדה. רק שהדשא זה אתה.', shout: 'זה לא אתה, זה אני!' },
-    super: { name: 'האח הגדול', description: 'קורא לאח הגדול שלו, שרץ אחרי אויבים וגם הוא זורק כידונים.', shout: 'זה לא אתה, זה אני!' },
+    super: { name: 'אש הגיהנום', description: 'יורה להבות לכל הכיוונים. כל מי שקרוב אליו נשרף.', shout: 'אמן, תישרפו באש הגיהנום!' },
   },
 };
