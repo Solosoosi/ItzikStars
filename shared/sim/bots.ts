@@ -503,20 +503,32 @@ export class Bot {
     const { world, fighter: f } = this;
     const power = f.charge >= 1 && !isHacked(f, world.tick) ? 1 : 0;
     const goal = this.opening(world.map.goals[1 - f.team], 0, power ? 9.5 : 6.5);
-    // Right in front of it there is no time to wait for a better moment.
-    if (goal && (goal.room > 1 || goal.away < 3)) return this.kickTo(goal, power);
-
     const near = this.foes.length > 0 ? distance(f.x, f.y, this.foes[0].x, this.foes[0].y) : Infinity;
+    const pressed = near < 4.5 && (this.odds < 0.8 || f.hp < f.maxHp * 0.5);
+    // Right in front of it, or about to lose the ball, there is no time to wait for a better moment.
+    if (goal && (goal.room > (pressed ? 0.5 : 1) || goal.away < 3)) return this.kickTo(goal, power);
+
     if (near > 4.5) return undefined;
     const target = world.map.goals[1 - f.team][0];
     const ahead = distance(f.x, f.y, target.x, target.y);
-    const pressed = this.odds < 0.8 || f.hp < f.maxHp * 0.5;
     const free = this.mates.filter((m) => {
       const closer = ahead - distance(m.x, m.y, target.x, target.y);
       return closer > (pressed ? -1.5 : 1.5) && this.foes.every((foe) => distance(foe.x, foe.y, m.x, m.y) > 2.2);
     });
     const mate = this.opening(free, 2.2, 7);
-    return mate && mate.room > 1.3 ? this.kickTo(mate, 0) : undefined;
+    if (mate && mate.room > 1.3) return this.kickTo(mate, 0);
+    // About to lose it, and nobody is free: far ahead, through the biggest gap between the enemies.
+    if (!pressed || near > 3.5 || ahead < 9) return undefined;
+    const middle = headingTo(f.x, f.y, target.x, target.y);
+    const gap = this.opening(
+      [0, 20, -20, 40, -40].map((turn) => {
+        const way = toRad(middle + turn);
+        return { x: f.x + Math.cos(way) * 6, y: f.y + Math.sin(way) * 6 };
+      }),
+      0,
+      7,
+    );
+    return gap && gap.room > 1 ? this.kickTo(gap, 0) : undefined;
   }
 
   /** The spot with the most room between the enemies and the way of the ball. */

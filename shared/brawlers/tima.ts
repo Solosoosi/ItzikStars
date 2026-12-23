@@ -7,10 +7,10 @@ export const tima: BrawlerDef = {
   title: 'The tank',
   role: 'Tank',
   color: '#6f8f4a',
-  hp: 7700,
+  hp: 8100,
   size: 1.15,
   speed: 'fast',
-  reload: 1.5,
+  reload: 1.4,
   attack: {
     kind: 'punch',
     name: 'Tank Fist',
@@ -47,7 +47,7 @@ export const tima: BrawlerDef = {
       name: 'Hugs Heal',
       description: 'A good hug helps both sides. Well, mostly him: he gets health.',
       hebrew: { name: 'חיבוק מרפא', description: 'חיבוק טוב עוזר לשני הצדדים. טוב, בעיקר לו: הוא מקבל חיים.' },
-      change: { super: { effects: { lifesteal: 1.8 } } },
+      change: { super: { effects: { lifesteal: 2.2 } } },
     },
   ],
   look: {

@@ -48,6 +48,8 @@ export class Hud {
   private readonly back = el('div', { class: 'comeback' });
   private readonly eyes = el('div', { class: 'watching' });
   private readonly clock = el('div', { class: 'clock' });
+  /** Seconds left, as shown last time. */
+  private left = Infinity;
   private readonly mine = el('b');
   private readonly theirs = el('b');
   /** Fill up on the way to the target. */
@@ -161,6 +163,9 @@ export class Hud {
       const seconds = String(state.time % 60).padStart(2, '0');
       this.clock.textContent = `${Math.floor(state.time / 60)}:${seconds}`;
       this.clock.classList.toggle('hurry', state.time <= 15);
+      // The clock only ever goes up when a draw gets extra time.
+      if (state.time > this.left + 20) this.say(t('Extra time!'), { tone: 'gold', small: t('The next goal wins. Coming back takes longer now'), seconds: 3 });
+      this.left = state.time;
     }
     const holder = state.countdown?.team ?? -1;
     const mine = holder === this.myTeam;
@@ -221,6 +226,11 @@ export class Hud {
     return el('span', { class: `who ${side}` }, el('img', { attrs: { src: this.portraits.get(player.brawler), alt: '' } }), nameOf(playerName(player)));
   }
 
+  /** Somebody is back in the match. */
+  returned(id: number): void {
+    this.heads.get(id)?.classList.remove('out');
+  }
+
   knockout(victim: PlayerView, by: PlayerView | null): void {
     // The face goes dark, and lights up from below until they are back.
     const wait = findMode(this.match.mode)?.respawn;
@@ -228,7 +238,6 @@ export class Hud {
     if (head && wait) {
       head.classList.add('out');
       head.lastElementChild?.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: wait * 1000 });
-      window.setTimeout(() => head.classList.remove('out'), wait * 1000);
     }
     const line = el('div', { class: 'line' }, by && this.person(by), icon('burst'), this.person(victim));
     this.feedList.append(line);

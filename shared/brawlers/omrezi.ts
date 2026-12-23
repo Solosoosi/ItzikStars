@@ -15,7 +15,7 @@ export const omrezi: BrawlerDef = {
     name: 'Four Fists',
     description: 'Four fast punches at anyone who comes too close.',
     cooldown: 0.6,
-    damage: 340,
+    damage: 355,
     range: 2.8,
     angle: 80,
     hits: 4,

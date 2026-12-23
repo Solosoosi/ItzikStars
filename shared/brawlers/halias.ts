@@ -7,7 +7,7 @@ export const halias: BrawlerDef = {
   title: 'Master of farts, king of fun',
   role: 'Fighter',
   color: '#8bc34a',
-  hp: 5900,
+  hp: 6050,
   speed: 'normal',
   reload: 1.5,
   attack: {

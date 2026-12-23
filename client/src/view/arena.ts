@@ -70,6 +70,8 @@ export class Arena {
   private readonly water: ShaderMaterial | null = null;
   private readonly storm: ShaderMaterial;
   private readonly stormMesh: Mesh;
+  /** Clean floor over the painted shade of what is gone. */
+  private readonly patches: InstancedMesh;
   private readonly trash: { dispose(): void }[] = [];
 
   /** `myTeam` decides which goal is blue (yours) and which is red. */
@@ -93,6 +95,7 @@ export class Arena {
 
     if (map.tiles.includes(Tile.Water)) this.water = this.addWater();
     [this.storm, this.stormMesh] = this.addStorm();
+    this.patches = this.addPatches();
   }
 
   private tilesOf(kind: number): number[] {
@@ -140,6 +143,19 @@ export class Arena {
     outside.receiveShadow = true;
     this.root.add(ground, outside);
     this.trash.push(texture, material, ground.geometry, outsideMaterial, outside.geometry);
+  }
+
+  private addPatches(): InstancedMesh {
+    const breakable = this.grid.tiles.filter((tile) => tile !== Tile.Floor && tile !== Tile.Water && tile !== Tile.Solid).length;
+    const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const material = new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const mesh = new InstancedMesh(geometry, material, Math.max(1, breakable));
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    this.root.add(mesh);
+    this.trash.push(geometry, material, mesh);
+    return mesh;
   }
 
   private paint(pen: CanvasRenderingContext2D): void {
@@ -569,6 +585,14 @@ export class Arena {
       if (i < 0) continue;
       mesh.setMatrixAt(i, new Matrix4().makeScale(0, 0, 0));
       mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (kind !== Tile.Floor && this.patches.count < this.patches.instanceMatrix.count) {
+      const [x, y] = [index % this.map.width, Math.floor(index / this.map.width)];
+      const n = this.patches.count++;
+      this.patches.setMatrixAt(n, new Matrix4().makeTranslation(x + 0.5, 0.004, y + 0.5));
+      this.patches.setColorAt(n, new Color(this.theme.ground[(x + y) % 2]));
+      this.patches.instanceMatrix.needsUpdate = true;
+      if (this.patches.instanceColor) this.patches.instanceColor.needsUpdate = true;
     }
     return kind;
   }

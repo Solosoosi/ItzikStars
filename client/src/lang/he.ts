@@ -177,6 +177,8 @@ export const HEBREW = {
   'Enemies hacked!': 'היריבים נפרצו!',
   'No supers': 'בלי אולטי',
   'Goal!': 'גול!',
+  'Extra time!': 'הארכה!',
+  'The next goal wins. Coming back takes longer now': 'הגול הבא מנצח, ומי שנפל חוזר לאט יותר',
   'Missed!': 'פספוס!',
   'K.O.!': 'נוק־אאוט!',
   'Draw!': 'תיקו!',

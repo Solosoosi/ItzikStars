@@ -730,6 +730,7 @@ export class Game {
         return;
       case 'spawn': {
         const view = this.fighters[event.id];
+        this.hud.returned(event.id);
         const spot = view.track.newest;
         if (!spot) return;
         effects.arrive(spot.x, spot.y, view.color);

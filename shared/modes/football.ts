@@ -20,7 +20,8 @@ const match = (words: Pick<ModeDef, 'id' | 'name' | 'size'>, hebrewName: string)
   goal: `Carry or kick the ball into the other goal. First to ${GOALS_TO_WIN} goals wins`,
   hebrew: { name: hebrewName, goal: `מכניסים את הכדור לשער השני. מנצחים עם ${GOALS_TO_WIN} שערים` },
   teams: true,
-  respawn: 3,
+  // With ten players on the field, a goal only falls when some of them are away for a while.
+  respawn: words.size ? 6 : 3,
 
   create(world) {
     const { center, goals } = world.map;
@@ -147,9 +148,14 @@ const match = (words: Pick<ModeDef, 'id' | 'name' | 'size'>, hebrewName: string)
           else if (!overtime) {
             // Golden goal: clear the walls out of the way so somebody scores.
             overtime = true;
-            world.breakAround(center.x, center.y, 9);
+            world.breakAround(center.x, center.y, words.size ? center.y : 9);
           }
         }
+      },
+
+      onKnockout(f) {
+        // In extra time everybody stays away twice as long, so somebody finds a way through.
+        if (overtime) f.respawnAt += ticks(words.size ? 6 : 3);
       },
 
       state: () => ({

@@ -14,7 +14,7 @@ export const regevinho: BrawlerDef = {
     kind: 'shoot',
     name: 'Avner Launcher',
     description: 'Fires two little Avners. After a hit they leap at the next enemy. They are not happy.',
-    damage: 600,
+    damage: 580,
     bursts: 2,
     burstDelay: 0.17,
     range: 7.6,
