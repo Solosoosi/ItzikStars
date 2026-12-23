@@ -21,22 +21,25 @@ The website lives on GitHub Pages. It is free, never sleeps and needs no other a
 
 From then on every change here updates the website by itself.
 
-How playing together works there:
+### The game server
+
+Rooms run on a small server at [Render](https://render.com): **<https://itzikstars.onrender.com>**. It is free, and every change here updates it by itself.
+
+- Rooms stay open when somebody leaves, and it works on mobile internet and in strict networks, too.
+- **Play** brings you together with whoever else is online. Bots fill the empty places.
+- When nobody has played for 15 minutes, the server falls asleep. The next player waits about a minute.
+- The free plan has a limit for every month. It is enough for about a thousand matches with six friends.
+
+Your own copy of the game needs its own server: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Solosoosi/ItzikStars), then write its address between the quotes of `SERVER` in [`shared/config.ts`](shared/config.ts). Render sometimes asks for a bank card to see that you are a real person. Ask a parent before you type one in.
+
+### Without a server
+
+Leave `SERVER` empty and the game still works:
 
 - Whoever makes a room runs it on their own phone or computer, and the friends connect straight to it. So that person has to keep the game open. When they leave, the room closes.
 - To find each other, the devices use the free public meeting point of [PeerJS](https://peerjs.com). The match itself does not go through it.
-- Devices that play together can see each other's internet address, like in most games without a server. "Play online" can bring you together with people you don't know.
-- On the same Wi-Fi it works best, and from home to home it usually does. Some networks let nobody in, often mobile internet and the Wi-Fi of schools. Then the game says so. Go on the same Wi-Fi, or use your own server (below).
-
-### With your own server
-
-With a server the rooms stay open when somebody leaves, and it works in strict networks, too. [Render](https://render.com) runs one for free:
-
-1. Press this button: [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Solosoosi/ItzikStars), sign in with GitHub and confirm.
-2. After about five minutes Render shows your address, something like `https://itzikstars.onrender.com`. The game already works there.
-3. Write that address between the quotes of `SERVER` in [`shared/config.ts`](shared/config.ts). Then the website on GitHub Pages and the Android app use it as well.
-
-When nobody has played for 15 minutes, the free server falls asleep, and the next player waits about a minute. Render sometimes asks for a bank card to see that you are a real person. Ask a parent before you type one in.
+- Devices that play together can see each other's internet address, like in most games without a server.
+- Some networks let nobody in, often mobile internet and the Wi-Fi of schools. Then the game says so.
 
 ## Get the Android app
 

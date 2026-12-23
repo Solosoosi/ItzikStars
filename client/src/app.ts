@@ -11,7 +11,7 @@ import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '..
 import { keepAwake } from './browser.ts';
 import { Game } from './game/game.ts';
 import { type Language, setLanguage, t, type Text } from './lang/index.ts';
-import { gameServer, inviteLink, previewOnly, versionAt, website } from './net/address.ts';
+import { apart, gameServer, inviteLink, previewOnly, versionAt, website } from './net/address.ts';
 import { FRIENDS, HostLink, openName, roomName, STRANGERS } from './net/hosting.ts';
 import { type Link, type LinkState, OnlineLink, SoloLink, socketTo } from './net/link.ts';
 import { CallingWire } from './net/peers.ts';
@@ -154,7 +154,7 @@ export class App {
   private async lookForNewer(): Promise<void> {
     if (previewOnly || !BUILD) return;
     // A page from a server hears about a new version when it connects.
-    if (!packed && gameServer()) return;
+    if (!packed && gameServer() && !apart) return;
     const site = website();
     if (packed && site.startsWith('http:')) {
       // A computer on your own Wi-Fi. Browsers do not let us ask it, but we may go there.
@@ -179,7 +179,7 @@ export class App {
     if (this.pressing || document.activeElement instanceof HTMLInputElement) return;
     const build = this.newBuild;
     if (packed) this.toWebsite();
-    else if (!gameServer()) reloadFor(build);
+    else if (!gameServer() || apart) reloadFor(build);
     else return;
     this.newBuild = null;
   }
@@ -627,7 +627,7 @@ export class App {
         return;
       case 'welcome':
         // The website was updated while this page was open.
-        if (BUILD && message.build && message.build !== BUILD) this.newBuild = message.build;
+        if (BUILD && message.build && message.build !== BUILD && !apart) this.newBuild = message.build;
         return;
       case 'room':
         // Everybody in a room needs the same version, or somebody may not know a new brawler.

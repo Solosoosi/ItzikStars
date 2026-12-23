@@ -5,11 +5,11 @@
 export const WEBSITE = 'https://solosoosi.github.io/ItzikStars';
 
 /**
- * The address of your own game server, such as 'https://itzikstars.onrender.com', if you have one.
+ * The address of your own game server. The website on GitHub Pages and the Android app play there.
  * Leave it empty and it works without a server: whoever opens a room runs it on their own device,
  * and friends connect to that device.
  */
-export const SERVER = '';
+export const SERVER = 'https://itzikstars.onrender.com';
 
 /** Where two devices find each other before they play. A free public service of the PeerJS project. */
 export const MEETING_POINT = 'wss://0.peerjs.com/peerjs';

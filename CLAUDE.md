@@ -20,7 +20,7 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `shared/maps/index.ts`: maps drawn with letters. `types.ts` explains the letters
 - `shared/modes/*.ts`: rules for winning
 - `shared/sim/`: one step of the game world (30 per second), bots, abilities
-- `shared/room/`: rooms and matches, used by the server and in the browser. `host.ts` is a room on the device of the player who made it, with friends on direct lines (GitHub Pages and the app, unless `SERVER` in `shared/config.ts` names a server)
+- `shared/room/`: rooms and matches, used by the server and in the browser. `host.ts` is a room on the device of the player who made it, with friends on direct lines. That is only used when `SERVER` in `shared/config.ts` is empty; now it names the free server at Render, which every push updates
 - `client/src/net/`: `peers.ts` finds other devices (WebRTC, PeerJS meeting point), `hosting.ts` runs a room for them, `link.ts` talks to a server or a host
 - `shared/config.ts`: numbers for the whole game, the addresses of the website and the server, and the app download
 - `server/`: HTTP files, `/ws`, `/health`

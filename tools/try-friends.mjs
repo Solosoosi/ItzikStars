@@ -1,14 +1,15 @@
 // Tries playing with friends without a server, over the real internet: two browsers, the real
 // meeting point, one room and one match.
 //   SITE=https://... node tools/try-friends.mjs folder-for-pictures
-// Without SITE it uses the website in `dist` (made with `VITE_PAGES=1 npm run build`).
+// Without SITE it uses the website in `dist` (made with `VITE_PAGES=1 VITE_NO_SERVER=1 npm run build`).
+// A website that knows a game server uses that one, and then the end of the test is different.
 // Needs playwright-core and Chrome. GitHub runs this by itself, see .github/workflows/try-friends.yml
 
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createGameServer } from '../server/app.ts';
 import { serveFiles } from '../server/files.ts';
-import { PATHFINDERS } from '../shared/config.ts';
+import { PATHFINDERS, SERVER } from '../shared/config.ts';
 
 const folder = process.argv[2];
 const PORT = 3056;
@@ -102,7 +103,8 @@ try {
 
   await tap(dana, '.ways .btn', 'Play with friends');
   await tap(dana, '.window .btn', 'Make a room');
-  check('a room opens', await until(dana, () => document.querySelector('.lobby'), 30));
+  // A free server that is asleep needs up to a minute.
+  check('a room opens', await until(dana, () => document.querySelector('.lobby'), 100));
   const code = await dana.locator('.room-code bdi').textContent();
 
   const omer = await open('Omer', `${site}#${code}`);
@@ -127,6 +129,15 @@ try {
   await omer.reload();
   check('after loading the page again the friend is back in the match', await until(omer, inMatch, 40));
   await dana.context().close();
+  if (SERVER && letters.some((letter) => letter.endsWith(`opens a line to ${new URL(SERVER).host}`))) {
+    console.log('      They played on the server.');
+    await omer.waitForTimeout(8000);
+    check('the match goes on when the one who made the room leaves', await omer.evaluate(() => Boolean(document.querySelector('.match')) && !document.body.innerText.includes('Reconnecting')));
+    await browser.close();
+    await server?.close();
+    console.log(failures ? `\n${failures} problems` : '\nEverything works.');
+    process.exit(failures ? 1 : 0);
+  }
   // The owner may only have loaded the page again, so friends wait almost a minute and a half.
   check('the friend waits when the owner is gone', await until(omer, () => document.body.innerText.includes('Reconnecting'), 20));
   check('the match ends when the owner does not come back', await until(omer, () => document.querySelector('.home'), 110));

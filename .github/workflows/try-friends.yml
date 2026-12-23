@@ -1,5 +1,5 @@
 # Two browsers play together without a game server, the way friends do on GitHub Pages and in the app.
-# Started by hand, it can also try the real website.
+# Started by hand, it can also try the real website with the real server.
 name: Try playing with friends
 on:
   workflow_dispatch:
@@ -35,6 +35,7 @@ jobs:
       - run: npm run build
         env:
           VITE_PAGES: '1'
+          VITE_NO_SERVER: '1'
       - run: npm install --no-save playwright-core@1.63.0
       - name: Play
         run: node tools/try-friends.mjs pictures
