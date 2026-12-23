@@ -9,7 +9,8 @@ export class Clock {
   private offset = 0;
   private jitter = 0.4;
   private delay = 2;
-  private started = false;
+  /** False until the first message from the match. */
+  started = false;
 
   /** Call when the picture of a game step arrives. `now` is in seconds. */
   push(step: number, now: number): void {

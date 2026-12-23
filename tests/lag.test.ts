@@ -67,6 +67,7 @@ function run(lagMs: number, jitterMs: number, seconds = 25): Report {
   let now = 0;
   for (const p of people) room.join({ id: p.id, name: p.id, brawler: 'rotem', kit: USUAL_KIT, send: (m) => p.down.send(m, now) });
   room.handle('a', { t: 'start' });
+  for (const p of people) room.handle(p.id, { t: 'ready' });
 
   const report: Report = { ownJump: 0, ownGap: 0, otherJump: 0, walked: 0 };
   let nextStep = 0;

@@ -29,7 +29,7 @@ export const avner: BrawlerDef = {
     name: 'Furious',
     description: 'Gets red with anger. Hits harder, attacks and runs faster for 6 seconds.',
     shout: 'WHO SAID SHORT?!',
-    charge: 6000,
+    charge: 12700,
     cooldown: 0.6,
     rage: true,
     pump: { damage: 45, rate: 60, seconds: 6 },

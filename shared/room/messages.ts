@@ -83,6 +83,8 @@ export function readMessage(text: string): ClientMessage | null {
     }
     case 'start':
       return { t: 'start' };
+    case 'ready':
+      return { t: 'ready' };
     case 'in': {
       if (!Array.isArray(raw.c) || raw.c.length > MAX_COMMANDS) return null;
       const commands = raw.c.map(readCommand);

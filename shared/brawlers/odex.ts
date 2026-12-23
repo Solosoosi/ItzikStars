@@ -27,7 +27,7 @@ export const odex: BrawlerDef = {
     kind: 'dash',
     name: 'Corkscrew',
     description: 'Flies head first like a screw, right through everyone, and through walls.',
-    charge: 5200,
+    charge: 10000,
     damage: 1650,
     range: 8,
     speed: 13,

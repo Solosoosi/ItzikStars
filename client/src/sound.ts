@@ -147,7 +147,7 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'wave' || shape === 'note') return 'strum';
       if (shape === 'laser') return 'laser';
       if (shape === 'hand') return 'whoosh';
-      if (shape === 'snowball') return 'throw';
+      if (shape === 'snowball' || shape === 'javelin') return 'throw';
       if (shape === 'football') return 'kick';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';
       return ability.range >= 9 ? 'sniper' : 'shoot';

@@ -135,6 +135,8 @@ export class Game {
   private waiting = 0;
   private started = false;
   private counted = 4;
+  /** Pictures drawn so far, up to the moment when we tell the others that we are here. */
+  private drawn = 0;
   private results: MatchResults | null = null;
   private wanted: { slot: Slot; angle: number; distance: number } | null = null;
   /** After attacking you keep looking at the target for a moment. */
@@ -745,7 +747,6 @@ export class Game {
     const by = this.fighters[event.by];
     const shape = by && bulletOf(by.def, 0)?.look.shape;
     if (view?.present && shape === 'sunshine') view.plate.say('😄');
-    else if (view?.present && shape === 'promotion') view.plate.say('📈');
     else if (view?.present && shape === 'hand') {
       view.plate.say('✋');
       this.effects.clap(view.x, view.y);
@@ -844,19 +845,22 @@ export class Game {
     this.wasReady = ready;
 
     this.stage.render();
+    // The first pictures take the longest. After them, this device can keep up with the countdown.
+    if (this.drawn < 3 && ++this.drawn === 3) this.options.send({ t: 'ready' });
   }
 
   private countDown(step: number): void {
     if (this.started) return;
-    const left = (this.match.begins - step) / TICK_RATE;
+    // Until the first message arrives nobody knows how late it is.
+    const left = this.clock.started ? (this.match.begins - step) / TICK_RATE : 4;
     const count = Math.ceil(left);
     if (left <= 0) {
       this.started = true;
-      this.hud.say(t('Go!'), { tone: 'gold', seconds: 0.8 });
+      this.hud.count(t('Go!'));
       this.options.sound.play('go');
     } else if (count !== this.counted && count <= 3) {
       this.counted = count;
-      this.hud.say(String(count), { small: modeGoal(this.mode), seconds: Infinity });
+      this.hud.count(String(count), modeGoal(this.mode));
       this.options.sound.play('beep');
     } else if (this.counted === 4) {
       this.counted = 5;
@@ -1047,7 +1051,9 @@ export class Game {
         view.rolled += speed * dt;
         const [far, side] = [0.46 + Math.abs(Math.sin(view.rolled * 2.2)) * 0.2 * Math.min(1, speed), Math.sin(view.rolled * 2.2) * 0.13];
         const [bx, by] = [view.x + cx * far - cy * side, view.y + cy * far + cx * side];
-        this.batch('ball', () => projectileShape('football', '#ffffff'), 0.1).put({ x: bx, y: by, z: 0.24, size: 0.24, heading: view.heading, roll: view.rolled / 0.24 });
+        const { attack } = view.def;
+        const color = attack.kind === 'shoot' && attack.look.shape === 'football' ? attack.look.color : '#ffffff';
+        this.batch(`ball ${color}`, () => projectileShape('football', color), 0.1).put({ x: bx, y: by, z: 0.24, size: 0.24, heading: view.heading, roll: view.rolled / 0.24 });
         this.particles.draw({ shape: Shape.Puff, flat: true, x: bx, y: by, z: 0.03, size: 0.24, color: '#1b1430', alpha: 0.3 });
         continue;
       }

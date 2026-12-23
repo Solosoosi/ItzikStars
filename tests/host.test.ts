@@ -82,6 +82,8 @@ describe('a room on the device of a player', () => {
     omer.say({ t: 'start' });
     expect(boss.last('match')).toBeUndefined();
     host.handle({ t: 'start' });
+    host.handle({ t: 'ready' });
+    omer.say({ t: 'ready' });
     expect(boss.last('match')?.match.players).toEqual(omer.last('match')?.match.players);
     expect(boss.last('match')?.match.you).not.toBe(omer.last('match')?.match.you);
     pass(1, [omer]);

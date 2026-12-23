@@ -26,7 +26,7 @@ export const shaglil: BrawlerDef = {
     kind: 'dash',
     name: 'Climb Anything',
     description: 'Climbs slowly over every wall and lands on the enemy.',
-    charge: 6000,
+    charge: 12200,
     damage: 1320,
     range: 9,
     speed: 5.8,

@@ -23,6 +23,8 @@ export const MAX_MEMBERS = 10;
 const SOLO_PLAYERS = 8;
 /** How long a public room waits for more people. */
 const PUBLIC_WAIT = 7;
+/** Slow phones need a while to draw the arena. The countdown waits this long for them, and no longer. */
+const LOADING = 10;
 /** How long the arena stays visible behind the "Victory!" sign. */
 const CURTAIN = 3;
 /** When only bots are left in the match, it is decided quickly after this many seconds. */
@@ -46,6 +48,8 @@ interface Member {
   send: (message: ServerMessage) => void;
   /** Their fighter in the running match, or -1. */
   fighter: number;
+  /** Has the arena on the screen. */
+  ready: boolean;
   nextEmote: number;
 }
 
@@ -65,6 +69,8 @@ export class Room {
   private host = '';
   private match: Match | null = null;
   private curtain = 0;
+  /** Until then the match waits for everybody's screen. */
+  private holdUntil = 0;
   /** Counts game steps, for the waiting time and emotes. */
   private clock = 0;
   private startsAt = -1;
@@ -113,7 +119,7 @@ export class Room {
 
   join(newcomer: Newcomer): void {
     const team = this.count(0) <= this.count(1) ? 0 : 1;
-    this.members.push({ ...newcomer, team, online: true, fighter: -1, nextEmote: 0 });
+    this.members.push({ ...newcomer, team, online: true, fighter: -1, ready: false, nextEmote: 0 });
     if (!this.host) this.host = newcomer.id;
     this.makeRoomForTeams();
     if (this.kind === 'public') {
@@ -163,6 +169,9 @@ export class Room {
     switch (message.t) {
       case 'in':
         if (this.match && member.fighter >= 0) this.match.receive(member.fighter, message.c);
+        return;
+      case 'ready':
+        member.ready = true;
         return;
       case 'emote':
         if (this.match && member.fighter >= 0 && message.e < EMOTES.length && this.clock >= member.nextEmote) {
@@ -223,9 +232,10 @@ export class Room {
     const map = findMap(this.setup.map);
     if (!mode || !map || this.members.length === 0) return;
 
-    const people = this.members.filter((m) => m.online);
-    const seats: Seat[] = people.map((m, i) => {
+    // Whoever lost the connection just now also gets a place. A bot plays there until they are back.
+    const seats: Seat[] = this.members.map((m, i) => {
       m.fighter = i;
+      m.ready = false;
       return { name: m.name, brawler: m.brawler, kit: m.kit, team: m.team, bot: false };
     });
     const names = this.shuffle(BOT_NAMES);
@@ -261,8 +271,12 @@ export class Room {
     });
     this.curtain = 0;
     this.lonely = 0;
+    this.holdUntil = this.clock + ticks(LOADING);
     this.tellEveryone();
-    for (const m of people) m.send({ t: 'match', match: this.match.viewFor(m.fighter) });
+    for (const m of this.members) {
+      if (m.online) m.send({ t: 'match', match: this.match.viewFor(m.fighter) });
+      else this.match.setAway(m.fighter, true);
+    }
   }
 
   /** Moves the room forward by one game step. */
@@ -278,6 +292,10 @@ export class Room {
       return;
     }
 
+    if (this.clock < this.holdUntil) {
+      if (this.members.some((m) => m.online && m.fighter >= 0 && !m.ready)) return;
+      this.holdUntil = 0;
+    }
     const { match } = this;
     const wasOver = match.over;
     match.step();

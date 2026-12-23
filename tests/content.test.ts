@@ -85,8 +85,8 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
       const damage = fullDamage(attack);
       expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
       expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
-      expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeGreaterThanOrEqual(2.5);
-      expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeLessThanOrEqual(10);
+      expect(b.super.charge / damage, 'the super should take 3.5 to 18 full attacks').toBeGreaterThanOrEqual(3.5);
+      expect(b.super.charge / damage, 'the super should take 3.5 to 18 full attacks').toBeLessThanOrEqual(18);
     }
   });
 

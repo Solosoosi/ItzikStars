@@ -27,7 +27,7 @@ export const regevinho: BrawlerDef = {
     kind: 'shoot',
     name: 'Halias Cannon',
     description: 'Fires a whole Halias through everyone and through walls. The smell keeps hurting.',
-    charge: 6200,
+    charge: 13800,
     cooldown: 0.8,
     damage: 2090,
     range: 11,

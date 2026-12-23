@@ -128,6 +128,14 @@ export class Hud {
     }
   }
 
+  /** 3, 2, 1, Go! */
+  count(text: string, small = ''): void {
+    clearTimeout(this.bannerTimer);
+    const last = small === '';
+    this.banner.replaceChildren(el('div', { class: `counting ${last ? 'go' : ''}` }, !last && el('small', { text: small }), el('b', { text })));
+    if (last) this.bannerTimer = window.setTimeout(() => this.banner.replaceChildren(), 900);
+  }
+
   quiet(): void {
     clearTimeout(this.bannerTimer);
     this.banner.replaceChildren();

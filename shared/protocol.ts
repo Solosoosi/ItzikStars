@@ -33,6 +33,8 @@ export type ClientMessage =
   | { t: 'me'; name?: string; brawler?: string; kit?: Kit; team?: number }
   | { t: 'setup'; setup: Partial<Setup> }
   | { t: 'start' }
+  /** The arena is on the screen, so the countdown may begin. */
+  | { t: 'ready' }
   | { t: 'in'; c: WireCommand[] }
   | { t: 'emote'; e: number }
   | { t: 'ping'; at: number };

@@ -181,11 +181,47 @@ test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.
   },
 );
 
+test('the countdown waits until everybody sees the arena', () => {
+  const inbox: ServerMessage[] = [];
+  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'showdown' }, random: () => 0.4 });
+  for (const id of ['fast', 'slow']) room.join({ id, name: id, brawler: 'rotem', kit: USUAL_KIT, send: (m) => id === 'fast' && inbox.push(m) });
+  room.handle('fast', { t: 'start' });
+  const steps = () => inbox.filter((m) => m.t === 's').length;
+  room.handle('fast', { t: 'ready' });
+  for (let i = 0; i < ticks(5); i++) room.step();
+  expect(steps()).toBe(0);
+  room.handle('slow', { t: 'ready' });
+  for (let i = 0; i < ticks(1); i++) room.step();
+  expect(steps()).toBe(ticks(1));
+});
+
+test('somebody without signal at the start still has a place in the match', () => {
+  const inbox: ServerMessage[] = [];
+  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'knockout', bots: 'off' }, random: () => 0.4 });
+  room.join({ id: 'host', name: 'Host', brawler: 'rotem', kit: USUAL_KIT, send: () => {} });
+  room.join({ id: 'tunnel', name: 'Tunnel', brawler: 'nir', kit: USUAL_KIT, send: () => {} });
+  room.setOffline('tunnel');
+  room.handle('host', { t: 'start' });
+  room.setOnline('tunnel', (m) => inbox.push(m));
+  const match = inbox.find((m) => m.t === 'match');
+  expect(match?.t === 'match' && match.match.players[match.match.you].name).toBe('Tunnel');
+});
+
+test('nobody waits forever for a phone that does not answer', () => {
+  const inbox: ServerMessage[] = [];
+  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'showdown' }, random: () => 0.4 });
+  room.join({ id: 'me', name: 'Me', brawler: 'rotem', kit: USUAL_KIT, send: (m) => inbox.push(m) });
+  room.handle('me', { t: 'start' });
+  for (let i = 0; i < ticks(13); i++) room.step();
+  expect(inbox.some((m) => m.t === 's')).toBe(true);
+});
+
 test('a match with only bots left is decided quickly', () => {
   const inbox: ServerMessage[] = [];
   const room = new Room({ code: '1', kind: 'solo', setup: { mode: 'showdown' }, random: () => 0.4 });
   room.join({ id: 'me', name: 'Me', brawler: 'rotem', kit: USUAL_KIT, send: (m) => inbox.push(m) });
   room.handle('me', { t: 'start' });
+  room.handle('me', { t: 'ready' });
   // Standing still in the open ends badly sooner or later.
   let steps = 0;
   const out = () => inbox.some((m) => m.t === 's' && m.e?.some((e) => e.t === 'ko' && e.id === 0));

@@ -28,7 +28,7 @@ export const ili: BrawlerDef = {
     kind: 'dash',
     name: 'Boing Boing Boing',
     description: 'Hops four times in a row, from enemy to enemy. Steer with the walking stick.',
-    charge: 6400,
+    charge: 13400,
     damage: 680,
     range: 5,
     speed: 8.5,

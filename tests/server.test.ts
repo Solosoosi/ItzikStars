@@ -41,7 +41,10 @@ class Friend {
   constructor(socket: WebSocket) {
     this.socket = socket;
     socket.on('message', (data) => {
-      this.inbox.push(JSON.parse(data.toString()));
+      const message = JSON.parse(data.toString()) as ServerMessage;
+      this.inbox.push(message);
+      // A real page says this once the arena is drawn.
+      if (message.t === 'match') this.send({ t: 'ready' });
       for (const wake of this.waiting.splice(0)) wake();
     });
     socket.on('close', (code) => {

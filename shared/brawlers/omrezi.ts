@@ -26,7 +26,7 @@ export const omrezi: BrawlerDef = {
     kind: 'dash',
     name: 'Take a Seat',
     description: 'Leaps over walls back first and sits down on the enemies. They stay under there a bit.',
-    charge: 7200,
+    charge: 14500,
     damage: 1100,
     range: 8.5,
     speed: 9.5,

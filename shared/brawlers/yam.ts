@@ -27,7 +27,7 @@ export const yam: BrawlerDef = {
     kind: 'buff',
     name: 'Snowboard',
     description: 'Jumps on a snowboard: much faster, and twice as many snowballs.',
-    charge: 5400,
+    charge: 10500,
     speed: { percent: 45, seconds: 8 },
     double: { seconds: 8 },
     ride: { as: 'snowboard' },

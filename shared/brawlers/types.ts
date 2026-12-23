@@ -63,8 +63,8 @@ export type ProjectileShape =
   | 'sock'
   /** A small sun with a big smile. */
   | 'sunshine'
-  /** A medal with a golden arrow that points up. `color` is the medal. */
-  | 'promotion'
+  /** A long spear from the Olympics. `color` is the cord around it. */
+  | 'javelin'
   /** Not for flying, but for `holds`. */
   | 'pistol'
   /** A bottle of water, for `drinks`. */
@@ -300,7 +300,7 @@ export type Ability = ShootAbility | ThrowAbility | PunchAbility | DashAbility |
 
 /** A super is any ability plus how hard it is to earn. */
 export type SuperAbility = Ability & {
-  /** Damage you must deal with normal attacks to fill it. About 5-8 good hits, e.g. 6000. */
+  /** Damage you must deal with normal attacks to fill it. About 8-14 good hits, e.g. 11000. */
   charge: number;
 };
 

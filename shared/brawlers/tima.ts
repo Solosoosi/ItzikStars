@@ -8,7 +8,7 @@ export const tima: BrawlerDef = {
   role: 'Tank',
   color: '#6f8f4a',
   hp: 8200,
-  size: 1.35,
+  size: 1.15,
   speed: 'fast',
   reload: 1.5,
   attack: {
@@ -27,7 +27,7 @@ export const tima: BrawlerDef = {
     name: 'Bear Hug',
     description: 'Runs through walls with open arms, catches someone and hugs them very hard.',
     shout: 'Come here, hug!',
-    charge: 6000,
+    charge: 13700,
     damage: 1650,
     range: 7.5,
     speed: 10,

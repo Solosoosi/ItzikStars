@@ -14,11 +14,11 @@ const look: Look = {
   item: { style: 'none' },
 };
 
-/** Everybody around him gets promoted. And when things get serious, he calls his big brother. */
+/** Throws javelins. And when things get serious, he calls his big brother. */
 export const dolev: BrawlerDef = {
   id: 'dolev',
   name: 'Dolev',
-  title: 'Promotes everybody',
+  title: 'The javelin thrower',
   role: 'Support',
   color: '#8a4fd0',
   hp: 4800,
@@ -26,8 +26,8 @@ export const dolev: BrawlerDef = {
   reload: 1.55,
   attack: {
     kind: 'shoot',
-    name: 'Promotion',
-    description: 'Throws a promotion at you. It only goes up from here, except for your health.',
+    name: 'Javelin',
+    description: 'Throws a javelin, like in the Olympics. But you are the lawn.',
     shout: "It's not you, it's me!",
     shoutsOften: 20,
     cooldown: 0.5,
@@ -36,15 +36,15 @@ export const dolev: BrawlerDef = {
     speed: 12.5,
     size: 0.3,
     effects: { knockback: 0.4 },
-    look: { shape: 'promotion', color: '#6d3fc4' },
+    look: { shape: 'javelin', color: '#6d3fc4' },
   },
   super: {
     kind: 'summon',
     name: 'Big Brother',
-    description: 'Calls his big brother, who runs after enemies and throws promotions too.',
+    description: 'Calls his big brother, who runs after enemies and throws javelins too.',
     shout: "It's not you, it's me!",
     shoutsOften: 50,
-    charge: 5800,
+    charge: 13000,
     range: 4,
     hp: 4200,
     seconds: 18,
@@ -60,14 +60,14 @@ export const dolev: BrawlerDef = {
       face: 'cool',
       shirt: { style: 'tshirt', color: '#2b2b38', accent: '#8a4fd0' },
     },
-    weapon: { damage: 510, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'promotion', color: '#6d3fc4' } },
+    weapon: { damage: 510, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'javelin', color: '#6d3fc4' } },
     color: '#8a4fd0',
   },
   stars: [
     {
-      name: 'Promotions for All',
-      description: 'The promotion flies through everybody. Nobody is left out.',
-      hebrew: { name: 'קידום לכולם', description: 'הקידום עובר דרך כולם. אף אחד לא נשאר בחוץ.' },
+      name: 'Right Through',
+      description: 'The javelin flies through everybody. Nobody is left out.',
+      hebrew: { name: 'דרך כולם', description: 'הכידון עובר דרך כולם. אף אחד לא נשאר בחוץ.' },
       change: { attack: { pierce: true, size: 0.33 } },
     },
     {
@@ -80,8 +80,8 @@ export const dolev: BrawlerDef = {
   look,
   hebrew: {
     name: 'דולב',
-    title: 'מקדם את כולם',
-    attack: { name: 'קידום', description: 'זורק עליך קידום. מפה הכול רק עולה, חוץ מהחיים שלך.', shout: 'זה לא אתה, זה אני!' },
-    super: { name: 'האח הגדול', description: 'קורא לאח הגדול שלו, שרץ אחרי אויבים וגם הוא זורק קידומים.', shout: 'זה לא אתה, זה אני!' },
+    title: 'זורק הכידונים',
+    attack: { name: 'כידון', description: 'זורק כידון, כמו באולימפיאדה. רק שהדשא זה אתה.', shout: 'זה לא אתה, זה אני!' },
+    super: { name: 'האח הגדול', description: 'קורא לאח הגדול שלו, שרץ אחרי אויבים וגם הוא זורק כידונים.', shout: 'זה לא אתה, זה אני!' },
   },
 };

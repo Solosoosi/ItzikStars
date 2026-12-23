@@ -30,7 +30,7 @@ export const yotkay: BrawlerDef = {
     name: 'Scooter Ride',
     description: 'Rides a scooter in a cloud of smoke, very fast, and runs over everyone in the way.',
     shout: 'Another one stolen!',
-    charge: 5400,
+    charge: 8700,
     speed: { percent: 75, seconds: 4.5 },
     ride: { damage: 500, effects: { knockback: 1.8, stun: 0.4 }, smoke: '#d5d8dd' },
     color: '#ff9f1c',

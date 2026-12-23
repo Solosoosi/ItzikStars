@@ -28,7 +28,7 @@ export const rotem: BrawlerDef = {
     kind: 'buff',
     name: 'System Hacked',
     description: 'Types code for a second. Then no enemy can use a super for 7.5 seconds.',
-    charge: 5700,
+    charge: 12500,
     cooldown: 1,
     hack: { typing: 1, seconds: 7.5, look: { shape: 'laptop', color: '#9aa6b8' } },
     color: '#4dff9a',

@@ -43,7 +43,7 @@ export const template: BrawlerDef = {
     kind: 'throw',
     name: 'Pizza Party',
     description: 'Throws pizza over walls. It makes everyone slow.',
-    charge: 6000,
+    charge: 11000,
     damage: 1320,
     range: 8,
     radius: 2,

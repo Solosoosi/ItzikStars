@@ -214,9 +214,10 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(ball(0.45, 8), '#ffffff', { at: [-0.35, 0.65, 0.2], size: [1, 0.6, 1] });
       break;
     case 'football':
-      put(ball(1, 16), '#ffffff');
+      // The ball of the Football mode is white, so a brawler's own ball has another color.
+      put(ball(1, 16), color);
       for (const [x, y, z] of [[0, 1, 0], [0.89, 0.45, 0], [-0.89, 0.45, 0], [0, 0.45, 0.89], [0, 0.45, -0.89], [0.7, -0.45, 0.55], [-0.7, -0.45, 0.55], [0, -0.45, -0.89]]) {
-        put(ball(0.36, 8), '#26232f', { at: [x * 0.74, y * 0.74, z * 0.74] });
+        put(ball(0.36, 8), color === '#ffffff' ? '#26232f' : '#ffd84a', { at: [x * 0.74, y * 0.74, z * 0.74] });
       }
       break;
     case 'star':
@@ -390,11 +391,14 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       }
       put(ring(0.27, 0.05, 160, 16), '#3a2415', { at: [0, -0.07, 0.42], turn: [0, 0, 190], line: 0 });
       break;
-    case 'promotion':
-      // The arrow looks along +z, like the smile of the sun.
-      put(ball(0.95, 22), color, { size: [1, 1, 0.24], shine: 0.35 });
-      put(ring(0.9, 0.12, 360, 26), '#ffc531', { shine: 1 });
-      for (const side of [-1, 1]) put(cutOut([[0, 0.72], [0.56, 0.1], [0.24, 0.1], [0.24, -0.6], [-0.24, -0.6], [-0.24, 0.1], [-0.56, 0.1]], 0.14, 0.05), '#ffd84a', { at: [0, 0, side * 0.25], shine: 1, line: 0.7 });
+    case 'javelin':
+      // Most of it is behind the tip, so it comes out of the hand and not out of the chest.
+      put(pill(0.17, 5.2, 10), '#f4f2ee', { at: [0, 0, -1.9], turn: [90, 0, 0] });
+      put(cone(0.3, 1.5, 12), '#c3cad6', { at: [0, 0, 1.35], turn: [90, 0, 0], shine: 1 });
+      for (const z of [0.35, -0.05, -3.5, -3.9]) put(tube(0.24, 0.24, 0.24, 12), z > -1 ? '#ffd84a' : color, { at: [0, 0, z], turn: [90, 0, 0] });
+      // The cord for the hand.
+      put(tube(0.27, 0.27, 1.1, 14), color, { at: [0, 0, -1.6], turn: [90, 0, 0] });
+      for (const z of [-1.25, -1.6, -1.95]) put(tube(0.31, 0.31, 0.1, 14), lighter(color, 0.3), { at: [0, 0, z], turn: [90, 0, 0], line: 0 });
       break;
     case 'water':
       put(tube(0.62, 0.62, 1.9, 18), color, { at: [0, 0, -0.2], turn: [90, 0, 0], shine: 1 });

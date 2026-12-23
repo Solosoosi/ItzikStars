@@ -8,6 +8,7 @@ export const nine: BrawlerDef = {
   role: 'Tank',
   color: '#f25f5c',
   hp: 6000,
+  size: 1.15,
   speed: 'normal',
   reload: 1.6,
   attack: {
@@ -28,7 +29,7 @@ export const nine: BrawlerDef = {
     kind: 'buff',
     name: 'Leg Day',
     description: 'Runs much faster for 10 seconds. Those legs never miss a workout.',
-    charge: 5600,
+    charge: 12100,
     speed: { percent: 50, seconds: 10 },
     color: '#ff8f7a',
   },
@@ -48,8 +49,8 @@ export const nine: BrawlerDef = {
   ],
   look: {
     skin: '#d3a07a',
-    height: 1.09,
-    width: 1.36,
+    height: 1,
+    width: 1.3,
     head: {
       long: 0.5,
       jaw: 0.4,
