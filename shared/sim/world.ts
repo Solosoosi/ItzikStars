@@ -44,6 +44,8 @@ import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
 
 /** How far apart two people in a hug stand, in tiles. */
 const HUG_REACH = 0.8;
+/** Something that comes back is caught from this far away, in tiles. */
+const CATCH = 0.35;
 
 /** A power box, a helper of a brawler, or the house where the helpers come from. */
 export interface Structure {
@@ -84,6 +86,10 @@ export interface FlyingBullet {
   dy: number;
   left: number;
   bounces: number;
+  /** How many more enemies it can go on to. */
+  leaps: number;
+  /** On the way back to its owner. */
+  back: boolean;
   /** Who it touched, and the step from which it can hurt them again. */
   hit: Map<number, number>;
   /** Steps that a cloud still hangs in the air after it stopped. */
@@ -240,6 +246,12 @@ export class World {
     return true;
   }
 
+  /** How many of the things that come back are still in the air. */
+  private thrown(f: Fighter): number {
+    if (f.def.attack.kind !== 'shoot' || !f.def.attack.returns) return 0;
+    return this.bullets.reduce((sum, b) => sum + (b.owner === f && b.src === 0 ? 1 : 0), 0);
+  }
+
   /** How fast somebody attacks and reloads. 1 is normal. */
   private rate(f: Fighter): number {
     return f.pump && f.pump.until > this.tick ? 1 + f.pump.rate : 1;
@@ -286,7 +298,8 @@ export class World {
       else if (this.fire(f, queued)) f.queued = null;
     }
     if (f.perks.length > 0) this.stepPerks(f);
-    if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f) * (1 + f.edge.reload)) / f.def.reload);
+    const room = f.magazine - this.thrown(f);
+    if (f.ammo < room) f.ammo = Math.min(room, f.ammo + (DT * this.rate(f) * (1 + f.edge.reload)) / f.def.reload);
     if (f.motion) this.stepMotion(f);
     if (f.ride) this.stepRide(f, f.ride);
     if (f.dance) this.stepDance(f, f.dance);
@@ -337,7 +350,7 @@ export class World {
     const { heal, ammo, charge, speed, armor, damage } = reward;
     const { tick } = this;
     if (heal) this.heal(f, (f.maxHp * heal) / 100, null);
-    if (ammo) f.ammo = Math.min(MAX_AMMO, f.ammo + ammo);
+    if (ammo) f.ammo = Math.min(f.magazine, f.ammo + (ammo * f.magazine) / MAX_AMMO);
     if (charge) f.charge = Math.min(1, f.charge + charge / 100);
     // Nothing that is already better gets worse.
     if (speed && !(f.haste && f.haste.until > tick && f.haste.share > speed.percent / 100)) f.haste = { share: speed.percent / 100, until: tick + ticks(speed.seconds) };
@@ -521,7 +534,7 @@ export class World {
     f.shield = f.maxShield;
     f.nextDodge = 0;
     f.snacked = false;
-    f.ammo = MAX_AMMO;
+    f.ammo = f.magazine;
     f.immuneUntil = first ? 0 : this.tick + ticks(SPAWN_SHIELD);
     if (!first) this.events.push({ t: 'spawn', id: f.id });
   }
@@ -747,7 +760,8 @@ export class World {
   // ------------------------------------------------------ bullets and throws
 
   /** Clouds that leave together share `hit`, so nobody is hurt by all of them at once. */
-  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number, hit: FlyingBullet['hit'] = new Map()): void {
+  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number, more: { hit?: FlyingBullet['hit']; bit?: boolean; leaps?: number } = {}): void {
+    const { hit = new Map(), bit = false, leaps = spec.leaps?.times ?? 0 } = more;
     const heading = toRad(angle);
     const bullet: FlyingBullet = {
       id: this.newId(),
@@ -761,6 +775,8 @@ export class World {
       dy: Math.sin(heading),
       left: spec.range,
       bounces: spec.bounces ?? 0,
+      leaps,
+      back: false,
       hit,
       stays: ticks(spec.cloud?.stays ?? 0),
       stopped: false,
@@ -774,15 +790,20 @@ export class World {
       x: round(x),
       y: round(y),
       a: Math.round(angle * 10) / 10,
+      ...(bit && { bit: 1 }),
     });
   }
 
   private stepBullets(): void {
-    this.bullets = this.bullets.filter((b) => this.stepBullet(b));
+    const flying = this.bullets;
+    // Whatever breaks or leaps adds new ones on the way.
+    this.bullets = [];
+    for (const b of flying) if (this.stepBullet(b)) this.bullets.push(b);
   }
 
   /** Returns false when the bullet is done. */
   private stepBullet(b: FlyingBullet): boolean {
+    if (b.back) return this.flyHome(b);
     let travel = b.stopped ? 0 : Math.min(b.left, paceOf(b.spec, b.left) * DT);
     b.left -= travel;
     const size = sizeOf(b.spec, b.left);
@@ -802,10 +823,7 @@ export class World {
           [b.x, b.y, b.stopped] = [fromX, fromY, true];
           break;
         }
-        if (b.bounces <= 0) {
-          this.events.push({ t: 'gone', id: b.id, x: round(fromX), y: round(fromY) });
-          return false;
-        }
+        if (b.bounces <= 0) return this.end(b, fromX, fromY, true);
         b.bounces--;
         bounce(this.grid, b, fromX, fromY);
         // It may hit someone again after a bounce.
@@ -823,11 +841,64 @@ export class World {
       }
 
       if (this.touch(b, fromX, fromY, size, travel) && !b.spec.pierce) {
-        this.events.push({ t: 'gone', id: b.id, x: round(b.x), y: round(b.y) });
-        return false;
+        if (b.leaps > 0) this.leap(b);
+        return this.end(b, b.x, b.y, true);
       }
     }
-    return (!b.stopped && b.left > 1e-6) || b.stays-- > 0;
+    if ((!b.stopped && b.left > 1e-6) || b.stays-- > 0) return true;
+    return this.end(b, b.x, b.y, false);
+  }
+
+  /** What is left of a bullet when it cannot go on. Returns true when it still flies: back home. `early`: before the end of its range. */
+  private end(b: FlyingBullet, x: number, y: number, early: boolean): boolean {
+    const { id, owner, src, spec } = b;
+    if (spec.returns && owner.alive) {
+      [b.x, b.y, b.back] = [x, y, true];
+      this.events.push({ t: 'back', id, x: round(x), y: round(y) });
+      return true;
+    }
+    if (early) this.events.push({ t: 'gone', id, x: round(x), y: round(y) });
+    if (spec.splits) {
+      const { count } = spec.splits;
+      const heading = toDeg(Math.atan2(b.dy, b.dx));
+      // Whoever was hit by the big one has had enough.
+      for (let i = 0; i < count; i++) this.shoot(owner, src, spec.splits, x, y, wrapDeg(heading + ((i + 0.5) * 360) / count), { hit: new Map(b.hit), bit: true });
+    }
+    return false;
+  }
+
+  /** Over walls and right into the hand, however far its owner has run. */
+  private flyHome(b: FlyingBullet): boolean {
+    const { owner } = b;
+    if (!owner.alive) {
+      this.events.push({ t: 'gone', id: b.id, x: round(b.x), y: round(b.y) });
+      return false;
+    }
+    b.left = distance(b.x, b.y, owner.x, owner.y);
+    const travel = b.spec.speed * DT;
+    if (b.left <= travel + CATCH) return false;
+    const [fromX, fromY] = [b.x, b.y];
+    b.dx = (owner.x - b.x) / b.left;
+    b.dy = (owner.y - b.y) / b.left;
+    b.x += b.dx * travel;
+    b.y += b.dy * travel;
+    b.left -= travel;
+    this.touch(b, fromX, fromY, sizeOf(b.spec, 0), 0);
+    return true;
+  }
+
+  /** Goes on to the next enemy that it can reach. */
+  private leap(b: FlyingBullet): void {
+    let next: Unit | null = null;
+    let closest = b.spec.leaps?.within ?? 0;
+    for (const enemy of this.enemiesOf(b.owner.team)) {
+      const away = distance(b.x, b.y, enemy.x, enemy.y);
+      if (away >= closest || b.hit.has(enemy.id) || !this.grid.clearShot(b.x, b.y, enemy.x, enemy.y)) continue;
+      if (enemy.kind === 'fighter' && !this.isVisible(b.owner.team, enemy)) continue;
+      next = enemy;
+      closest = away;
+    }
+    if (next) this.shoot(b.owner, b.src, b.spec, b.x, b.y, headingTo(b.x, b.y, next.x, next.y), { hit: new Map(b.hit), leaps: b.leaps - 1 });
   }
 
   /** Hurts the enemies on the last little piece of the way. Walls stop the middle of a shot, but its edge reaches through. Only the first one, unless it flies through everybody. */
@@ -841,7 +912,7 @@ export class World {
       const flown = Math.min(1, 1 - (b.left + travel) / range);
       this.strike(b.owner, b.src, enemy, damage + (farDamage - damage) * flown, b.spec.effects, b.dx, b.dy);
       touched = true;
-      if (!b.spec.pierce) break;
+      if (!b.spec.pierce && !b.back) break;
     }
     return touched;
   }

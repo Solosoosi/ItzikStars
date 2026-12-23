@@ -9,15 +9,14 @@ export const asif: BrawlerDef = {
   color: '#e0a526',
   hp: 5900,
   speed: 'normal',
-  reload: 1.6,
+  reload: 0.75,
+  ammo: 6,
   attack: {
     kind: 'shoot',
     name: 'What Is in the Pouch?',
-    description: 'Digs in the pouch and throws three things at you. Nobody knows what comes out.',
-    cooldown: 0.6,
-    damage: 610,
-    bursts: 3,
-    burstDelay: 0.14,
+    description: 'Throws whatever is in the pouch, very fast. Six things fit in, and nobody knows which.',
+    cooldown: 0.24,
+    damage: 760,
     range: 5.8,
     speed: 11.5,
     size: 0.27,
@@ -47,9 +46,9 @@ export const asif: BrawlerDef = {
   stars: [
     {
       name: 'Bottomless Pouch',
-      description: 'There is always one more thing in there: four instead of three.',
-      hebrew: { name: "פאוץ' בלי תחתית", description: 'תמיד יש שם עוד משהו: ארבעה דברים במקום שלושה.' },
-      change: { attack: { bursts: 4, damage: 490 } },
+      description: 'There is always one more thing in there: eight fit in instead of six.',
+      hebrew: { name: "פאוץ' בלי תחתית", description: 'תמיד יש שם עוד משהו: נכנסים שמונה דברים במקום שישה.' },
+      change: { ammo: 8 },
     },
     {
       name: 'Dance Floor King',
@@ -78,7 +77,7 @@ export const asif: BrawlerDef = {
   hebrew: {
     name: 'אסיף',
     title: 'האיכותי',
-    attack: { name: "מה יש בפאוץ'?", description: "מחטט בפאוץ' וזורק שלושה דברים. אף אחד לא יודע מה יצא." },
+    attack: { name: "מה יש בפאוץ'?", description: "זורק מהר כל מה שיש בפאוץ'. נכנסים בו שישה דברים, ואף אחד לא יודע מה." },
     super: { name: 'נודר נדר', description: 'נודר נדר ומתחיל לרקוד. כל מי שקרוב חוטף בכל ביט.', shout: 'נודר נדר!' },
   },
 };

@@ -33,6 +33,9 @@ interface FlyingBullet {
   stuck: number;
   /** Seconds that a cloud still hangs in the air after it stopped. */
   stays: number;
+  /** Whose hand it flies back to, and whether it is on the way there. */
+  home: Home;
+  back: boolean;
 }
 
 interface FlyingLob {
@@ -58,11 +61,11 @@ const ROLLING = new Set(['barrel']);
 /** These always show their face. */
 const FACING = new Set(['sunshine']);
 
-/** What a brawler shoots or throws with one of their abilities, or with their helper. */
-export function bulletOf(def: BrawlerDef, src: Source): Bullet | null {
+/** What a brawler shoots or throws with one of their abilities, or with their helper. `bit`: a piece of it. */
+export function bulletOf(def: BrawlerDef, src: Source, bit = false): Bullet | null {
   const ability = abilityOf(def, src);
-  if (src === 2) return ability.kind === 'summon' ? ability.weapon : null;
-  return ability.kind === 'shoot' ? ability : null;
+  const whole = src === 2 ? (ability.kind === 'summon' ? ability.weapon : null) : ability.kind === 'shoot' ? ability : null;
+  return bit ? (whole?.splits ?? null) : whole;
 }
 
 export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
@@ -76,6 +79,9 @@ export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
 
 /** Bullets that hurt more from far away start small and end big. */
 const growth = ({ spec, left }: FlyingBullet): number => (spec.farDamage ? 1.3 - 0.6 * (left / spec.range) : 1);
+
+/** Where the one who shot it is now, or null when they are out. */
+type Home = () => { x: number; y: number } | null;
 
 /** Finds the hands of somebody, or null when they had to let go. */
 type Hands = () => { x: number; y: number; z: number; heading: number } | null;
@@ -103,6 +109,7 @@ export class Flights {
       for (const ability of [def.attack, def.super, ...(def.secondAttack ? [def.secondAttack] : [])]) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if ('look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
+        if ('splits' in flies && flies.splits) this.batchFor(flies.splits.look);
         if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
         if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
         if (ability.kind === 'buff' && ability.hack) this.batchFor(ability.hack.look);
@@ -110,7 +117,7 @@ export class Flights {
     }
   }
 
-  shoot(event: Shot, spec: Bullet, tint: string): void {
+  shoot(event: Shot, spec: Bullet, tint: string, home: Home = () => null): void {
     const heading = toRad(event.a);
     const { others = [] } = spec.look;
     this.bullets.set(event.id, {
@@ -126,7 +133,17 @@ export class Flights {
       age: 0,
       stuck: 0,
       stays: spec.cloud?.stays ?? 0,
+      home,
+      back: false,
     });
+  }
+
+  /** It hit something, or flew far enough: from here it goes back to its owner. */
+  turnBack(id: number, x: number, y: number): Bullet | null {
+    const b = this.bullets.get(id);
+    if (!b) return null;
+    [b.x, b.y, b.back, b.stuck] = [x, y, true, 0];
+    return b.spec;
   }
 
   throw(event: Lob, spec: ThrowAbility, tint: string): void {
@@ -168,6 +185,11 @@ export class Flights {
   update(dt: number): void {
     for (const batch of this.batches.values()) batch.begin();
     for (const [id, b] of this.bullets) {
+      if (b.back) {
+        if (this.flyHome(b, dt)) this.draw(b);
+        else this.bullets.delete(id);
+        continue;
+      }
       this.move(b, dt);
       if (b.spec.cloud) {
         if (b.left < 0.001 || b.stuck > 0) b.stays -= dt;
@@ -177,6 +199,12 @@ export class Flights {
         continue;
       }
       // Not exactly 0: adding up many small steps leaves a tiny rest.
+      if (b.spec.returns && b.left < 0.001 && b.stuck < 0.4) {
+        // The room will say any moment now that it turned around.
+        b.stuck += dt;
+        this.draw(b);
+        continue;
+      }
       if (b.left < 0.001 || b.stuck > 0.4) {
         this.bullets.delete(id);
         this.particles.emit({ shape: Shape.Puff, x: b.x, y: b.y, z: HAND, size: 0.12, grow: 0.02, color: b.spec.look.color, life: 0.16 });
@@ -212,6 +240,21 @@ export class Flights {
       return spot !== null;
     });
     for (const batch of this.batches.values()) batch.end();
+  }
+
+  /** Straight to the hand. Returns false when it is there. */
+  private flyHome(b: FlyingBullet, dt: number): boolean {
+    const home = b.home();
+    if (!home) return false;
+    b.age += dt;
+    const [dx, dy] = [home.x - b.x, home.y - b.y];
+    const away = Math.hypot(dx, dy);
+    const travel = b.spec.speed * dt;
+    if (away <= travel + 0.35) return false;
+    [b.dx, b.dy] = [dx / away, dy / away];
+    b.x += b.dx * travel;
+    b.y += b.dy * travel;
+    return true;
   }
 
   private move(b: FlyingBullet, dt: number): void {

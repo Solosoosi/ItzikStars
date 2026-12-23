@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { BODY_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
 import type { Ability, BrawlerDef, SuperAbility } from '../shared/brawlers/types.ts';
 import { Grid, slide, Tile } from '../shared/sim/grid.ts';
-import { attack, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
+import { createFighter } from '../shared/sim/fighter.ts';
+import { World } from '../shared/sim/world.ts';
+import { attack, brawler, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
 
 const OPEN = ['..........', '..........', '.1...2....', '..........', '..........'];
 
@@ -93,6 +95,82 @@ describe('shooting', () => {
     expect(world.events.filter((e) => e.t === 'fire')).toHaveLength(3);
     run(world, 4);
     expect(me.ammo).toBe(MAX_AMMO);
+  });
+
+  test('some carry more attacks than others', () => {
+    const { world, me } = duel(OPEN, { attack: shot({ cooldown: 0.1 }), reload: 1, ammo: 6 });
+    run(world, 1.4, () => world.command(me, attack(180)));
+    expect(world.events.filter((e) => e.t === 'fire')).toHaveLength(7);
+    run(world, 7);
+    expect(me.ammo).toBe(6);
+  });
+
+  test('a snowball bursts into a circle of small ones that hit the others', () => {
+    const splits = { count: 6, damage: 100, range: 3, speed: 10, look: { shape: 'snowball', color: '#ffffff' } } as const;
+    const rows = ['..........', '.1...2....', '..........'];
+    const { world, me, foe } = duel(rows, { attack: shot({ splits }) });
+    world.command(me, attack(0));
+    run(world, 1.5);
+    // The one who was hit by the big one does not get the small ones as well.
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+    expect(world.events.filter((e) => e.t === 'shot' && e.bit)).toHaveLength(6);
+    expect(world.bullets).toHaveLength(0);
+
+    // At the end of its range, too. Somebody next to that spot gets hit by small ones only.
+    const near = duel(['............', '.1........2.', '............'], { attack: shot({ range: 7, splits: { ...splits, count: 4 } }) });
+    near.foe.x = 9.6;
+    near.foe.y = 2.9;
+    near.world.command(near.me, attack(0));
+    run(near.world, 2);
+    expect(near.foe.hp).toBe(near.foe.maxHp - 100);
+  });
+
+  test('a barrel breaks into two that roll left and right', () => {
+    const splits = { count: 2, damage: 100, range: 3, speed: 10, look: { shape: 'barrel', color: '#a8672f' } } as const;
+    const { world, me } = duel(['..........', '.1...#..2.', '..........'], { attack: shot({ splits }) });
+    world.command(me, attack(0));
+    run(world, 1);
+    const turns = world.events.flatMap((e) => (e.t === 'shot' && e.bit ? [e.a] : []));
+    expect(turns.sort((a, b) => a - b)).toEqual([90, 270]);
+  });
+
+  test('a dumbbell comes back, hits whoever it missed, and only then reloads', () => {
+    const rows = ['..........', '.1......2.', '..........'];
+    const { world, me, foe } = duel(rows, { attack: shot({ range: 5, returns: true }), reload: 0.5, ammo: 1 });
+    world.command(me, attack(0));
+    run(world, 0.6);
+    // It flew past, and now somebody steps into its way back.
+    expect(world.events.filter((e) => e.t === 'back')).toHaveLength(1);
+    expect(me.ammo).toBe(0);
+    expect(foe.hp).toBe(foe.maxHp);
+    foe.x = 3.5;
+    run(world, 0.7);
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+    expect(world.bullets).toHaveLength(0);
+    run(world, 0.6);
+    expect(me.ammo).toBe(1);
+  });
+
+  test('a dumbbell turns around at the first enemy, and does not hurt them twice', () => {
+    const { world, me, foe } = duel(OPEN, { attack: shot({ returns: true }), ammo: 1 });
+    world.command(me, attack(0));
+    run(world, 2);
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+    expect(world.bullets).toHaveLength(0);
+  });
+
+  test('a little Avner leaps from one enemy to the next', () => {
+    const def = brawler({ attack: shot({ leaps: { times: 1, within: 4 } }) });
+    const [me, a, b, c] = [0, 1, 1, 1].map((team, id) => createFighter(id, String(id), id ? brawler() : def, team, false));
+    const map = drawMap(['............', '.1........2.', '............', '............', '............', '............']);
+    const world = new World(map, sandbox(), [me, a, b, c], 1);
+    Object.assign(me, { x: 1.5, y: 1.5 });
+    Object.assign(a, { x: 5.5, y: 1.5 });
+    Object.assign(b, { x: 7, y: 4 });
+    Object.assign(c, { x: 9.5, y: 5.5 });
+    world.command(me, attack(0));
+    run(world, 2);
+    expect([a, b, c].map((f) => f.maxHp - f.hp)).toEqual([1000, 1000, 0]);
   });
 
   test('an attack pressed a moment too early still happens', () => {

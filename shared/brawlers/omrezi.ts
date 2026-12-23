@@ -7,7 +7,7 @@ export const omrezi: BrawlerDef = {
   title: 'The Israeli Marlon',
   role: 'Tank',
   color: '#e8485f',
-  hp: 7600,
+  hp: 7900,
   speed: 'fast',
   reload: 1.3,
   attack: {
@@ -16,7 +16,7 @@ export const omrezi: BrawlerDef = {
     description: 'Four fast punches at anyone who comes too close.',
     cooldown: 0.6,
     damage: 340,
-    range: 2.6,
+    range: 2.8,
     angle: 80,
     hits: 4,
     hitDelay: 0.12,

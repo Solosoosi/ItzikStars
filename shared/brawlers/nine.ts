@@ -7,21 +7,20 @@ export const nine: BrawlerDef = {
   title: 'The bodybuilder',
   role: 'Tank',
   color: '#f25f5c',
-  hp: 6900,
+  hp: 7000,
   size: 1.15,
   speed: 'normal',
-  reload: 1.6,
+  reload: 1.3,
+  ammo: 2,
   attack: {
     kind: 'shoot',
     name: 'Heavy Delivery',
-    description: 'Throws two heavy dumbbells, one with each arm.',
-    cooldown: 0.6,
-    damage: 740,
-    bursts: 2,
-    burstDelay: 0.24,
+    description: 'Throws a heavy dumbbell, and it flies back into his hand. He has two of them.',
+    damage: 1300,
     range: 5,
-    speed: 11.5,
-    size: 0.3,
+    speed: 12,
+    size: 0.32,
+    returns: true,
     look: { shape: 'dumbbell', color: '#2b2b38' },
   },
   super: {
@@ -35,9 +34,9 @@ export const nine: BrawlerDef = {
   stars: [
     {
       name: 'One More Set',
-      description: 'Throws three dumbbells instead of two. They are a bit lighter.',
-      hebrew: { name: 'עוד סט אחד', description: 'זורק שלוש משקולות במקום שתיים. הן קצת יותר קלות.' },
-      change: { attack: { bursts: 3, burstDelay: 0.2, damage: 540 } },
+      description: 'Carries three dumbbells instead of two. They are a bit lighter.',
+      hebrew: { name: 'עוד סט אחד', description: 'סוחב שלוש משקולות במקום שתיים. הן קצת יותר קלות.' },
+      change: { ammo: 3, attack: { damage: 1140 } },
     },
     {
       name: 'Protein Shake',
@@ -74,7 +73,7 @@ export const nine: BrawlerDef = {
   hebrew: {
     name: 'ניין',
     title: 'הבאדיביילדר',
-    attack: { name: 'משלוח כבד', description: 'זורק שתי משקולות כבדות, אחת מכל יד.' },
+    attack: { name: 'משלוח כבד', description: 'זורק משקולת כבדה, והיא חוזרת לו ישר ליד. יש לו שתיים כאלה.' },
     super: { name: 'יום רגליים', description: 'רץ הרבה יותר מהר ל-10 שניות. הרגליים האלה לא פספסו אף אימון.' },
   },
 };

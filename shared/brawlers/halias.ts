@@ -14,7 +14,7 @@ export const halias: BrawlerDef = {
     kind: 'shoot',
     name: 'Snot and Stink',
     description: 'First snot from both nostrils, and it is sticky. Next time a stinky fart. And again.',
-    damage: 700,
+    damage: 740,
     bullets: 2,
     spread: 9,
     range: 5.4,
@@ -60,7 +60,7 @@ export const halias: BrawlerDef = {
       name: 'Third Nostril',
       description: 'Nobody knows how, but now the snot comes in threes.',
       hebrew: { name: 'נחיר שלישי', description: 'אף אחד לא מבין איך, אבל עכשיו יוצאים שלושה כדורי נזלת.' },
-      change: { attack: { bullets: 3, spread: 16, damage: 530 } },
+      change: { attack: { bullets: 3, spread: 16, damage: 560 } },
     },
     {
       name: 'Gas Leak',

@@ -305,6 +305,8 @@ export class Character {
   private big = false;
   private moveAge = 9;
   private moveLength = 0.3;
+  /** How many things fly in one attack, one after the other. */
+  private flings = 1;
   private nextBlink = 1 + Math.random() * 3;
   /** Seconds until a thrown head is back, and how big the head is right now. */
   private headless = 0;
@@ -410,6 +412,11 @@ export class Character {
 
   /** Plays the movement for an ability. */
   act(ability: Ability): void {
+    if (ability.kind === 'shoot' && ability.stream && !this.big && this.moveAge < this.moveLength) {
+      // Still at it: go on instead of starting over.
+      this.moveLength = this.moveAge + 0.3;
+      return;
+    }
     // Whoever throws their head has to wait until it is back.
     if ((ability.kind === 'shoot' || ability.kind === 'throw') && ability.look.shape === 'head') {
       this.headless = MathUtils.clamp(ability.range / (ability.speed ?? 9), 0.4, 1.1);
@@ -434,7 +441,8 @@ export class Character {
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one. Snowballs come as fast as they fly.
-    this.jab = ability.kind === 'shoot' ? (ability.burstDelay ?? 0.13) : ability.kind === 'punch' && !ability.hits ? 0.24 : 0.12;
+    this.flings = ability.kind === 'shoot' ? (ability.bursts ?? 1) : 1;
+    this.jab = ability.kind === 'shoot' ? (ability.burstDelay ?? (this.flings > 1 ? 0.13 : 0.26)) : ability.kind === 'punch' && !ability.hits ? 0.24 : 0.12;
     this.bounce.kick(this.big ? 5 : 2.2);
   }
 
@@ -982,7 +990,7 @@ export class Character {
       case 'rummage': {
         // A hand into the bag, and out with whatever was in there. Again and again.
         const t = (age / this.jab) % 1;
-        const fling = age < this.jab * 3 ? ease(t, 0.4) * (1 - ease(t - 0.6, 0.4)) : 0;
+        const fling = age < this.jab * this.flings ? ease(t, 0.4) * (1 - ease(t - 0.6, 0.4)) : 0;
         right.blend(out, 0.01 - fling * 0.14, c * (0.5 + fling * 0.45), 0.2 + deep + fling * 0.32, 0.5 - fling * 0.7, 0.5 - fling * 0.4);
         left.blend(out, 0.13, c * 0.42, 0.2 + deep, 0.2, -0.6);
         this.bones[Bone.Head].rotation.x += 0.2 * (1 - fling) * out;

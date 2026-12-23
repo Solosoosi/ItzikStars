@@ -12,15 +12,22 @@ export const yam: BrawlerDef = {
   reload: 1.7,
   attack: {
     kind: 'shoot',
-    name: 'Snowballs',
-    description: 'Three snowballs in a row. They are cold, so enemies walk slower.',
-    damage: 450,
-    bursts: 3,
-    burstDelay: 0.13,
-    range: 6,
-    speed: 12,
-    size: 0.28,
+    name: 'Snowball',
+    description: 'One big snowball. Where it hits, it bursts into a circle of small, cold ones.',
+    damage: 910,
+    range: 5.8,
+    speed: 11,
+    size: 0.36,
     effects: { slow: { percent: 20, seconds: 0.8 } },
+    splits: {
+      count: 6,
+      damage: 230,
+      range: 2.4,
+      speed: 10,
+      size: 0.18,
+      effects: { slow: { percent: 20, seconds: 0.8 } },
+      look: { shape: 'snowball', color: '#f2f8ff' },
+    },
     look: { shape: 'snowball', color: '#f2f8ff' },
   },
   super: {
@@ -38,7 +45,7 @@ export const yam: BrawlerDef = {
       name: 'Black Ice',
       description: 'The snowballs are even colder: enemies walk much slower.',
       hebrew: { name: 'קרח שחור', description: 'כדורי השלג עוד יותר קרים: יריבים הולכים הרבה יותר לאט.' },
-      change: { attack: { effects: { slow: { percent: 45, seconds: 1.5 } } } },
+      change: { attack: { effects: { slow: { percent: 45, seconds: 1.5 } }, splits: { effects: { slow: { percent: 45, seconds: 1.5 } } } } },
     },
     {
       name: 'Warm Hoodie',
@@ -76,7 +83,7 @@ export const yam: BrawlerDef = {
   hebrew: {
     name: 'ים',
     title: 'חורף כל השנה',
-    attack: { name: 'כדורי שלג', description: 'שלושה כדורי שלג ברצף. קר, אז יריבים הולכים לאט יותר.' },
+    attack: { name: 'כדור שלג', description: 'כדור שלג אחד גדול. איפה שהוא פוגע הוא מתפוצץ לעיגול של כדורים קטנים וקרים.' },
     super: { name: 'סנובורד', description: 'עולה על סנובורד: הרבה יותר מהיר, וזורק פי 2 כדורי שלג.' },
   },
 };

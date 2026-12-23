@@ -7,7 +7,7 @@ export const heiblum: BrawlerDef = {
   title: 'Head not attached to body',
   role: 'Sniper',
   color: '#5f9e6e',
-  hp: 4800,
+  hp: 5000,
   speed: 'normal',
   reload: 1.4,
   attack: {
@@ -15,7 +15,7 @@ export const heiblum: BrawlerDef = {
     name: 'Headphones',
     description: 'Throws headphones at you. They hurt, but 4 out of 10 just miss.',
     cooldown: 0.6,
-    damage: 2000,
+    damage: 2150,
     range: 8.6,
     speed: 13,
     size: 0.34,

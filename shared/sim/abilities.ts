@@ -77,7 +77,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
           const x = f.x + Math.cos(heading) * 0.45;
           const y = f.y + Math.sin(heading) * 0.45;
           const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
-          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, hit);
+          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, { hit });
         }
       };
       volley(0);

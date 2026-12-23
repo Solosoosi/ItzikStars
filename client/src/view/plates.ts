@@ -1,13 +1,15 @@
 // Names, health bars and damage numbers. They are normal page elements that
 // follow the 3D characters around, so text stays sharp on every screen.
 
-import { MAX_AMMO } from '../../../shared/config.ts';
 import { findGear } from '../../../shared/gears.ts';
 import { el, icon, nameOf } from '../ui/dom.ts';
 import type { Stage } from './stage.ts';
 
 /** What a whole blue shield holds. */
 const FULL_SHIELD = findGear('shield')?.perk.shield?.hp ?? 1;
+
+/** More attacks than this are shown as one long bar instead of a slot for each. */
+const MOST_SLOTS = 8;
 
 export type Relation = 'me' | 'mate' | 'enemy';
 
@@ -39,7 +41,8 @@ export class Plate {
   private readonly power: Watched<number>;
   private readonly ammo: Watched<number> | null = null;
 
-  constructor(name: string | null, relation: Relation) {
+  /** `magazine`: how many attacks fit in. Only shown for yourself. */
+  constructor(name: string | null, relation: Relation, magazine: number) {
     const fill = el('i', { class: 'fill' });
     const ghost = el('i', { class: 'ghost' });
     const number = el('b');
@@ -61,13 +64,15 @@ export class Plate {
       el('div', { class: 'bar' }, ghost, fill, number),
     );
     if (relation === 'me') {
-      const slots = Array.from({ length: MAX_AMMO }, () => el('i'));
-      this.node.append(el('div', { class: 'ammo' }, ...slots.map((slot) => el('span', {}, slot))));
+      // So many small ones that nobody can count them become one long bar.
+      const count = magazine > MOST_SLOTS ? 1 : magazine;
+      const slots = Array.from({ length: count }, () => el('i'));
+      this.node.append(el('div', { class: `ammo ${count > 4 ? 'many' : ''}` }, ...slots.map((slot) => el('span', {}, slot))));
       this.ammo = new Watched((hundredths) => {
         slots.forEach((slot, i) => {
-          const full = Math.max(0, Math.min(1, hundredths / 100 - i));
+          const full = Math.max(0, Math.min(1, (hundredths / 100) * (count / magazine) - i));
           slot.style.transform = `scaleX(${full})`;
-          slot.className = full >= 1 ? 'full' : '';
+          slot.className = full >= 1 || (count === 1 && hundredths >= 100) ? 'full' : '';
         });
       });
     }
@@ -146,7 +151,14 @@ interface Popped {
   x: number;
   y: number;
   left: number;
+  /** What it counts, when it can still grow. */
+  sum?: { id: number; kind: NumberKind; amount: number };
 }
+
+/** Hits this close after each other, in seconds, are counted together. */
+const QUICK = 0.32;
+/** Damage from here on is shown big and yellow. */
+const BIG = 2000;
 
 /** Everything that floats above the arena. */
 export class Plates {
@@ -158,8 +170,8 @@ export class Plates {
     this.stage = stage;
   }
 
-  add(name: string | null, relation: Relation): Plate {
-    const plate = new Plate(name, relation);
+  add(name: string | null, relation: Relation, magazine = 0): Plate {
+    const plate = new Plate(name, relation, magazine);
     this.layer.append(plate.node);
     return plate;
   }
@@ -184,6 +196,23 @@ export class Plates {
     node.style.setProperty('--drift', `${Math.round(Math.random() * 40 - 20)}px`);
     this.layer.append(node);
     this.popped.push({ node, x: x + Math.random() * 0.4 - 0.2, y, left: 0.8 });
+  }
+
+  /** Damage or healing of somebody. Many small hits in a row add up in one number, instead of a pile of them. */
+  count(id: number, x: number, y: number, amount: number, kind: 'dealt' | 'taken' | 'heal'): void {
+    const sign = kind === 'taken' ? '-' : kind === 'heal' ? '+' : '';
+    const last = this.popped.find((n) => n.sum?.id === id && n.sum.kind === kind && n.left > 0.8 - QUICK);
+    if (!last?.sum) {
+      this.number(x, y, sign + amount, kind === 'dealt' && amount >= BIG ? 'super' : kind);
+      const added = this.popped.at(-1);
+      if (added) added.sum = { id, kind, amount };
+      return;
+    }
+    last.sum.amount += amount;
+    last.left = 0.8;
+    const span = el('span', { text: sign + last.sum.amount, class: 'more' });
+    last.node.replaceChildren(span);
+    if (kind === 'dealt' && last.sum.amount >= BIG) last.node.className = 'number super';
   }
 
   update(dt: number): void {

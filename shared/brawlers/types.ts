@@ -128,6 +128,18 @@ export interface Bullet {
   cloud?: { size: number; stays: number; every: number };
   /** How many times it bounces off walls. */
   bounces?: number;
+  /**
+   * Where it ends or hits something, it breaks into `count` of these. They fly off in a circle:
+   * two of them go left and right, six go everywhere.
+   */
+  splits?: Bullet & { count: number };
+  /**
+   * Turns around at the first enemy, a wall or the end of its range, and flies back into the hand.
+   * On the way back it hits everybody it did not hit before. It only reloads once it is back.
+   */
+  returns?: boolean;
+  /** After a hit it goes on to the closest other enemy `within` so many tiles, this many `times`. */
+  leaps?: { times: number; within: number };
   /** Destroys walls and bushes on its way. */
   breaksWalls?: boolean;
   effects?: HitEffects;
@@ -153,6 +165,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   from?: 'nose' | 'behind';
   /** So many shots out of 100 fly somewhere else, just like that. */
   misses?: number;
+  /** Keeps coming for as long as the button is held. Goes with a big `ammo` and a short `cooldown`. */
+  stream?: boolean;
 }
 
 /** A puddle, fire or cloud that stays on the ground. */
@@ -314,7 +328,7 @@ export type SuperAbility = Ability & {
 export interface Reward {
   /** So many hundredths of full health. */
   heal?: number;
-  /** So many attacks come back right away. */
+  /** So many attacks come back right away, counted for somebody who has 3. All of them is always 3. */
   ammo?: number;
   /** Fills this much of the super, out of 100. */
   charge?: number;
@@ -370,7 +384,7 @@ export interface StarPower {
   description: string;
   hebrew: { name: string; description: string };
   /** New numbers. `{ attack: { bullets: 3 } }` leaves everything else about the attack as it is. */
-  change?: Partly<Pick<BrawlerDef, 'hp' | 'speed' | 'reload' | 'attack' | 'secondAttack' | 'super'>>;
+  change?: Partly<Pick<BrawlerDef, 'hp' | 'speed' | 'reload' | 'ammo' | 'attack' | 'secondAttack' | 'super'>>;
   perk?: Perk;
 }
 
@@ -608,6 +622,8 @@ export interface BrawlerDef {
   speed: keyof typeof SPEEDS;
   /** Seconds to get one attack back. Fast is 1, normal is 1.6, slow is 2.2. */
   reload: number;
+  /** How many attacks they carry. Default 3. With more of them, each one should be weaker and come back faster. */
+  ammo?: number;
   attack: Ability;
   /** Takes turns with `attack`: first that one, then this one, and so on. */
   secondAttack?: Ability;

@@ -94,6 +94,8 @@ export interface Fighter {
 
   /** 0 to 3. Fills up slowly, so it is not a whole number. */
   ammo: number;
+  /** How many attacks there can be. */
+  readonly magazine: number;
   /** How full the super is, 0 to 1. */
   charge: number;
   /** Power-ups collected. Each one adds health and damage. */
@@ -164,7 +166,8 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     maxHp: def.hp,
     alive: false,
     respawnAt: -1,
-    ammo: MAX_AMMO,
+    ammo: def.ammo ?? MAX_AMMO,
+    magazine: def.ammo ?? MAX_AMMO,
     charge: 0,
     power: 0,
     carry: 0,

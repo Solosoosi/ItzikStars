@@ -64,7 +64,14 @@ export class AimView {
           const wide = ability.spread ?? 0;
           if ((ability.bullets ?? 1) > 1 && wide >= 8) {
             this.fan(x, y, heading, toRad(wide >= 300 ? 360 : wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
-          } else this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
+          } else {
+            const end = this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
+            const { splits } = ability;
+            if (splits?.count === 2) {
+              // Two pieces roll off to the sides.
+              for (const side of [-1, 1]) this.path(end.x, end.y, end.heading + (side * Math.PI) / 2, splits.range, splits.size ?? 0.18, splits, far * 0.6, near);
+            } else if (splits) this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x: end.x, y: end.y, z: FLOOR, size: splits.range, color, alpha: strength * 0.8 });
+          }
           break;
         }
         case 'punch':
@@ -115,7 +122,7 @@ export class AimView {
     this.corner(x - sx, y - sy, near);
   }
 
-  /** Follows a bullet until it stops, including bounces. */
+  /** Follows a bullet until it stops, including bounces. Returns where that is. */
   private path(
     x: number,
     y: number,
@@ -125,7 +132,7 @@ export class AimView {
     bullet: { bounces?: number; breaksWalls?: boolean },
     near: number,
     far: number,
-  ): void {
+  ): { x: number; y: number; heading: number } {
     const b = { x, y, dx: Math.cos(heading), dy: Math.sin(heading) };
     let bounces = bullet.bounces ?? 0;
     let start = { x, y, at: 0 };
@@ -148,6 +155,7 @@ export class AimView {
       finish(at);
     }
     finish(range);
+    return { x: b.x, y: b.y, heading: Math.atan2(b.dy, b.dx) };
   }
 
   private fan(x: number, y: number, heading: number, wide: number, range: number, through: boolean, near: number, far: number): void {

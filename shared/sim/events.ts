@@ -12,8 +12,10 @@ export type GameEvent =
   | { t: 'fire'; id: number; slot: Part; a: number }
   /** A punch landed or missed. One per hit of a combo. */
   | { t: 'swing'; id: number; slot: Part; a: number }
-  /** A bullet started flying. `by` is the fighter whose ability it is. */
-  | { t: 'shot'; id: number; by: number; src: Source; x: number; y: number; a: number }
+  /** A bullet started flying. `by` is the fighter whose ability it is. `bit`: a piece of a bigger one that broke. */
+  | { t: 'shot'; id: number; by: number; src: Source; x: number; y: number; a: number; bit?: 1 }
+  /** A bullet turned around here and flies back to whoever shot it. */
+  | { t: 'back'; id: number; x: number; y: number }
   /** A bullet stopped before the end of its range. */
   | { t: 'gone'; id: number; x: number; y: number }
   /** Something was thrown and lands after `n` steps. */

@@ -3,7 +3,7 @@
 // `objective`. Numbers about fighting are in `tactics.ts`, the way around walls in `paths.ts`.
 
 import type { Ability } from '../brawlers/types.ts';
-import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
+import { BODY_RADIUS, DT, MAX_AMMO, POWER_DAMAGE, ticks } from '../config.ts';
 import type { Point } from '../maps/types.ts';
 import { distance, distanceToSegment, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Objective } from '../modes/types.ts';
@@ -143,7 +143,7 @@ export class Bot {
   private shouldWait(target: Fighter, away: number): boolean {
     const { fighter: f } = this;
     const [reach, theirs] = [usefulRange(abilityOf(f.def, f.next)), reachOf(target)];
-    if (f.ammo < 0.6 && reach > 3.5 && away < theirs + 1 && this.odds < 1.5) return true;
+    if (this.loaded < 0.6 && reach > 3.5 && away < theirs + 1 && this.odds < 1.5) return true;
     const busy = this.mates.some((m) => distance(m.x, m.y, target.x, target.y) < 4.5);
     return theirs > reach + 1.5 && away > reach + 1.5 && this.odds < 1.3 && !busy;
   }
@@ -167,10 +167,15 @@ export class Bot {
     return brave + Math.min(0.2, f.carry * 0.03);
   }
 
-  /** What one normal attack does. */
+  /** How many attacks are ready, counted as if everybody had a magazine of 3. */
+  private get loaded(): number {
+    return (this.fighter.ammo * MAX_AMMO) / this.fighter.magazine;
+  }
+
+  /** What a third of the magazine does: for most brawlers that is one normal attack. */
   private damage(): number {
     const { fighter: f } = this;
-    return damageOf(abilityOf(f.def, f.next)) * (1 + f.power * POWER_DAMAGE);
+    return ((damageOf(abilityOf(f.def, f.next)) * f.magazine) / MAX_AMMO) * (1 + f.power * POWER_DAMAGE);
   }
 
   private fightRange(): number {
@@ -287,7 +292,6 @@ export class Bot {
 
   /** How far away from the target it is good to be right now. */
   private wantedDistance(target: Unit, attack: Ability): number {
-    const { fighter: f } = this;
     const best = bestDistance(attack);
     if (target.kind !== 'fighter') return best;
     const reach = usefulRange(attack);
@@ -295,7 +299,7 @@ export class Bot {
     // Out of their reach, but not out of ours.
     if (theirs < reach * 0.95) return Math.max(best, theirs);
     // Nothing to shoot with: a step back until there is.
-    if (f.ammo < 0.8 && best > 3 && this.odds < 1.5) return Math.min(theirs, best + 1.5);
+    if (this.loaded < 0.8 && best > 3 && this.odds < 1.5) return Math.min(theirs, best + 1.5);
     return best;
   }
 
@@ -398,7 +402,7 @@ export class Bot {
   /** Some attacks are good for friends. */
   private healMate(attack: Ability): Fire | undefined {
     const { world, fighter: f } = this;
-    if (attack.kind !== 'shoot' || !attack.heal || f.ammo < 2) return undefined;
+    if (attack.kind !== 'shoot' || !attack.heal || this.loaded < 2) return undefined;
     const mate = this.mates.find((m) => m.hp < m.maxHp * 0.8 && distance(f.x, f.y, m.x, m.y) < attack.range && world.grid.clearShot(f.x, f.y, m.x, m.y));
     return mate && { slot: 0, angle: headingTo(f.x, f.y, mate.x, mate.y), distance: distance(f.x, f.y, mate.x, mate.y) };
   }
@@ -406,7 +410,7 @@ export class Bot {
   /** Somebody just disappeared in a bush: they cannot be far. */
   private shootBush(attack: Ability): Fire | undefined {
     const { world, fighter: f, eye } = this;
-    if (f.ammo < 2 || eye.unit?.kind !== 'fighter' || !eye.unit.alive || world.tick - eye.at > ticks(1.5)) return undefined;
+    if (this.loaded < 2 || eye.unit?.kind !== 'fighter' || !eye.unit.alive || world.tick - eye.at > ticks(1.5)) return undefined;
     const away = distance(f.x, f.y, eye.x, eye.y);
     if (away > usefulRange(attack) || !world.grid.inBush(eye.x, eye.y) || (attack.kind !== 'throw' && !world.grid.clearShot(f.x, f.y, eye.x, eye.y))) return undefined;
     const error = (world.random() - 0.5) * 2 * (this.skill.aimError + 6);
@@ -455,7 +459,9 @@ export class Bot {
 
   private shootNow(fire: Fire): Fire {
     const [min, max] = this.skill.pause;
-    this.nextShot = this.world.tick + ticks(min + this.world.random() * (max - min));
+    // Many small attacks come faster, one after the other.
+    const rest = Math.min(1, MAX_AMMO / this.fighter.magazine);
+    this.nextShot = this.world.tick + ticks((min + this.world.random() * (max - min)) * rest);
     return fire;
   }
 

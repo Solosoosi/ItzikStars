@@ -35,7 +35,7 @@ export const DT = 1 / TICK_RATE;
 export const DIGGING = 0.9;
 
 /** Raise this when an old app can no longer talk to a new server, or when it would walk at another speed. */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;

@@ -5,7 +5,6 @@
 //   Computer   WASD or arrows walk, the mouse aims, left click attacks,
 //              right click or E is the super, Space attacks the closest enemy.
 
-import { MAX_AMMO } from '../../../shared/config.ts';
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { el, icon } from '../ui/dom.ts';
@@ -14,6 +13,9 @@ import { el, icon } from '../ui/dom.ts';
 const PULL = 0.44;
 /** Smaller movements than this share of the way do not count. */
 const DEAD = 0.22;
+/** For attacks that keep coming: a tap gives this many, and holding the button this long (in seconds) does not count as one. */
+const TAP = 4;
+const PATIENCE = 0.16;
 
 export interface Aim {
   slot: Slot;
@@ -37,6 +39,8 @@ interface Options {
   toGround(x: number, y: number): { x: number; y: number };
   me(): { x: number; y: number };
   superReady(): boolean;
+  /** Seconds between two attacks when holding the button keeps them coming, or 0. */
+  stream(): number;
   onAttack(request: Request): void;
 }
 
@@ -112,6 +116,11 @@ export class Controls {
   private readonly keys = new Set<string>();
   private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
   private superKey = false;
+  /** For attacks that keep coming: when the button was pressed, when the next one goes, and how many a tap still gives. */
+  private heldSince = 0;
+  private nextOne = 0;
+  private more = 0;
+  private streamed = false;
   private readonly off = new AbortController();
 
   constructor(options: Options) {
@@ -170,9 +179,9 @@ export class Controls {
   }
 
   /** Shows how many attacks are loaded, as a ring around the red button. */
-  setAmmo(ammo: number): void {
+  setAmmo(ammo: number, magazine: number): void {
     const node = this.attack.node;
-    const percent = Math.floor((ammo / MAX_AMMO) * 50) * 2;
+    const percent = Math.floor((ammo / magazine) * 50) * 2;
     if (node.dataset.ammo === String(percent)) return;
     node.dataset.ammo = String(percent);
     node.style.setProperty('--ammo', `${percent}%`);
@@ -184,12 +193,27 @@ export class Controls {
     this.node.classList.toggle('hacked', on);
   }
 
-  /** Call once per game step: keeps attacking while the mouse button is held. */
+  /** Call once per game step: keeps attacking while the mouse button is held, or any button for whoever never stops. */
   repeat(now: number): void {
+    const stream = this.options.stream();
     if (this.mouse.down && now > this.mouse.next) {
-      this.mouse.next = now + 0.25;
+      this.mouse.next = now + (stream || 0.25);
       this.options.onAttack({ slot: 0, aim: this.mouseAim(0) });
     }
+    if (!stream) {
+      this.more = 0;
+      return;
+    }
+    const { attack } = this;
+    const held = attack.pointer >= 0;
+    // Pulled back to the middle means "stop".
+    const aim = held ? this.stickAim(0, attack) : null;
+    const on = held ? (attack.pulled ? aim !== null : now > this.heldSince + PATIENCE) : this.keys.has('Space') || this.more > 0;
+    if (!on || now < this.nextOne) return;
+    this.nextOne = now + stream;
+    if (held) this.streamed = true;
+    else if (this.more > 0) this.more--;
+    this.options.onAttack({ slot: 0, aim });
   }
 
   /** Forgets an attack that is being aimed. Walking goes on. */
@@ -201,6 +225,7 @@ export class Controls {
   letGo(): void {
     this.keys.clear();
     this.mouse.down = this.superKey = false;
+    this.more = 0;
     for (const stick of [this.walk, this.attack, this.special]) if (stick.pointer >= 0) stick.release();
   }
 
@@ -252,7 +277,11 @@ export class Controls {
     }
     if (e.clientX < innerWidth * 0.45) {
       if (this.walk.pointer < 0) this.walk.grab(e, true);
-    } else if (this.attack.pointer < 0) this.attack.grab(e, true);
+    } else if (this.attack.pointer < 0) {
+      this.attack.grab(e, true);
+      this.heldSince = performance.now() / 1000;
+      this.streamed = false;
+    }
   }
 
   private moved(e: PointerEvent): void {
@@ -275,7 +304,9 @@ export class Controls {
       if (stick.pointer !== e.pointerId) continue;
       const aim = this.stickAim(slot, stick);
       // Pulled out and brought back to the middle means "never mind".
-      if (!cancelled && (aim || !stick.pulled)) this.options.onAttack({ slot, aim });
+      const stream = slot === 0 && this.options.stream() > 0;
+      if (stream && !cancelled && !this.streamed && !stick.pulled) this.more = TAP;
+      else if (!stream && !cancelled && (aim || !stick.pulled)) this.options.onAttack({ slot, aim });
       stick.release();
     }
     if (this.walk.pointer === e.pointerId) this.walk.release();
@@ -295,7 +326,9 @@ export class Controls {
       if (down) this.superKey = true;
       else this.releaseSuper();
     } else if (e.code === 'Space') {
-      if (down) this.options.onAttack({ slot: 0, aim: null });
+      if (down) this.keys.add(e.code);
+      else this.keys.delete(e.code);
+      if (down && !this.options.stream()) this.options.onAttack({ slot: 0, aim: null });
     } else if (down) this.keys.add(e.code);
     else this.keys.delete(e.code);
   }

@@ -2,7 +2,7 @@
 // everybody is, and what is about to hurt.
 
 import type { Ability } from '../brawlers/types.ts';
-import { MAX_AMMO, POWER_DAMAGE, TICK_RATE } from '../config.ts';
+import { POWER_DAMAGE, TICK_RATE } from '../config.ts';
 import { clamp, distance } from '../math.ts';
 import { abilityOf, type Fighter } from './fighter.ts';
 import { type FlyingBullet, type Lob, paceOf, sizeOf, type Unit, type World } from './world.ts';
@@ -36,7 +36,7 @@ export function usefulRange(ability: Ability): number {
     case 'summon':
       return ability.weapon.range;
     case 'shoot':
-      return (ability.spread ?? 0) > WIDE ? ability.range * 0.75 : ability.range * 0.95;
+      return (ability.spread ?? 0) > WIDE ? ability.range * 0.75 : ability.range * 0.95 + (ability.splits && ability.splits.count > 2 ? ability.splits.range * 0.4 : 0);
     default:
       return ability.range;
   }
@@ -50,7 +50,9 @@ export function damageOf(ability: Ability): number {
   switch (ability.kind) {
     case 'shoot': {
       const all = ability.damage * (ability.bullets ?? 1) * (ability.bursts ?? 1) * (1 - (ability.misses ?? 0) / 100);
-      return ability.cloud ? ability.damage * 2 : (ability.spread ?? 0) > WIDE ? all * 0.7 : all;
+      // One of the pieces hits somebody else, now and then.
+      const more = (ability.splits?.damage ?? 0) * 0.5 + (ability.leaps ? all * 0.2 : 0);
+      return more + (ability.cloud ? ability.damage * 2 : (ability.spread ?? 0) > WIDE ? all * 0.7 : all);
     }
     case 'throw':
       return ability.damage + (ability.pool?.damage ?? 0) * 0.5;
@@ -83,7 +85,7 @@ export function flightTime(ability: Ability, away: number): number {
 
 /** How much somebody is worth in a fight right now. About 1 when healthy and ready. */
 export function might(f: Fighter): number {
-  return ((f.hp + f.shield) / 5600) * (0.7 + (0.3 * f.ammo) / MAX_AMMO) * (1 + f.power * POWER_DAMAGE) + (f.charge >= 1 ? 0.25 : 0);
+  return ((f.hp + f.shield) / 5600) * (0.7 + (0.3 * f.ammo) / f.magazine) * (1 + f.power * POWER_DAMAGE) + (f.charge >= 1 ? 0.25 : 0);
 }
 
 /** Seconds that somebody looks ahead when shots come at them. */

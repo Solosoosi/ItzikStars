@@ -7,7 +7,7 @@ import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef } from '../shared/brawlers/types.ts';
 import { GEARS } from '../shared/gears.ts';
 import { withStar } from '../shared/kit.ts';
-import { BODY_RADIUS } from '../shared/config.ts';
+import { BODY_RADIUS, MAX_AMMO } from '../shared/config.ts';
 import { MAPS, mapsFor } from '../shared/maps/index.ts';
 import { MODES } from '../shared/modes/index.ts';
 import { distancesTo } from '../shared/sim/paths.ts';
@@ -79,12 +79,16 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
   test.each([b, withStar(b, 0), withStar(b, 1)])('is not far too strong or weak', (b) => {
     expect(b.hp).toBeGreaterThanOrEqual(3000);
     expect(b.hp).toBeLessThanOrEqual(10000);
-    expect(b.reload).toBeGreaterThanOrEqual(0.6);
-    expect(b.reload).toBeLessThanOrEqual(3);
+    // Whoever has more attacks than the usual 3 gets each of them back faster, and each one does less.
+    const magazine = b.ammo ?? MAX_AMMO;
+    const share = magazine / MAX_AMMO;
+    expect(magazine).toBeGreaterThanOrEqual(1);
+    expect(b.reload * share, 'three attacks (or a full magazine) should take 2 to 9 seconds').toBeGreaterThanOrEqual(0.6);
+    expect(b.reload * share, 'three attacks (or a full magazine) should take 2 to 9 seconds').toBeLessThanOrEqual(3);
     for (const attack of [b.attack, ...(b.secondAttack ? [b.secondAttack] : [])]) {
-      const damage = fullDamage(attack);
-      expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
-      expect(damage, 'one attack with every hit landing should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
+      const damage = fullDamage(attack) * share;
+      expect(damage, 'one attack (or a third of the magazine) should do 700 to 2400 damage').toBeGreaterThanOrEqual(700);
+      expect(damage, 'one attack (or a third of the magazine) should do 700 to 2400 damage').toBeLessThanOrEqual(2400);
       expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeGreaterThanOrEqual(2.5);
       expect(b.super.charge / damage, 'the super should take 2.5 to 10 full attacks').toBeLessThanOrEqual(10);
     }

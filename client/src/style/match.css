@@ -140,6 +140,10 @@
   transform-origin: left;
 }
 
+/* More than four: thinner lines, so there is something left to fill. */
+.plate .ammo.many { gap: 0; }
+.plate .ammo.many span { border-width: 1.5px 0.75px; border-radius: 0.1em; }
+
 .plate .ammo i.full { background: linear-gradient(#ffd88a 0 38%, #ffa41c 38%); }
 
 .plate.box,
@@ -230,9 +234,19 @@
   animation: fly 0.8s ease-out both;
 }
 
+/* It was there already and only got bigger. */
+.number span.more { animation: grow 0.8s ease-out both; }
+
 .number.super span { font-size: clamp(20px, calc(var(--tile) * 0.72), 38px); color: var(--sun); }
 .number.taken span { color: #ff8080; }
 .number.heal span { color: #8dff9b; }
+
+@keyframes grow {
+  0% { transform: translate(-50%, -1.2rem) scale(1.3); }
+  22% { transform: translate(-50%, -1.2rem) scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), -2.8rem) scale(0.9); }
+}
 
 @keyframes fly {
   0% { transform: translate(-50%, 0) scale(0.4); }

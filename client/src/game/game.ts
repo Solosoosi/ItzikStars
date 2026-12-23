@@ -6,7 +6,7 @@ import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
-import { DIGGING, DT, TICK_RATE } from '../../../shared/config.ts';
+import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
@@ -144,7 +144,9 @@ export class Game {
   /** After attacking you keep looking at the target for a moment. */
   private look = { degrees: 0, until: 0 };
   /** Attacks shown right away, before the server said they happened. */
-  private readonly early = [-9, -9];
+  private readonly early: [number[], number[]] = [[], []];
+  /** When somebody whose attack keeps coming was heard for the last time. */
+  private readonly heard = new WeakMap<FighterView, number>();
   private nextShot = 0;
   private knockedBy: number = -1;
   private diedAt = 0;
@@ -179,15 +181,15 @@ export class Game {
     this.flights.side = this.stage.side;
     this.aimView = new AimView(this.arena.grid, this.particles);
     this.stage.add(this.aimView.mesh);
-    this.self = new Self(this.arena.grid);
 
     this.fighters = match.players.map((player) => {
       const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
+      const def = withStar(findBrawler(player.brawler) ?? template, player.star);
       const view = new FighterView({
         player,
-        def: withStar(findBrawler(player.brawler) ?? template, player.star),
+        def,
         relation,
-        plate: this.plates.add(playerName(player), relation),
+        plate: this.plates.add(playerName(player), relation, def.ammo ?? MAX_AMMO),
         particles: this.particles,
         effects: this.effects,
         dust: theme.speckle[1],
@@ -197,6 +199,7 @@ export class Game {
       return view;
     });
     this.me = this.fighters[match.you];
+    this.self = new Self(this.arena.grid, this.magazine);
     this.ball = match.mode === 'football' ? { track: new Track(), holder: -1, roll: 0, x: map.center.x, y: map.center.y } : null;
 
     this.controls = new Controls({
@@ -204,6 +207,7 @@ export class Game {
       toGround: (x, y) => this.stage.toGround(x, y),
       me: () => this.me,
       superReady: () => this.self.charge >= 1 && this.self.hacked <= 0 && this.me.alive,
+      stream: () => this.stream,
       onAttack: (request) => this.attack(request),
     });
     this.flights.prepare(this.fighters.map((view) => view.def));
@@ -404,6 +408,24 @@ export class Game {
 
   // ------------------------------------------------------------- attacking
 
+  /** How many attacks you carry. */
+  private get magazine(): number {
+    return this.me.def.ammo ?? MAX_AMMO;
+  }
+
+  /** Seconds between two attacks of somebody who keeps shooting while the button is held. 0 for everybody else. */
+  private get stream(): number {
+    const { attack } = this.me.def;
+    return attack.kind === 'shoot' && attack.stream && !this.hasBall ? (attack.cooldown ?? 0.45) : 0;
+  }
+
+  /** Your own attacks that you saw already, but the room did not tell about yet. */
+  private unanswered(slot: Slot): number[] {
+    const list = this.early[slot];
+    while (list.length > 0 && this.now - list[0] > 0.6) list.shift();
+    return list;
+  }
+
   private get hasBall(): boolean {
     return this.me.has(Flag.HasBall);
   }
@@ -411,7 +433,7 @@ export class Game {
   private abilityOf(slot: Slot): Ability {
     if (slot === 1) return this.me.def.super;
     // What you just did yourself is not in the news from the room yet.
-    const waiting = this.now - this.early[0] < 0.6;
+    const waiting = this.unanswered(0).length % 2 === 1;
     return abilityOf(this.me.def, this.me.has(Flag.Second) !== waiting ? 3 : 0);
   }
 
@@ -425,7 +447,7 @@ export class Game {
       shot = { angle: aim.angle, distance: aim.tiles ?? (aim.share ?? 1) * range };
     }
     this.wanted = { slot, ...shot };
-    if (slot === 0 && this.self.ammo < 1 && !this.hasBall) this.options.sound.play('empty');
+    if (slot === 0 && this.self.ammo < 1 && !this.hasBall && !this.stream) this.options.sound.play('empty');
   }
 
   /** What belongs to an ability besides the movement: something in the hands, and a shout. */
@@ -504,11 +526,19 @@ export class Game {
     if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
     const pump = this.me.has(Flag.Pumped) && this.me.def.super.kind === 'buff' ? this.me.def.super.pump : undefined;
     this.nextShot = this.now + (ability.cooldown ?? 0.45) / (1 + (pump?.rate ?? 0) / 100);
-    this.early[slot] = this.now;
+    this.early[slot].push(this.now);
     this.look = { degrees: angle, until: this.now + looksFor(ability) };
     this.me.act(ability);
     this.perform(this.me, ability, angle);
-    this.options.sound.play(slot === 1 ? 'super' : soundOf(ability));
+    if (!this.goesOn(this.me, ability)) this.options.sound.play(slot === 1 ? 'super' : soundOf(ability));
+  }
+
+  /** Does the last sound of this never-ending attack still cover this one? */
+  private goesOn(view: FighterView, ability: Ability): boolean {
+    if (ability.kind !== 'shoot' || !ability.stream) return false;
+    if (this.now - (this.heard.get(view) ?? -9) < 0.36) return true;
+    this.heard.set(view, this.now);
+    return false;
   }
 
   // -------------------------------------------------- things that happened
@@ -552,10 +582,10 @@ export class Game {
   }
 
   private showNumbers(): void {
-    for (const { x, y, dealt, taken, healed } of this.numbers.values()) {
-      if (dealt) this.plates.number(x, y, String(dealt), dealt >= 2000 ? 'super' : 'dealt');
-      if (taken) this.plates.number(x, y, `-${taken}`, 'taken');
-      if (healed) this.plates.number(x, y, `+${healed}`, 'heal');
+    for (const [id, { x, y, dealt, taken, healed }] of this.numbers) {
+      if (dealt) this.plates.count(id, x, y, dealt, 'dealt');
+      if (taken) this.plates.count(id, x, y, taken, 'taken');
+      if (healed) this.plates.count(id, x, y, healed, 'heal');
     }
     this.numbers.clear();
   }
@@ -580,15 +610,13 @@ export class Game {
         const view = this.fighters[event.id];
         const ability = abilityOf(view.def, event.slot);
         const slot = event.slot === 1 ? 1 : 0;
-        const shown = view === this.me && this.now - this.early[slot] < 0.6;
-        if (shown) this.early[slot] = -9;
-        else {
-          view.act(ability);
-          this.perform(view, ability, event.a);
-          const spot = this.spotOf(event.id);
-          if (spot) this.noise(event.slot === 1 ? 'super' : soundOf(ability), spot.x, spot.y, view === this.me ? 1 : 0.75);
-          if (view === this.me) this.look = { degrees: event.a, until: this.now + looksFor(ability) };
-        }
+        const shown = view === this.me && this.unanswered(slot).shift() !== undefined;
+        if (shown) return;
+        view.act(ability);
+        this.perform(view, ability, event.a);
+        const spot = this.spotOf(event.id);
+        if (spot && !this.goesOn(view, ability)) this.noise(event.slot === 1 ? 'super' : soundOf(ability), spot.x, spot.y, view === this.me ? 1 : 0.75);
+        if (view === this.me) this.look = { degrees: event.a, until: this.now + looksFor(ability) };
         return;
       }
       case 'swing': {
@@ -606,14 +634,20 @@ export class Game {
       }
       case 'shot': {
         const view = this.fighters[event.by];
-        const spec = bulletOf(view.def, event.src);
+        const spec = bulletOf(view.def, event.src, event.bit === 1);
         if (!spec) return;
-        this.flights.shoot(event, spec, view.color);
+        this.flights.shoot(event, spec, view.color, () => (view.alive ? view : null));
+        if (event.bit) return;
         if (spec.look.shape !== 'flame') effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
         if (event.src === 2) {
           this.noise('shoot', event.x, event.y, 0.5);
           if (view.def.super.kind === 'summon') this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });
         }
+        return;
+      }
+      case 'back': {
+        const spec = this.flights.turnBack(event.id, event.x, event.y);
+        if (spec) effects.splash(event.x, event.y, 0.1, spec.look.color);
         return;
       }
       case 'gone': {
@@ -859,7 +893,7 @@ export class Game {
     this.plates.update(dt);
 
     this.controls.setCharge(self.charge);
-    this.controls.setAmmo(self.ammo);
+    this.controls.setAmmo(self.ammo, this.magazine);
     this.controls.setHacked(me.alive && self.hacked > 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');

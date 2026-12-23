@@ -13,12 +13,13 @@ export const iftach: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Roll Out the Barrel',
-    description: 'Rolls a big, heavy barrel at the first one who stands in the way.',
+    description: 'Rolls a big barrel. It breaks into two small ones that roll off to the sides.',
     cooldown: 0.5,
     damage: 1210,
     range: 5.6,
     speed: 10,
     size: 0.44,
+    splits: { count: 2, damage: 520, range: 3, speed: 9, size: 0.28, look: { shape: 'barrel', color: '#a8672f' } },
     look: { shape: 'barrel', color: '#a8672f' },
   },
   super: {
@@ -61,7 +62,7 @@ export const iftach: BrawlerDef = {
   hebrew: {
     name: 'יפתח',
     title: 'העגלה',
-    attack: { name: 'חבית מתגלגלת', description: 'מגלגל חבית גדולה וכבדה על הראשון שעומד בדרך.' },
+    attack: { name: 'חבית מתגלגלת', description: 'מגלגל חבית גדולה. היא נשברת לשתי חביות קטנות שמתגלגלות הצידה.' },
     super: { name: 'כרכרה', description: 'הופך לכרכרה. מי שנדרס חוטף נזק ועף הצידה.' },
   },
 };

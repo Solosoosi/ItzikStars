@@ -14,7 +14,7 @@ export const nir: BrawlerDef = {
     kind: 'shoot',
     name: 'Kholodets',
     description: 'Three wobbly portions of cold meat jelly. So sticky that you walk slower.',
-    damage: 560,
+    damage: 530,
     bullets: 3,
     spread: 20,
     range: 6.2,

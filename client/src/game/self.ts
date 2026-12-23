@@ -1,7 +1,7 @@
 // Your own brawler moves the moment you push the stick, without waiting for the
 // server. When the server's answer arrives, small differences are smoothed out.
 
-import { BODY_RADIUS, DT, MAX_AMMO } from '../../../shared/config.ts';
+import { BODY_RADIUS, DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
 import { type Grid, slide } from '../../../shared/sim/grid.ts';
@@ -21,7 +21,7 @@ export class Self {
   /** Where the brawler is drawn. */
   x = 0;
   y = 0;
-  ammo = MAX_AMMO;
+  ammo: number;
   /** How full the super is, 0 to 1. */
   charge = 0;
   /** Steps until the super works again. */
@@ -44,8 +44,9 @@ export class Self {
   private gapY = 0;
   private placed = false;
 
-  constructor(grid: Grid) {
+  constructor(grid: Grid, ammo: number) {
     this.grid = grid;
+    this.ammo = ammo;
   }
 
   /** Starts counting again after a lost connection. */
