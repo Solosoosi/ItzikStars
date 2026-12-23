@@ -24,6 +24,9 @@ export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bu
 export const blocksShots: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Solid;
 export const isBreakable: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Bush;
 
+/** Tiles of wall that a shot cuts through at a corner. */
+const GRAZE = 0.6;
+
 export class Grid {
   readonly width: number;
   readonly height: number;
@@ -121,6 +124,18 @@ export class Grid {
       }
       if (t > 1) return null;
     }
+  }
+
+  /**
+   * A shot that flies this way ends here. It may cut a corner: when it is out of the wall again after
+   * a few steps, only its edge was in the way. The player's screen asks the same question.
+   */
+  stopsShot(x: number, y: number, dx: number, dy: number, blocks: BlockTest = blocksShots): boolean {
+    if (!blocks(this.tileAt(x, y))) return false;
+    const open: BlockTest = (t) => !blocks(t);
+    const from = this.cast(x, y, x - dx * GRAZE, y - dy * GRAZE, open);
+    const to = this.cast(x, y, x + dx * GRAZE, y + dy * GRAZE, open);
+    return !from || !to || Math.hypot(to.x - from.x, to.y - from.y) > GRAZE;
   }
 
   /** Nothing between the two points stops a shot. */

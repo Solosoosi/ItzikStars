@@ -17,7 +17,7 @@ export const nir: BrawlerDef = {
     damage: 560,
     bullets: 3,
     spread: 20,
-    range: 8.2,
+    range: 6.2,
     speed: 12,
     size: 0.3,
     effects: { slow: { percent: 25, seconds: 1 } },

@@ -9,7 +9,7 @@ export const shabota: BrawlerDef = {
   color: '#1fa971',
   hp: 6600,
   speed: 'fast',
-  reload: 1.5,
+  reload: 1.4,
   attack: {
     kind: 'shoot',
     name: 'Free Kick',
@@ -18,11 +18,10 @@ export const shabota: BrawlerDef = {
     shoutsOften: 25,
     cooldown: 0.5,
     damage: 1280,
-    range: 6,
+    range: 5,
     speed: 13,
     size: 0.3,
     bounces: 1,
-    effects: { knockback: 0.5 },
     look: { shape: 'football', color: '#7b3ff2' },
   },
   super: {
@@ -32,7 +31,7 @@ export const shabota: BrawlerDef = {
     shout: 'Fanan!',
     charge: 6500,
     speed: { percent: 45, seconds: 5 },
-    ride: { damage: 1080, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
+    ride: { damage: 1200, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
     color: '#8dffc4',
   },
   stars: [
@@ -40,7 +39,7 @@ export const shabota: BrawlerDef = {
       name: 'Off the Post',
       description: 'The ball bounces off walls three times, and it flies farther.',
       hebrew: { name: 'קורה ופנימה', description: 'הכדור קופץ מהקירות שלוש פעמים, ועף רחוק יותר.' },
-      change: { attack: { bounces: 3, range: 7.3 } },
+      change: { attack: { bounces: 3, range: 6.2 } },
     },
     {
       name: 'Goal Celebration',

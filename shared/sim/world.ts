@@ -791,7 +791,7 @@ export class World {
       b.y += b.dy * hop;
 
       if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1);
-      if (blocksShots(this.grid.tileAt(b.x, b.y))) {
+      if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy)) {
         if (b.spec.cloud) {
           [b.x, b.y, b.stopped] = [fromX, fromY, true];
           break;
@@ -824,15 +824,13 @@ export class World {
     return (!b.stopped && b.left > 1e-6) || b.stays-- > 0;
   }
 
-  /** Hurts the enemies on the last little piece of the way. Only the first one, unless it flies through everybody. */
+  /** Hurts the enemies on the last little piece of the way. Walls stop the middle of a shot, but its edge reaches through. Only the first one, unless it flies through everybody. */
   private touch(b: FlyingBullet, fromX: number, fromY: number, size: number, travel: number): boolean {
     let touched = false;
     for (const enemy of [...this.enemiesOf(b.owner.team)]) {
       if ((b.hit.get(enemy.id) ?? 0) > this.tick) continue;
       if (distanceToSegment(enemy.x, enemy.y, fromX, fromY, b.x, b.y) > enemy.radius + size) continue;
       const { range, damage, farDamage = damage, cloud } = b.spec;
-      // A big cloud on one side of a wall does not reach through to the other side.
-      if (cloud && !this.grid.clearShot(b.x, b.y, enemy.x, enemy.y)) continue;
       b.hit.set(enemy.id, cloud ? this.tick + ticks(cloud.every) : Infinity);
       const flown = Math.min(1, 1 - (b.left + travel) / range);
       this.strike(b.owner, b.src, enemy, damage + (farDamage - damage) * flown, b.spec.effects, b.dx, b.dy);

@@ -77,7 +77,7 @@ effects: {
   slow: { percent: 40, seconds: 2 },   // they walk slower
   stun: 0.6,                           // they can't do anything
   burn: { damage: 600, seconds: 3 },   // hurts for a while
-  knockback: 2,                        // pushes them away. -2 pulls them in
+  knockback: 2,                        // pushes them away. -2 pulls them in. Mostly for supers
   lifesteal: 0.5,                      // you get half of the damage as health
 }
 ```
@@ -116,7 +116,7 @@ perk: {
 | --- | --- | --- | --- |
 | Health `hp` | 4000 | 5000 | 8000 |
 | Damage of one full attack | 1100 | 1500 | 2200 |
-| `range` | 3 (fists), 5 | 7 to 8 | 10 (sniper) |
+| `range` | 3 (fists), 5 | 6 | 9 (sniper) |
 | Bullet `speed` | 8 | 11 | 16 |
 | `reload` in seconds | 2.2 | 1.6 | 1 |
 | `charge` of the super | 8500 | 7000 | 6000 |

@@ -18,7 +18,7 @@ export const nitzan: BrawlerDef = {
     damage: 420,
     bursts: 3,
     burstDelay: 0.14,
-    range: 7.2,
+    range: 5.6,
     speed: 11,
     size: 0.45,
     pierce: true,
@@ -43,7 +43,7 @@ export const nitzan: BrawlerDef = {
       name: 'New Batteries',
       description: 'The megaphone is even louder, and the waves reach farther.',
       hebrew: { name: 'סוללות חדשות', description: 'המגפון חזק עוד יותר, והגלים מגיעים רחוק יותר.' },
-      change: { attack: { range: 8 } },
+      change: { attack: { range: 6.6 } },
     },
     {
       name: 'Road Block',

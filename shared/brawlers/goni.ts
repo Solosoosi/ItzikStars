@@ -18,7 +18,7 @@ export const goni: BrawlerDef = {
     damage: 520,
     bursts: 3,
     burstDelay: 0.13,
-    range: 8.2,
+    range: 6.2,
     speed: 12.5,
     size: 0.28,
     effects: { slow: { percent: 25, seconds: 0.9 } },
@@ -62,7 +62,7 @@ export const goni: BrawlerDef = {
       name: 'Shawarma First',
       description: 'The kids ate before they came, so they have a lot more health.',
       hebrew: { name: 'קודם שווארמה', description: 'הילדים אכלו לפני שבאו, אז יש להם הרבה יותר חיים.' },
-      change: { super: { hp: 1900 } },
+      change: { super: { hp: 2200 } },
     },
   ],
   look: {

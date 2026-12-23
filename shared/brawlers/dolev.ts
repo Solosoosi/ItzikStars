@@ -32,10 +32,9 @@ export const dolev: BrawlerDef = {
     shoutsOften: 20,
     cooldown: 0.5,
     damage: 1190,
-    range: 8,
+    range: 6.4,
     speed: 12.5,
     size: 0.3,
-    effects: { knockback: 0.4 },
     look: { shape: 'javelin', color: '#6d3fc4' },
   },
   super: {

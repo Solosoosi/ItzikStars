@@ -9,7 +9,7 @@ export const regevinho: BrawlerDef = {
   color: '#c98f4e',
   hp: 6000,
   speed: 'slow',
-  reload: 1.8,
+  reload: 1.7,
   attack: {
     kind: 'shoot',
     name: 'Avner Launcher',
@@ -20,7 +20,6 @@ export const regevinho: BrawlerDef = {
     range: 8,
     speed: 10.5,
     size: 0.28,
-    effects: { knockback: 0.25 },
     look: { shape: 'friend', friend: 'avner', color: '#ffb3a7' },
   },
   super: {
@@ -49,7 +48,7 @@ export const regevinho: BrawlerDef = {
       name: 'Strong Back',
       description: 'That comes from all the loading: 800 more health.',
       hebrew: { name: 'גב של סבל', description: 'זה מרוב העמסות: 800 חיים יותר.' },
-      change: { hp: 6200 },
+      change: { hp: 6800 },
     },
   ],
   look: {

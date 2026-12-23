@@ -139,8 +139,7 @@ export class AimView {
       const [fromX, fromY] = [b.x, b.y];
       b.x += b.dx * 0.1;
       b.y += b.dy * 0.1;
-      const tile = this.grid.tileAt(b.x, b.y);
-      if (!blocksShots(tile) || (bullet.breaksWalls && isBreakable(tile))) continue;
+      if (!this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(bullet.breaksWalls && isBreakable(t)))) continue;
       if (bounces-- <= 0) {
         [b.x, b.y] = [fromX, fromY];
         break;

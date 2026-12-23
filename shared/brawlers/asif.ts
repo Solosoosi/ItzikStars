@@ -7,7 +7,7 @@ export const asif: BrawlerDef = {
   title: 'Top quality',
   role: 'Fighter',
   color: '#e0a526',
-  hp: 5700,
+  hp: 5900,
   speed: 'normal',
   reload: 1.6,
   attack: {
@@ -15,10 +15,10 @@ export const asif: BrawlerDef = {
     name: 'What Is in the Pouch?',
     description: 'Digs in the pouch and throws three things at you. Nobody knows what comes out.',
     cooldown: 0.6,
-    damage: 580,
+    damage: 610,
     bursts: 3,
     burstDelay: 0.14,
-    range: 7.6,
+    range: 5.8,
     speed: 11.5,
     size: 0.27,
     look: {
@@ -49,7 +49,7 @@ export const asif: BrawlerDef = {
       name: 'Bottomless Pouch',
       description: 'There is always one more thing in there: four instead of three.',
       hebrew: { name: "פאוץ' בלי תחתית", description: 'תמיד יש שם עוד משהו: ארבעה דברים במקום שלושה.' },
-      change: { attack: { bursts: 4, damage: 460 } },
+      change: { attack: { bursts: 4, damage: 490 } },
     },
     {
       name: 'Dance Floor King',

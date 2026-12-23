@@ -105,6 +105,19 @@ describe('shooting', () => {
     expect(me.ammo).toBeLessThan(2);
   });
 
+  test('cuts the corner of a wall, but does not go through the middle', () => {
+    const rows = ['........', '........', '...#....', '........', '........'];
+    const grid = new Grid(8, 5, rows.join('').split('').map((c) => (c === '#' ? Tile.Wall : Tile.Floor)));
+    const slope = Math.SQRT1_2;
+    // Just past the corner at (3, 2), going down to the right... and through the middle of the wall.
+    expect(grid.stopsShot(3.15, 2.85, slope, slope)).toBe(false);
+    expect(grid.stopsShot(3.5, 2.5, slope, slope)).toBe(true);
+    expect(grid.stopsShot(3.1, 2.5, 1, 0)).toBe(true);
+    expect(grid.stopsShot(2.5, 2.5, 1, 0)).toBe(false);
+    // The same from every spot inside, so the server and the screen always agree.
+    for (const step of [0.02, 0.1, 0.2, 0.3]) expect(grid.stopsShot(3 + step, 2.65 + step, slope, slope)).toBe(false);
+  });
+
   test('bounces around a corner when the ability says so', () => {
     const rows = ['XXXXXXXXXX', 'X1.......X', 'X.......2X', 'XXXXXXXXXX'];
     const { world, me, foe } = duel(rows, { attack: shot({ bounces: 2, range: 20 }) });
@@ -369,11 +382,16 @@ describe('a cloud', () => {
     expect(foe.hp).toBe(foe.maxHp);
   });
 
-  test('stops at a wall and does not reach through it', () => {
-    const { world, me, foe } = duel(['..........', '..1.X2....', '..........'], { attack: { ...smoke, bullets: 1, range: 2, cloud: { size: 2, stays: 0.8, every: 0.4 } } }, { hp: 9000 });
+  test('stops at a wall, and only its edge reaches through', () => {
+    const { world, me, foe } = duel(['..........', '..1.X2....', '..........'], { attack: { ...smoke, bullets: 1, size: 1.3, cloud: { size: 1.4, stays: 0.8, every: 0.4 } } }, { hp: 9000 });
+    foe.x += 1.5;
     world.command(me, attack(0));
     run(world, 3);
     expect(foe.hp).toBe(foe.maxHp);
+    foe.x -= 1.6;
+    world.command(me, attack(0));
+    run(world, 3);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
   });
 
   test('can leave poison behind', () => {

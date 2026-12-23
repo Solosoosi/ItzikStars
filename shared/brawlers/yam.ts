@@ -17,7 +17,7 @@ export const yam: BrawlerDef = {
     damage: 450,
     bursts: 3,
     burstDelay: 0.13,
-    range: 7.6,
+    range: 6,
     speed: 12,
     size: 0.28,
     effects: { slow: { percent: 20, seconds: 0.8 } },
@@ -38,7 +38,7 @@ export const yam: BrawlerDef = {
       name: 'Black Ice',
       description: 'The snowballs are even colder: enemies walk much slower.',
       hebrew: { name: 'קרח שחור', description: 'כדורי השלג עוד יותר קרים: יריבים הולכים הרבה יותר לאט.' },
-      change: { attack: { effects: { slow: { percent: 35, seconds: 1.3 } } } },
+      change: { attack: { effects: { slow: { percent: 45, seconds: 1.5 } } } },
     },
     {
       name: 'Warm Hoodie',

@@ -225,8 +225,7 @@ export class Flights {
       const fromY = b.y;
       b.x += b.dx * hop;
       b.y += b.dy * hop;
-      const tile = this.grid.tileAt(b.x, b.y);
-      if (blocksShots(tile) && !(b.spec.breaksWalls && isBreakable(tile))) {
+      if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(b.spec.breaksWalls && isBreakable(t)))) {
         if (b.bounces <= 0) {
           b.x = fromX;
           b.y = fromY;

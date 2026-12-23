@@ -7,9 +7,9 @@ export const shaglil: BrawlerDef = {
   title: 'Admiral General of climbing',
   role: 'Sniper',
   color: '#d62839',
-  hp: 4500,
+  hp: 4100,
   speed: 'normal',
-  reload: 1.85,
+  reload: 2,
   attack: {
     kind: 'shoot',
     name: 'The Big Brown One',
