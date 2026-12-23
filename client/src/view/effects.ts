@@ -1,11 +1,25 @@
 // Ready-made effects: muzzle flashes, explosions, sparkles, confetti...
 
 import type { ColorRepresentation } from 'three';
-import { type Particles, Shape } from './particles.ts';
+import { type Flying, type Particles, Shape } from './particles.ts';
 
 const PARTY = ['#ffc93c', '#ff5d5d', '#2f9bff', '#4ade5b', '#c77dff', '#ffffff'];
 const any = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 const between = (min: number, max: number): number => min + Math.random() * (max - min);
+
+const CODE = '#4dff9a';
+/** How far a hack runs, and how long it takes. */
+const HACK_REACH = 17;
+const HACK_SECONDS = 0.8;
+/** Seconds until a hack gets this many tiles far. The wave is fast at first, like everything that grows here. */
+export const hackDelay = (tiles: number): number => HACK_SECONDS * 1.15 * (1 - Math.max(0, 1 - tiles / HACK_REACH) ** (1 / 2.2));
+/** The screens around somebody who types. */
+const SCREENS = [
+  { x: -0.95, z: 1.25, size: 0.36, turn: 0.1 },
+  { x: 0.95, z: 1.2, size: 0.36, turn: -0.1 },
+  { x: -0.62, z: 0.55, size: 0.24, turn: -0.06 },
+  { x: 0.66, z: 0.5, size: 0.26, turn: 0.06 },
+];
 
 export class Effects {
   private readonly particles: Particles;
@@ -181,6 +195,54 @@ export class Effects {
       dz: 0.5,
       solid: true,
     });
+  }
+
+  private digit(x: number, y: number, z: number, rest: Partial<Flying>): void {
+    this.particles.emit({ shape: Shape.Digit, param: Math.random() < 0.5 ? 0 : 1, x, y, z, size: between(0.1, 0.17), color: any([CODE, CODE, '#c8ffdf', '#ffd23f']), life: 0.8, ...rest });
+  }
+
+  /** Somebody types code: screens pop up around them and zeros and ones rise. `done` runs from 0 to 1. */
+  coding(x: number, y: number, side: number, done: number, seconds: number, dt: number): void {
+    const { particles } = this;
+    particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.028, size: 1.2 + done * 1.1, color: CODE, alpha: 0.35 + done * 0.5 });
+    particles.draw({ shape: Shape.Loading, flat: true, param: done, x, y, z: 0.045, size: 1.05, color: CODE });
+    particles.draw({ shape: Shape.Dashes, flat: true, param: 0.07, x, y, z: 0.04, size: 1.22, color: CODE, alpha: 0.7 });
+    for (const [i, spot] of SCREENS.entries()) {
+      // One after the other, each a bit too big at first. All of them fold up in the end.
+      const t = Math.min(1, Math.max(0, (done * seconds - i * 0.1) / 0.18));
+      const size = (t + Math.sin(t * Math.PI) * 0.35) * Math.min(1, (1 - done) * 12);
+      if (size <= 0.01) continue;
+      const float = Math.sin(done * 9 + i * 2) * 0.05;
+      particles.draw({ shape: Shape.Code, param: i / SCREENS.length + 0.1, x: x + spot.x, y: y - side * 0.25, z: spot.z + float, size: spot.size * size, stretch: 1.35, turn: spot.turn * side, color: CODE, alpha: 0.95 });
+    }
+    for (let n = dt * 42; n > Math.random(); n--) {
+      const turn = Math.random() * Math.PI * 2;
+      const reach = between(0.55, 1.05);
+      this.digit(x + Math.cos(turn) * reach, y + Math.sin(turn) * reach * 0.8, between(0.05, 0.4), { dz: between(1.4, 2.8) });
+    }
+  }
+
+  /** The code runs: a green wave of zeros and ones over the whole map. */
+  hack(x: number, y: number): void {
+    const { particles } = this;
+    particles.emit({ shape: Shape.Area, flat: true, param: 0.02, x, y, z: 0.05, size: 0.5, grow: HACK_REACH, color: CODE, alpha: 0.6, life: HACK_SECONDS * 1.15 });
+    for (const [i, param] of [0.035, 0.02, 0.012].entries()) {
+      particles.emit({ shape: Shape.Ring, flat: true, param, x, y, z: 0.06, size: 0.5, grow: HACK_REACH, color: i ? CODE : '#ffffff', life: HACK_SECONDS * 1.15, delay: i * 0.09 });
+    }
+    particles.emit({ shape: Shape.Glow, x, y, z: 0.9, size: 2.6, grow: 0.4, color: CODE, life: 0.45 });
+    for (let i = 0; i < 46; i++) {
+      const turn = (i / 46) * Math.PI * 2 + between(-0.1, 0.1);
+      const pace = between(5, 13);
+      this.digit(x + Math.cos(turn) * 0.4, y + Math.sin(turn) * 0.4, between(0.3, 1.1), { dx: Math.cos(turn) * pace, dy: Math.sin(turn) * pace, drag: 1.4, size: between(0.13, 0.24), life: between(0.6, 1) });
+    }
+  }
+
+  /** The wave reached somebody. */
+  hacked(x: number, y: number): void {
+    this.wave(x, y, 1.1, CODE);
+    for (let i = 0; i < 16; i++) {
+      this.digit(x + between(-0.5, 0.5), y + between(-0.3, 0.3), between(1.4, 2.6), { dz: between(-3.4, -1.4), life: between(0.45, 0.8), size: between(0.12, 0.2) });
+    }
   }
 
   /** A small light that rises around somebody very strong. */

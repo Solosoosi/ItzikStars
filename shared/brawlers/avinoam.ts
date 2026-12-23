@@ -44,9 +44,8 @@ export const avinoam: BrawlerDef = {
     eyes: '#5a3a20',
     shirt: { style: 'long sleeves', color: '#93204f', accent: '#f6eef2', print: 'dancers' },
     pants: { style: 'long', color: '#c0c3c8' },
-    shoes: '#6d5642',
     item: { style: 'none' },
-    extras: ['beads'],
+    extras: ['barefoot', 'beads'],
     extrasColor: '#1d1a24',
   },
   hebrew: {

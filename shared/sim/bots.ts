@@ -6,7 +6,7 @@ import type { Ability } from '../brawlers/types.ts';
 import { BODY_RADIUS, ticks } from '../config.ts';
 import { distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Command, Fighter, Fire } from './fighter.ts';
-import { canWalk, isClimbing, walkingSpeed } from './fighter.ts';
+import { canWalk, isClimbing, isHacked, walkingSpeed } from './fighter.ts';
 import { blocksWalking, type Grid } from './grid.ts';
 import type { Unit, World } from './world.ts';
 
@@ -106,7 +106,7 @@ export class Bot {
       if (away > care) continue;
       let score = away + (unit.hp / unit.maxHp) * 3;
       if (unit.kind === 'box') score += 6;
-      if (unit.kind === 'helper') score += 2;
+      if (unit.kind === 'helper' || unit.kind === 'house') score += 2;
       if (unit.kind === 'fighter' && unit.hasBall) score -= 5;
       if (unit === this.target) score -= 1.5; // do not keep changing your mind
       if (score < bestScore) {
@@ -135,7 +135,7 @@ export class Bot {
   private gadget(): number | undefined {
     const { world, fighter: f, target } = this;
     const { gadget } = f.def;
-    if (!gadget || f.gadgets < 1 || f.hasBall || isClimbing(f, world.tick) || target?.kind !== 'fighter') return undefined;
+    if (!gadget || f.gadgets < 1 || f.hasBall || isHacked(f, world.tick) || isClimbing(f, world.tick) || target?.kind !== 'fighter') return undefined;
     const away = distance(f.x, f.y, target.x, target.y);
     const toward = headingTo(f.x, f.y, target.x, target.y);
     const strong = f.hp > f.maxHp * 0.5;
@@ -228,7 +228,7 @@ export class Bot {
     if (!target?.alive) return undefined;
     if (target.kind === 'fighter' && !world.isVisible(f.team, target)) return undefined;
 
-    if (f.charge >= 1 && target.kind === 'fighter') {
+    if (f.charge >= 1 && target.kind === 'fighter' && !isHacked(f, world.tick)) {
       const fire = this.aimAt(target, f.def.super, 1);
       if (fire) return this.shootNow(fire);
     }

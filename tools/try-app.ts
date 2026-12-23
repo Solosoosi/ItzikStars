@@ -187,6 +187,11 @@ try {
     await pause(1);
     adb('shell', 'input', 'keyevent', 'ENTER');
     typed = await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 5);
+    if (!typed) {
+      const state = await ask<string>("JSON.stringify([document.querySelector('.your-name').value, document.activeElement.className, document.hasFocus(), JSON.parse(ItzikApp.load()).name])");
+      console.log(`      not yet: ${state}`);
+      picture(`4-typing-${i + 1}`);
+    }
   }
   check('a name can be typed', typed);
 

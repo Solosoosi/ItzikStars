@@ -3,7 +3,7 @@
 
 import type { BufferGeometry, ColorRepresentation, Vector3 } from 'three';
 import type { ItemStyle } from '../../../../shared/brawlers/types.ts';
-import { ball, bend, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
+import { ball, bend, block, cone, cutOut, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
 import { Bone, type Body } from './parts.ts';
 
 /** How the arms behave: aiming with both hands, fists up, or holding something with one or both hands. */
@@ -341,6 +341,42 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       // Foam that comes out of the top and runs down the side.
       for (const [x, y, z, size] of [[0, 0, 1.72, 0.34], [0.22, 0.12, 1.6, 0.22], [-0.2, 0.16, 1.58, 0.2], [0.08, 0.27, 1.34, 0.15], [-0.1, -0.2, 1.62, 0.2]]) put(ball(size, 10), '#fffaf0', { at: [x, y, z], line: 0.6 });
       break;
+    case 'headphones':
+      put(ring(0.72, 0.1, 200, 24), color, { at: [0, 0.02, 0], turn: [0, 0, -10] });
+      put(ring(0.7, 0.13, 110, 18), '#2a2733', { at: [0, 0.05, 0], turn: [0, 0, 35] });
+      for (const side of [-1, 1]) {
+        put(tube(0.4, 0.4, 0.26, 18), color, { at: [side * 0.74, -0.24, 0], turn: [0, 0, 90] });
+        put(tube(0.36, 0.36, 0.2, 18), '#2a2733', { at: [side * 0.56, -0.24, 0], turn: [0, 0, 90], shine: 0.1 });
+        put(tube(0.24, 0.24, 0.06, 16), '#ffffff', { at: [side * 0.89, -0.24, 0], turn: [0, 0, 90], line: 0.4 });
+      }
+      break;
+    case 'shirt': {
+      put(cutOut([[-0.42, -0.85], [0.42, -0.85], [0.44, 0.25], [0.72, 0.02], [0.98, 0.34], [0.52, 0.8], [0.2, 0.86], [0, 0.7], [-0.2, 0.86], [-0.52, 0.8], [-0.98, 0.34], [-0.72, 0.02], [-0.44, 0.25]], 0.2, 0.07), color, { shine: 0.05 });
+      // An old print, a patch and the tag of the shop.
+      for (const side of [-1, 1]) {
+        put(ball(0.24, 10), '#ffffff', { at: [0, 0.1, side * 0.17], size: [1.1, 1, 0.12], line: 0, shine: 0 });
+        put(block(0.24, 0.24, 0.05, 0.02), '#6fd3c0', { at: [-0.22, -0.52, side * 0.165], turn: [0, 0, 12], line: 0.4, shine: 0 });
+        put(block(0.2, 0.3, 0.04, 0.02), '#ffe9b8', { at: [0.42, -0.72, side * 0.18], turn: [0, 0, -16], line: 0.4, shine: 0 });
+      }
+      break;
+    }
+    case 'jeans': {
+      put(cutOut([[-0.45, 0.85], [0.45, 0.85], [0.56, -0.92], [0.12, -0.92], [0, 0.18], [-0.12, -0.92], [-0.56, -0.92]], 0.22, 0.07), color, { shine: 0.05 });
+      put(block(1.02, 0.2, 0.4, 0.05), darker(color, 0.3), { at: [0, 0.82, 0], shine: 0.05 });
+      put(ball(0.07, 8), '#ffcf3f', { at: [0, 0.82, 0.22], line: 0 });
+      for (const side of [-1, 1]) {
+        put(block(0.36, 0.13, 0.4, 0.04), lighter(color, 0.45), { at: [side * 0.33, -0.92, 0], turn: [0, 0, side * 3], shine: 0.05 });
+        put(block(0.24, 0.2, 0.05, 0.02), '#ff9a4d', { at: [side * 0.3, -0.35, side * 0.18], turn: [0, 0, 10], line: 0.4, shine: 0 });
+      }
+      break;
+    }
+    case 'sock': {
+      put(cutOut([[-0.3, 0.9], [0.24, 0.9], [0.24, -0.1], [0.62, -0.38], [0.72, -0.72], [0.46, -0.92], [0.02, -0.84], [-0.32, -0.42]], 0.24, 0.08), color, { shine: 0.05 });
+      put(block(0.78, 0.28, 0.54, 0.08), '#ffffff', { at: [-0.03, 0.9, 0], shine: 0.05 });
+      for (const y of [0.48, 0.16]) put(block(0.7, 0.13, 0.42, 0.05), '#ff5d8f', { at: [-0.03, y, 0], shine: 0.05, line: 0.5 });
+      put(ball(0.26, 10), '#ff5d8f', { at: [0.52, -0.7, 0], size: [1, 1, 0.85], shine: 0.05, line: 0.5 });
+      break;
+    }
     case 'sunshine':
       // The smile looks along +z.
       put(ball(0.72, 18), color, { size: [1, 1, 0.62], shine: 0.35 });
@@ -366,6 +402,22 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
         put(cone(0.22, 0.42, 12), '#2f8fe8', { at: [0, side * 0.6, -0.08], turn: [90, 0, 0], size: [1, 1, 0.4], line: 0 });
       }
       break;
+    case 'laptop': {
+      // The keys are on the side of +z, where the hands are.
+      put(block(1.7, 0.12, 1.1, 0.05), color, { at: [0, 0, 0.5], shine: 0.6 });
+      put(block(1.45, 0.03, 0.55, 0.01), '#2a2733', { at: [0, 0.065, 0.36] });
+      put(block(0.5, 0.03, 0.28, 0.01), lighter(color, 0.3), { at: [0, 0.065, 0.84], line: 0.3 });
+      put(block(1.7, 1.12, 0.1, 0.05), color, { at: [0, 0.56, -0.2], turn: [-16, 0, 0], shine: 0.6 });
+      put(block(1.5, 0.92, 0.04, 0.02), '#10251c', { at: [0, 0.57, -0.14], turn: [-16, 0, 0], line: 0 });
+      for (const [i, [x, wide]] of ([[-0.35, 0.6], [-0.15, 0.7], [-0.25, 0.5], [0, 0.9], [-0.4, 0.45]] as const).entries()) {
+        const y = 0.86 - i * 0.15;
+        put(block(wide, 0.06, 0.03, 0.01), i % 2 ? '#ffd23f' : '#4dff9a', { at: [x, y, -0.025 - (y - 0.57) * 0.287 - 0.08], turn: [-16, 0, 0], line: 0 });
+      }
+      // A carrot sticker on the back.
+      put(cone(0.13, 0.46, 10), '#ff8a2b', { at: [0, 0.52, -0.29], turn: [-16, 0, 180], size: [1, 1, 0.3], line: 0.4 });
+      put(ball(0.1, 8), '#5fd35a', { at: [0, 0.8, -0.36], size: [1.3, 1, 0.4], line: 0.4 });
+      break;
+    }
     case 'pistol':
       put(block(0.42, 0.5, 1.9, 0.14), color, { at: [0, 0.35, 0.35] });
       put(block(0.34, 0.16, 1.5, 0.06), lighter(color, 0.22), { at: [0, 0.6, 0.35] });

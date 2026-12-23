@@ -32,6 +32,7 @@ import {
   type Fire,
   isAirborne,
   isClimbing,
+  isHacked,
   isStunned,
   type Motion,
   type Slot,
@@ -42,9 +43,9 @@ import { blocksClimbing, blocksShots, blocksWalking, Grid, isBreakable, slide, t
 /** How far apart two people in a hug stand, in tiles. */
 const HUG_REACH = 0.8;
 
-/** A power box, or a helper placed by a brawler. */
+/** A power box, a helper of a brawler, or the house where the helpers come from. */
 export interface Structure {
-  kind: 'box' | 'helper';
+  kind: 'box' | 'helper' | 'house';
   id: number;
   team: number;
   x: number;
@@ -58,7 +59,10 @@ export interface Structure {
   owner: Fighter | null;
   spec: SummonAbility | null;
   until: number;
+  /** The next shot, or the next helper that comes out. */
   nextShot: number;
+  /** Helpers that are still inside. */
+  inside: number;
 }
 
 export type Unit = Fighter | Structure;
@@ -203,7 +207,7 @@ export class World {
 
   private useGadget(f: Fighter, angle: number): void {
     const { gadget } = f.def;
-    if (!gadget || f.gadgets < 1 || f.motion || isStunned(f, this.tick) || isClimbing(f, this.tick)) return;
+    if (!gadget || f.gadgets < 1 || f.motion || isStunned(f, this.tick) || isClimbing(f, this.tick) || isHacked(f, this.tick)) return;
     f.gadgets--;
     this.events.push({ t: 'gadget', id: f.id, x: round(f.x), y: round(f.y) });
     // The football stays behind: it would get stuck on a wall, and a teleport into the goal is no fun.
@@ -221,7 +225,7 @@ export class World {
   /** Uses the attack or super. Returns false when it is not possible right now. */
   private fire(f: Fighter, fire: Fire): boolean {
     if (!f.alive || f.motion || isStunned(f, this.tick) || f.busyUntil > this.tick) return false;
-    if (fire.slot === 1 && f.charge < 1) return false;
+    if (fire.slot === 1 && (f.charge < 1 || isHacked(f, this.tick))) return false;
     const angle = wrapDeg(fire.angle);
 
     if (f.hasBall) {
@@ -449,6 +453,7 @@ export class World {
     f.y = free.y;
     f.alive = true;
     f.climbUntil = 0;
+    f.hackedUntil = 0;
     f.ride = null;
     f.respawnAt = -1;
     f.hp = f.maxHp;
@@ -547,6 +552,12 @@ export class World {
       until: this.tick + steps,
     };
     this.rules.dropBall?.(f);
+  }
+
+  /** Turns off the supers and gadgets of all enemies. */
+  hack(by: Fighter, seconds: number): void {
+    this.events.push({ t: 'hack', id: by.id });
+    for (const f of this.fighters) if (f.alive && f.team !== by.team) f.hackedUntil = this.tick + ticks(seconds);
   }
 
   /** Hits every enemy in a circle. */
@@ -791,6 +802,7 @@ export class World {
       spec: null,
       until: Infinity,
       nextShot: Infinity,
+      inside: 0,
     });
     this.version.structures++;
   }
@@ -801,27 +813,47 @@ export class World {
   }
 
   addHelper(owner: Fighter, spec: SummonAbility, x: number, y: number): void {
-    // One helper per brawler: placing a new one replaces the old one.
+    // Only one call for help at a time: the new ones replace the old ones.
     this.structures = this.structures.filter((s) => s.owner !== owner);
+    const { house } = spec;
+    if (house) this.place('house', owner, spec, x, y, this.tick + ticks(spec.seconds), house.count);
+    else this.place('helper', owner, spec, x, y, this.tick + ticks(spec.seconds));
+  }
+
+  private place(kind: 'helper' | 'house', owner: Fighter, spec: SummonAbility, x: number, y: number, until: number, inside = 0): void {
     const spot = this.grid.nearestFit(x, y, BODY_RADIUS);
-    const hp = Math.round(spec.hp * (1 + owner.power * POWER_DAMAGE));
+    const hp = Math.round((kind === 'house' && spec.house ? spec.house.hp : spec.hp) * (1 + owner.power * POWER_DAMAGE));
     this.structures.push({
-      kind: 'helper',
+      kind,
       id: this.newId(),
       team: owner.team,
       x: spot.x,
       y: spot.y,
-      radius: 0.45,
+      radius: kind === 'house' ? 0.75 : 0.45,
       hp,
       maxHp: hp,
       alive: true,
       facing: owner.facing,
       owner,
       spec,
-      until: this.tick + ticks(spec.seconds),
+      until,
       nextShot: this.tick + ticks(0.6),
+      inside,
     });
     this.version.structures++;
+  }
+
+  /** Friends who fight together do not stand inside each other. */
+  private makeRoom(s: Structure): void {
+    for (const other of this.structures) {
+      if (other === s || other.owner !== s.owner || other.kind === 'box') continue;
+      const away = distance(s.x, s.y, other.x, other.y);
+      if (away > (other.kind === 'house' ? 1.3 : 0.75)) continue;
+      // Two on the very same spot go different ways.
+      const heading = away > 0.01 ? Math.atan2(s.y - other.y, s.x - other.x) : s.id;
+      Object.assign(s, slide(this.grid, s.x, s.y, Math.cos(heading) * 0.03, Math.sin(heading) * 0.03, BODY_RADIUS));
+      this.version.structures++;
+    }
   }
 
   private stepStructures(): void {
@@ -832,6 +864,16 @@ export class World {
         this.version.structures++;
         continue;
       }
+      if (s.kind === 'house') {
+        if (s.inside < 1 || this.tick < s.nextShot) continue;
+        s.inside--;
+        s.nextShot = this.tick + ticks(s.spec.house?.every ?? 1);
+        // Out of the door, which is on the side of the owner's team.
+        const door = slide(this.grid, s.x, s.y, 0, s.team === 1 ? -0.9 : 0.9, BODY_RADIUS);
+        this.place('helper', s.owner, s.spec, door.x, door.y, s.until);
+        continue;
+      }
+      if (s.spec.house) this.makeRoom(s);
       const target = this.nearestEnemy(s, s.spec.walks ? 12 : s.spec.weapon.range);
       if (!target) continue;
       const heading = headingTo(s.x, s.y, target.x, target.y);

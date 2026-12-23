@@ -111,7 +111,7 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'embrace';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
@@ -119,7 +119,8 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'throw') return 'throw';
   // Without a gun, lasers come out of the muscles.
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
-  return ability.kind === 'buff' && ability.drinks ? 'drink' : 'raise';
+  if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : 'raise';
+  return 'raise';
 };
 
 /** Seconds to drink a whole bottle. */
@@ -389,8 +390,10 @@ export class Character {
           ? (ability.hits ?? 1) * (ability.hitDelay ?? 0.12)
           : ability.kind === 'dash'
             ? ability.range / ability.speed
-            : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, embrace: 0.6 }[this.move];
+            : ability.kind === 'buff'
+              ? (ability.hack?.typing ?? 0)
+              : 0;
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one.
@@ -736,6 +739,16 @@ export class Character {
         left.blend(up, 0.08, c * 1.22 + gulp, 0.42, -1.2, -0.2);
         this.bones[Bone.Head].rotation.x -= 0.3 * up;
         chest.rotation.x -= 0.16 * up;
+        return 0;
+      }
+      case 'type': {
+        // Bent over the keys, and ten fingers that never stop.
+        const up = snap(MathUtils.clamp(age / 0.14, 0, 1)) * out;
+        const [a, b] = [max(0, sin(age * 44)), max(0, sin(age * 44 + 2.2))];
+        right.blend(up, -0.13, c * 0.56 + a * 0.035, 0.3 + deep, 0.3, 0.25);
+        left.blend(up, 0.13, c * 0.56 + b * 0.035, 0.3 + deep, 0.3, -0.25);
+        this.bones[Bone.Head].rotation.x += 0.28 * up;
+        chest.rotation.x += 0.12 * up;
         return 0;
       }
       case 'flex': {

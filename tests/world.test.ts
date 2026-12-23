@@ -459,3 +459,66 @@ test('a hug holds one enemy, squeezes and then throws them back', () => {
   expect(foe.maxHp - foe.hp).toBe(900);
   expect(foe.x - me.x).toBeGreaterThan(1.5);
 });
+
+test('helpers come out of their house one by one, and none when the house is gone', () => {
+  const special = {
+    kind: 'summon', name: '', description: '', range: 3, hp: 1000, seconds: 10, color: '#ffffff', charge: 1000, walks: 2,
+    weapon: { damage: 10, every: 1, range: 4, speed: 10, look: { shape: 'heart', color: '#ffffff' } },
+    house: { hp: 1500, count: 3, every: 1, sign: 'Hi' },
+  } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  const kids = () => world.structures.filter((s) => s.kind === 'helper');
+  me.charge = 1;
+  world.command(me, superAttack(0, 2));
+  run(world, 0.8);
+  expect(kids()).toHaveLength(1);
+  run(world, 1);
+  expect(kids()).toHaveLength(2);
+  const house = world.structures.find((s) => s.kind === 'house');
+  if (!house) throw new Error('no house');
+  world.hurt(house, 99999, foe, false);
+  run(world, 2);
+  expect(kids()).toHaveLength(2);
+  const [a, b] = kids();
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.4);
+  run(world, 7);
+  expect(world.structures).toHaveLength(0);
+});
+
+test('somebody who misses a lot hits only some of the time', () => {
+  let hits = 0;
+  const special = { kind: 'shoot', name: '', description: '', damage: 10, range: 6, speed: 20, misses: 40, cooldown: 0.05, look: { shape: 'ball', color: '#ffffff' } } as Ability;
+  const { world, me, foe } = duel(OPEN, { attack: special });
+  foe.x = me.x + 4;
+  foe.y = me.y;
+  for (let i = 0; i < 200; i++) {
+    const before = foe.hp;
+    me.ammo = 3;
+    world.command(me, attack(0));
+    run(world, 0.4);
+    if (foe.hp < before) hits++;
+    foe.hp = foe.maxHp;
+  }
+  expect(hits).toBeGreaterThan(95);
+  expect(hits).toBeLessThan(145);
+});
+
+test('a hack takes a second, and then enemies have no super and no gadget for a while', () => {
+  const special = { kind: 'buff', name: '', description: '', charge: 1000, color: '#ffffff', hack: { typing: 1, seconds: 3, look: { shape: 'laptop', color: '#ffffff' } } } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special }, { gadget: { kind: 'teleport', name: '', description: '', uses: 3, tiles: 2 } });
+  me.charge = 1;
+  foe.charge = 1;
+  world.command(me, superAttack(0));
+  run(world, 0.9);
+  expect(foe.hackedUntil).toBeLessThanOrEqual(world.tick);
+  run(world, 0.3);
+  expect(foe.hackedUntil).toBeGreaterThan(world.tick);
+  expect(me.hackedUntil).toBe(0);
+  world.command(foe, { ...superAttack(180), gadget: 0 });
+  run(world, 0.5);
+  expect(foe.charge).toBe(1);
+  expect(foe.gadgets).toBe(3);
+  run(world, 3);
+  world.command(foe, superAttack(180));
+  expect(foe.charge).toBeLessThan(1);
+});

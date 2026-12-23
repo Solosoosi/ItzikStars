@@ -36,6 +36,12 @@ export const Shape = {
   Area: 9,
   /** A dashed ring that turns slowly. */
   Dashes: 10,
+  /** A big 0 or 1. `param` says which. */
+  Digit: 11,
+  /** A floating screen with code that runs by. `param` is a number that makes each one different. */
+  Code: 12,
+  /** A ring that fills up. `param` is how full it is, 0 to 1. */
+  Loading: 13,
 } as const;
 
 export interface Grain {
@@ -298,6 +304,34 @@ const FRAGMENT = /* glsl */ `
       color = mix(color, vec3(1.0), rim * 0.35);
     } else if (kind < 9.5) {
       alpha = inside(d - 0.98) * 0.32 + inside(d - 0.98) * inside(0.98 - param - d) * 0.6;
+    } else if (kind > 12.5) {
+      float round = inside(d - 0.97) * inside(0.86 - d);
+      float full = step(fract(angle / 6.2831853 + 0.25), param);
+      alpha = round * mix(0.25, 1.0, full);
+      light = 0.3;
+    } else if (kind > 11.5) {
+      vec2 p = abs(vAt);
+      float frame = max(p.x, p.y) - 0.96;
+      float row = (vAt.y + 0.9) * 4.4 - uTime * 2.6;
+      float seed = floor(row) + floor(param * 57.0);
+      float words = fract(sin(seed * 12.9898) * 43758.5453);
+      float indent = -0.78 + floor(fract(words * 7.0) * 3.0) * 0.2;
+      float line = step(0.28, fract(row)) * step(fract(row), 0.72) * step(indent, vAt.x) * step(vAt.x, indent + 0.35 + words * 0.85) * step(p.x, 0.82) * step(p.y, 0.86);
+      // A gap between two words.
+      line *= step(0.05, abs(vAt.x - indent - 0.2 - words * 0.35));
+      float edge = inside(frame) * inside(0.05 - frame - 0.1);
+      alpha = inside(frame) * 0.5;
+      color = mix(vec3(0.004, 0.05, 0.03), mix(color, vec3(1.0, 0.72, 0.12), step(0.78, words)), max(line, edge));
+      alpha = max(alpha, max(line, edge) * inside(frame));
+      light = 0.25;
+    } else if (kind > 10.5) {
+      vec2 p = abs(vAt);
+      float zero = max(length(vAt / vec2(0.62, 0.92)) - 1.0, 0.5 - length(vAt / vec2(0.58, 0.9))) * 0.6;
+      float one = min(max(p.x - 0.18, p.y - 0.9), min(max(p.x - 0.48, abs(vAt.y + 0.76) - 0.15), max(abs(vAt.x + 0.24) - 0.22, abs(vAt.y - 0.58 - vAt.x * 0.7) - 0.15)));
+      float shape = param > 0.5 ? one : zero;
+      alpha = inside(shape);
+      color = mix(color, vec3(1.0), 0.35);
+      light = 0.2;
     } else {
       float dash = step(0.42, fract(angle / 6.2831853 * 14.0 + uTime * 0.35));
       alpha = inside(d - 0.97) * inside(0.97 - param - d) * dash;

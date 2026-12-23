@@ -27,6 +27,8 @@ export class Self {
   ammo = MAX_AMMO;
   /** How full the super is, 0 to 1. */
   charge = 0;
+  /** Steps until supers and gadgets work again. */
+  hacked = 0;
   /** Step at which you come back, or -1. */
   returnsAt = -1;
   /** False while knocked back, stunned, dashing or out: then the server decides where you are. */
@@ -70,12 +72,13 @@ export class Self {
   }
 
   private apply({ move, use }: Step): void {
+    this.hacked--;
     if (this.free) ({ x: this.atX, y: this.atY } = this.ahead(move, DT));
     if (this.climbing > 0) {
       this.climbing--;
       // Time is over: down to the closest free spot.
       if (this.climbing === 0 && this.free) ({ x: this.atX, y: this.atY } = this.grid.nearestFit(this.atX, this.atY, BODY_RADIUS));
-    } else if (use && this.gadgets > 0 && this.free) {
+    } else if (use && this.gadgets > 0 && this.free && this.hacked <= 0) {
       this.gadgets--;
       if (use.gadget.kind === 'climb') this.climbing = ticks(use.gadget.seconds);
       else ({ x: this.atX, y: this.atY } = teleportSpot(this.grid, this.atX, this.atY, use.angle, use.gadget.tiles, BODY_RADIUS));
@@ -91,9 +94,10 @@ export class Self {
 
   /** The server says where you were after command number `ack`. */
   update(step: number, x: number, y: number, facing: number, ack: number, facts: WireSelf): void {
-    const [ammo, charge, speed, free, returnsAt, gadgets, climbing] = facts;
+    const [ammo, charge, speed, free, returnsAt, gadgets, climbing, hacked] = facts;
     this.gadgets = gadgets;
     this.climbing = climbing;
+    this.hacked = hacked;
     this.ammo = ammo / 100;
     this.charge = charge / 100;
     this.speed = speed / 1000;

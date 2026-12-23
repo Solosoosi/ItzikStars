@@ -219,7 +219,7 @@ function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): v
   const { lips = 0, mouth: size = 0 } = look.head ?? {};
   const grow = 1 + size * 0.35;
   const low = -0.52;
-  const lip = mix(look.skin, '#c9364f', 0.5);
+  const lip = look.extras?.includes('face paint') ? '#1a1820' : mix(look.skin, '#c9364f', 0.5);
   const under = darker(mix(look.skin, '#b0301f', 0.3), 0.2);
   /** A flat piece on the face between two lines. `u` runs from -1 to 1. */
   const patch = (half: number, upper: Line, lower: Line, out: number, tint: ColorRepresentation, shine = 0) =>

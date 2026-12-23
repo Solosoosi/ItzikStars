@@ -155,7 +155,7 @@ test.each([
   const map = drawMap(['..............', '.1..###.....2.', '..............']);
   const { world, me } = duel(['..............', '.1..###.....2.', '..............'], { gadget });
   const self = new Self(new Grid(map.width, map.height, map.tiles));
-  const facts = (): WireSelf => [300, 0, Math.round(walkingSpeed(me, world.tick) * 1000), 1, -1, me.gadgets, Math.max(0, me.climbUntil - world.tick)];
+  const facts = (): WireSelf => [300, 0, Math.round(walkingSpeed(me, world.tick) * 1000), 1, -1, me.gadgets, Math.max(0, me.climbUntil - world.tick), 0];
   world.step();
   self.update(world.tick, me.x, me.y, 0, 0, facts());
   self.place(DT, 0, 0, world.tick);

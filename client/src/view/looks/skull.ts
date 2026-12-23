@@ -78,12 +78,15 @@ export function skullOf(look: Look): Skull {
   };
 }
 
+const BLACK_PAINT = new Color('#1a1820');
+
 /** The skin of the head, with warm cheeks and nose and a bit of shadow painted on. */
 export function skinOf(look: Look, skull: Skull): BufferGeometry {
   const skin = new Color(look.skin);
   const warm = mix(skin, '#ff4a35', 0.42);
   const shadow = darker(mix(skin, '#b0301f', 0.3), 0.2);
   const blush = look.extras?.includes('blush') ? 0.75 : 0.16;
+  const painted = look.extras?.includes('face paint');
   const direction = (u: number, v: number): Vector3 => {
     // More points on the face than on the back of the head, where the hair is.
     const s = u * 2 - 1;
@@ -107,6 +110,10 @@ export function skinOf(look: Look, skull: Skull): BufferGeometry {
     const red = (hill((side - 0.56) / 0.2, (y + 0.2) / 0.13) * blush + hill(x / 0.14, (y + 0.15) / 0.1) * 0.55) * front;
     // Painted shadows: under the chin, the nose and the hair.
     const dark = max(ease(-0.62, -0.84, y) * 0.75, hill(x / 0.2, (y + 0.34) / 0.04) * 0.55 * front, hill(x / 0.2, (y + 0.72) / 0.05) * 0.3 * front, ease(0.4, 0.6, y) * 0.45, hill((side - EYE_X) / 0.26, (y - EYE_Y - 0.2) / 0.1) * 0.3 * front);
-    return skin.clone().lerp(warm, min(1, red)).lerp(shadow, dark).multiplyScalar(1.03);
+    const tint = skin.clone().lerp(warm, min(1, red) * (painted ? 0.15 : 1)).lerp(shadow, dark).multiplyScalar(1.03);
+    if (!painted) return tint;
+    // Black all around the eyes, with a line that runs down from them.
+    const eye = max(hill((side - EYE_X) / 0.3, (y - EYE_Y) / 0.27), hill((side - EYE_X) / 0.06, (y - EYE_Y + 0.3) / 0.24));
+    return tint.lerp(BLACK_PAINT, ease(0.25, 0.55, eye) * front);
   });
 }

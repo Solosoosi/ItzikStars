@@ -101,18 +101,20 @@ export const Flag = {
   Pumped: 4096,
   /** Has somebody in their arms. */
   Hugging: 8192,
+  /** Cannot use supers and gadgets right now. */
+  Hacked: 16384,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
 export type WireFighter = [number, number, number, number, number, number, number, number, number];
-/** [id, kind (0 box, 1 helper), team, x × 100, y × 100, health, full health, facing, owner] */
-export type WireStructure = [number, 0 | 1, number, number, number, number, number, number, number];
+/** [id, kind (0 box, 1 helper, 2 house), team, x × 100, y × 100, health, full health, facing, owner] */
+export type WireStructure = [number, 0 | 1 | 2, number, number, number, number, number, number, number];
 /** [id, kind, x × 100, y × 100, from x × 100, from y × 100] */
 export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */
 export type WirePool = [number, number, Source, number, number, number];
-/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, gadgets left, steps left to climb] */
-export type WireSelf = [number, number, number, 0 | 1, number, number, number];
+/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, gadgets left, steps left to climb, steps without super and gadget] */
+export type WireSelf = [number, number, number, 0 | 1, number, number, number, number];
 
 export interface Snapshot {
   t: 's';

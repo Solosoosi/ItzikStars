@@ -6,7 +6,7 @@
 //   4. Run `npm test`. It tells you if something is missing or far too strong
 //
 // Swap `attack` and `super` for any other kind. Look at these for examples:
-//   shoot   halias (fan), rotem (burst), shaglil (sniper), yotkay (goes through everyone), heiblum (bouncing)
+//   shoot   halias (fan), rotem (burst), shaglil (sniper), yotkay (goes through everyone), heiblum (misses a lot)
 //   throw   avinoam, yam, yuval
 //   punch   omrezi, avner, tima
 //   dash    tima (run), odex, omrezi (jump)

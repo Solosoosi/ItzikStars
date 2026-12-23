@@ -168,6 +168,17 @@ export class Hud {
     this.alarm.classList.add('on');
   }
 
+  /** Zeros and ones fall over the screen for a moment. */
+  codeRain(): void {
+    const drops = Array.from({ length: 16 }, (_, i) => {
+      const digits = Array.from({ length: 14 }, () => (Math.random() < 0.5 ? '0' : '1')).join('\n');
+      return el('span', { text: digits, vars: { at: `${(i + 0.2 + Math.random() * 0.6) * 6.25}%`, wait: `${(Math.random() * 0.4).toFixed(2)}s` } });
+    });
+    const rain = el('div', { class: 'code-rain', attrs: { 'aria-hidden': 'true' } }, ...drops);
+    this.node.prepend(rain);
+    window.setTimeout(() => rain.remove(), 1700);
+  }
+
   online(ok: boolean): void {
     this.signal.hidden = ok;
   }

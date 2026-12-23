@@ -19,9 +19,9 @@ export const RELATION_COLORS: Record<Relation, string> = {
 };
 
 /** How far a character leans back, so you see a face and not only a hat. */
-const LEAN = 0.32;
+export const LEAN = 0.32;
 /** Characters are a bit bigger than life, so you can tell them apart on a small phone. */
-const SIZE = 1.2;
+export const SIZE = 1.2;
 /** Seconds it takes to fall over after a knockout. */
 const FALL = 0.6;
 /** Seconds somebody stays seated after landing on their behind. */
@@ -69,6 +69,8 @@ export class FighterView {
   private nextDust = 0;
   private nextFlame = 0;
   private nextSpark = 0;
+  /** Seconds left of flickering, right after a hack. */
+  private glitch = 0;
 
   constructor(options: {
     player: PlayerView;
@@ -130,6 +132,11 @@ export class FighterView {
     this.carry = carry;
     this.power = power;
     this.seen = true;
+  }
+
+  /** A hack got them. */
+  flicker(): void {
+    this.glitch = 0.55;
   }
 
   act(ability: Ability): void {
@@ -198,7 +205,10 @@ export class FighterView {
     this.standing += (this.floor - this.standing) * (1 - Math.exp(-dt * 16));
     if (this.standing < 0.01) this.standing = 0;
     const floor = this.standing;
-    character.root.position.set(this.x, floor, this.y);
+    this.glitch -= dt;
+    // Jumps to the side and back, like a bad picture.
+    const jump = this.glitch > 0 ? Math.sign(Math.sin(this.time * 55)) * 0.07 * Math.min(1, this.glitch * 3) : 0;
+    character.root.position.set(this.x + jump, floor, this.y);
     character.fade = this.fade;
     character.update(dt, {
       speed: this.hop || this.has(Flag.Riding) ? 0 : speed,
@@ -211,7 +221,8 @@ export class FighterView {
       cheering: this.cheering,
       falling: Math.max(0, this.fallen),
     });
-    if (this.has(Flag.Burning)) character.setTint('#ff7a1a', 0.22 + Math.sin(this.time * 20) * 0.08);
+    if (this.glitch > 0) character.setTint('#4dff9a', 0.65 * Math.min(1, this.glitch * 2.5));
+    else if (this.has(Flag.Burning)) character.setTint('#ff7a1a', 0.22 + Math.sin(this.time * 20) * 0.08);
     else if (this.has(Flag.Slowed)) character.setTint('#4aa8ff', 0.34);
     else character.setTint(null);
 
@@ -237,6 +248,13 @@ export class FighterView {
       if (this.time > this.nextSpark) {
         this.nextSpark = this.time + 0.09;
         this.effects.spark(x, y, floor);
+      }
+    }
+    if (this.has(Flag.Hacked)) {
+      // Zeros and ones go around and around.
+      for (let i = 0; i < 6; i++) {
+        const turn = this.time * 3.2 + (i / 6) * Math.PI * 2;
+        particles.draw({ shape: Shape.Digit, param: i % 2, x: x + Math.cos(turn) * 0.52 * this.size, y: y + Math.sin(turn) * 0.34 * this.size, z: floor + 0.62 * this.size, size: 0.13, color: '#4dff9a', alpha: fade });
       }
     }
     if (this.has(Flag.Stunned)) {

@@ -188,6 +188,11 @@ export class Controls {
     this.gadget.classList.toggle('empty', uses < 1 && left <= 0);
   }
 
+  /** Locks the super and the gadget. */
+  setHacked(on: boolean): void {
+    this.node.classList.toggle('hacked', on);
+  }
+
   /** Call once per game step: keeps attacking while the mouse button is held. */
   repeat(now: number): void {
     if (this.mouse.down && now > this.mouse.next) {

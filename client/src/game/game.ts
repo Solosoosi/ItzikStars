@@ -2,10 +2,10 @@
 // second and turns them into something smooth, loud and fun. It works the same
 // for online matches and for matches against bots.
 
-import { Group } from 'three';
+import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
-import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DT, TICK_RATE, ticks } from '../../../shared/config.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
@@ -33,8 +33,9 @@ import { Hud } from '../ui/hud.ts';
 import { AimView } from '../view/aim.ts';
 import { Arena } from '../view/arena.ts';
 import { Batch } from '../view/batch.ts';
-import { Effects } from '../view/effects.ts';
-import { FighterView } from '../view/fighter.ts';
+import { Character } from '../view/character.ts';
+import { Effects, hackDelay } from '../view/effects.ts';
+import { FighterView, LEAN, SIZE } from '../view/fighter.ts';
 import { projectileShape } from '../view/looks/items.ts';
 import { Particles, Shape } from '../view/particles.ts';
 import { type Plate, Plates } from '../view/plates.ts';
@@ -42,7 +43,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, helperModel, powerModel, scooterModel, starModel } from '../view/things.ts';
+import { boxModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, starModel } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -57,6 +58,16 @@ const looksFor = (ability: Ability): number =>
 /** How high somebody stands on top of a wall. */
 const WALL_TOP = 0.95;
 
+/** Somebody who came to help. */
+const helperBody = (def: BrawlerDef, look: Look): Character => new Character({ ...def, id: `${def.id} helper`, look }, { shadow: true, outline: 0.02, detail: FAR * 0.7 });
+
+/** Puts the sign onto the board of a house that looks at the camera. */
+function placeSign(sign: Mesh, x: number, y: number, side: number, size: number): void {
+  sign.rotation.set(SIGN.tilt, side === 1 ? 0 : Math.PI, 0, 'YXZ');
+  sign.position.set(x, SIGN.height * size, y + SIGN.front * size * side);
+  sign.scale.setScalar(size);
+}
+
 /** A box or helper on screen. */
 interface ThingView {
   wire: WireStructure;
@@ -64,6 +75,11 @@ interface ThingView {
   plate: Plate;
   hurt: number;
   color: string;
+  /** Helpers that are people. */
+  body?: Character;
+  /** The sign of a house. */
+  sign?: Mesh;
+  age: number;
 }
 
 interface PickupView {
@@ -137,6 +153,9 @@ export class Game {
   /** Players still in, in a match without teams. */
   private left = 0;
 
+  private coding: { view: FighterView; left: number; seconds: number }[] = [];
+  private later: { left: number; run: () => void }[] = [];
+
   constructor(options: GameOptions) {
     const { match, screen } = options;
     this.options = options;
@@ -179,12 +198,14 @@ export class Game {
       side,
       toGround: (x, y) => this.stage.toGround(x, y),
       me: () => this.me,
-      superReady: () => this.self.charge >= 1 && this.me.alive,
+      superReady: () => this.self.charge >= 1 && this.self.hacked <= 0 && this.me.alive,
       onAttack: (request) => this.attack(request),
       gadget: this.me.def.gadget?.kind,
       onGadget: () => this.useGadget(),
     });
     this.flights.prepare(this.fighters.map((view) => view.def));
+    // The first helper would stop the picture for a moment, so make one now.
+    for (const { def } of this.fighters) if (def.super.kind === 'summon' && def.super.body) helperBody(def, def.super.body).dispose();
     this.hud = new Hud({
       match,
       portraits: options.portraits,
@@ -241,31 +262,98 @@ export class Game {
     this.showNumbers();
   }
 
+  /** Code screens around everybody who types right now. */
+  private drawCoding(dt: number): void {
+    this.coding = this.coding.filter((typing) => {
+      typing.left -= dt;
+      const { view, left, seconds } = typing;
+      if (left <= 0 || !view.alive || !view.hands()) return false;
+      this.effects.coding(view.x, view.y, this.stage.side, 1 - left / seconds, seconds, dt);
+      return true;
+    });
+  }
+
+  /** The super of somebody turns off all supers and gadgets of the others. */
+  private onHack(by: FighterView): void {
+    const { team } = by.player;
+    // The wave needs a moment to get to everybody.
+    const { x, y } = by.present ? by : this.me;
+    this.effects.hack(x, y);
+    this.stage.bump(0.5);
+    this.noise('hack', x, y);
+    for (const view of this.fighters) {
+      if (!view.present || !view.alive || view.player.team === team) continue;
+      this.soon(hackDelay(distance(x, y, view.x, view.y)), () => {
+        if (!view.present || !view.alive) return;
+        this.effects.hacked(view.x, view.y);
+        view.flicker();
+        view.plate.say('🚫');
+      });
+    }
+    if (this.me.player.team === team) this.hud.say(t('Enemies hacked!'), { tone: 'gold', seconds: 1.2 });
+    else if (this.me.alive) {
+      this.hud.say(t('Hacked!'), { tone: 'bad', small: t('No supers and no gadgets'), seconds: 1.8 });
+      this.hud.codeRain();
+    }
+  }
+
+  /** Does something a bit later, but only while this match is on the screen. */
+  private soon(seconds: number, run: () => void): void {
+    this.later.push({ left: seconds, run });
+  }
+
   private learnThings(wires: WireStructure[], step: number): void {
     const present = new Set(wires.map((w) => w[0]));
     for (const [id, thing] of this.things) {
       if (present.has(id)) continue;
-      thing.plate.remove();
+      const spot = thing.track.newest;
+      if (spot && thing.wire[1]) this.effects.sparkle(spot.x, spot.y, thing.color, 8);
+      this.forget(thing);
       this.things.delete(id);
     }
     for (const wire of wires) {
       const [id, kind, team, x, y, hp, maxHp, facing, owner] = wire;
       let thing = this.things.get(id);
       if (!thing) {
-        const relation = kind === 1 && team === this.me.player.team ? 'mate' : 'enemy';
+        const relation = kind && team === this.me.player.team ? 'mate' : 'enemy';
         const ability = this.fighters[owner]?.def.super;
         const color = ability?.kind === 'summon' ? ability.color : '#ffffff';
-        thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color };
+        thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color, age: 0 };
+        if (ability?.kind === 'summon' && kind) this.dress(thing, this.fighters[owner].def, ability);
         thing.plate.node.classList.add(kind === 0 ? 'box' : 'helper');
         thing.track.push(step - 1, x / 100, y / 100, facing);
         this.things.set(id, thing);
-        if (kind === 1) this.effects.arrive(x / 100, y / 100, color);
+        if (kind) this.effects.arrive(x / 100, y / 100, color);
       }
       thing.wire = wire;
       thing.track.push(step, x / 100, y / 100, facing);
       thing.plate.set({ hp, maxHp });
-      thing.plate.show(kind === 1 || hp < maxHp);
+      thing.plate.show(kind > 0 || hp < maxHp);
     }
+  }
+
+  /** Makes the model of a helper who is a person, or the sign of a house. */
+  private dress(thing: ThingView, def: BrawlerDef, ability: SummonAbility): void {
+    if (thing.wire[1] === 2) {
+      thing.sign = houseSign(ability.house?.sign ?? '', ability.color);
+      this.models.add(thing.sign);
+    } else if (ability.body) {
+      thing.body = helperBody(def, ability.body);
+      thing.body.lean(-LEAN * this.stage.side);
+      thing.body.root.scale.setScalar(SIZE);
+      this.models.add(thing.body.root);
+    }
+  }
+
+  private forget(thing: ThingView): void {
+    thing.plate.remove();
+    thing.body?.dispose();
+    if (!thing.sign) return;
+    const material = thing.sign.material as MeshBasicMaterial;
+    thing.sign.removeFromParent();
+    thing.sign.geometry.dispose();
+    material.map?.dispose();
+    material.dispose();
   }
 
   finish(results: MatchResults): void {
@@ -326,13 +414,17 @@ export class Game {
 
   private useGadget(): void {
     if (!this.me.alive || !this.started || this.results || this.self.climbing > 0) return;
-    if (this.self.gadgets > 0 && this.self.free) this.wantsGadget = true;
+    if (this.self.gadgets > 0 && this.self.free && this.self.hacked <= 0) this.wantsGadget = true;
     else this.options.sound.play('empty');
   }
 
   /** What belongs to an ability besides the movement: something in the hands, and a shout. */
   private perform(view: FighterView, ability: Ability, angle: number): void {
     this.flights.hold(ability, () => view.hands(), toRad(angle));
+    if (ability.kind === 'buff' && ability.hack) {
+      this.coding.push({ view, left: ability.hack.typing, seconds: ability.hack.typing });
+      this.noise('typing', view.x, view.y);
+    }
     const shout = shoutOf(view.def, ability);
     if (!shout || !view.present) return;
     view.plate.shout(shout);
@@ -414,7 +506,7 @@ export class Game {
   /** Shows your own attack without waiting for the server, when it will surely work. */
   private showEarly(slot: Slot, angle: number): void {
     const ability = this.abilityOf(slot);
-    const loaded = slot === 1 ? this.self.charge >= 1 : this.self.ammo >= 1;
+    const loaded = slot === 1 ? this.self.charge >= 1 && this.self.hacked <= 0 : this.self.ammo >= 1;
     if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
     const pump = this.me.has(Flag.Pumped) && this.me.def.super.kind === 'buff' ? this.me.def.super.pump : undefined;
     this.nextShot = this.now + (ability.cooldown ?? 0.45) / (1 + (pump?.rate ?? 0) / 100);
@@ -433,6 +525,19 @@ export class Game {
     const away = distance(x, y, this.me.x, this.me.y);
     if (away > 17) return;
     this.options.sound.play(name, { volume: volume / (1 + (away / 7) ** 2), side: dx / 14 });
+  }
+
+  /** The helper who stands here, more or less. */
+  private helperAt(x: number, y: number): Character | undefined {
+    let best: Character | undefined;
+    let closest = 1;
+    for (const { body, track } of this.things.values()) {
+      const spot = track.newest;
+      if (!body || !spot) continue;
+      const away = distance(x, y, spot.x, spot.y);
+      if (away < closest) [closest, best] = [away, body];
+    }
+    return best;
   }
 
   private spotOf(id: number): { x: number; y: number } | null {
@@ -504,7 +609,10 @@ export class Game {
         if (!spec) return;
         this.flights.shoot(event, spec, view.color);
         effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
-        if (event.src === 2) this.noise('shoot', event.x, event.y, 0.5);
+        if (event.src === 2) {
+          this.noise('shoot', event.x, event.y, 0.5);
+          if (view.def.super.kind === 'summon') this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });
+        }
         return;
       }
       case 'gone': {
@@ -548,6 +656,9 @@ export class Game {
         if (spot && ability.kind === 'buff') effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
         return;
       }
+      case 'hack':
+        this.onHack(this.fighters[event.id]);
+        return;
       case 'gadget':
         // Your own one was on the screen the moment you pressed.
         if (event.id !== this.match.you) this.showGadget(this.fighters[event.id], event.x, event.y);
@@ -633,6 +744,7 @@ export class Game {
     else {
       const thing = this.things.get(event.id);
       if (thing) thing.hurt = 1;
+      thing?.body?.hurt();
     }
     if (!byMe && !atMe) return;
     const tally = this.tally(event.id);
@@ -706,6 +818,10 @@ export class Game {
     const eyes = this.fighters.filter((f) => f.relation !== 'enemy' && f.present);
     this.arena.update(dt, eyes);
 
+    const due = this.later.filter((l) => (l.left -= dt) <= 0);
+    this.later = this.later.filter((l) => l.left > 0);
+    for (const { run } of due) run();
+    this.drawCoding(dt);
     this.drawThings(dt, step);
     this.flights.update(dt);
     this.showAim();
@@ -714,6 +830,7 @@ export class Game {
     this.plates.update(dt);
 
     this.controls.setCharge(self.charge);
+    this.controls.setHacked(me.alive && self.hacked > 0);
     this.controls.setGadget(self.gadgets, me.alive ? self.climbing / ticks(me.def.gadget?.kind === 'climb' ? me.def.gadget.seconds : 1) : 0);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
@@ -826,6 +943,26 @@ export class Game {
         this.batch('box', boxModel, 0.025).put({ x: spot.x + shake, y: spot.y, z: 0, size: 1 + thing.hurt * 0.06, heading: Math.PI / 2 });
         continue;
       }
+      thing.age += dt;
+      const color = wire[2] === this.me.player.team ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
+      if (wire[1] === 2) {
+        // Jumps out of the ground, a bit too high at first.
+        const t = Math.min(1, thing.age / 0.4);
+        const size = 1 + (t - 1) ** 3 + Math.sin(t * Math.PI) * 0.18 + thing.hurt * 0.04;
+        const { side } = this.stage;
+        this.batch(`house ${thing.color}`, () => houseModel(thing.color), 0.03).put({ x: spot.x + shake, y: spot.y, z: 0, size, heading: (side * Math.PI) / 2 });
+        if (thing.sign) placeSign(thing.sign, spot.x + shake, spot.y, side, size);
+        particles.draw({ shape: Shape.Ring, flat: true, param: 0.1, x: spot.x, y: spot.y, z: 0.035, size: 1.12, color, alpha: 0.9 });
+        continue;
+      }
+      if (thing.body) {
+        const { body } = thing;
+        body.root.position.set(spot.x + shake, 0, spot.y);
+        body.update(dt, { speed: Math.hypot(spot.dx, spot.dy) * TICK_RATE, heading: spot.heading });
+        particles.draw({ shape: Shape.Puff, flat: true, x: spot.x, y: spot.y, z: 0.03, size: 0.4, color: '#1b1430', alpha: 0.26 });
+        particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5, color, alpha: 0.9 });
+        continue;
+      }
       const ability = this.fighters[wire[8]]?.def.super;
       const walks = ability?.kind === 'summon' && ability.walks !== undefined;
       const moving = Math.hypot(spot.dx, spot.dy) > 0.01;
@@ -833,7 +970,6 @@ export class Game {
       this.batch(`helper ${thing.color} ${walks}`, () => helperModel(thing.color, walks), 0.025).put({
         x: spot.x + shake, y: spot.y, z: hop, size: 1.12, heading: spot.heading,
       });
-      const color = wire[2] === this.me.player.team ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
       particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5, color, alpha: 0.9 });
     }
 
@@ -907,9 +1043,9 @@ export class Game {
       if (!view.present) continue;
       this.plates.place(view.plate, view.x, view.height + 0.5, view.y);
     }
-    for (const { plate, track } of this.things.values()) {
+    for (const { plate, track, wire, body } of this.things.values()) {
       const spot = track.newest;
-      if (spot) this.plates.place(plate, spot.x, 1.4, spot.y);
+      if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * SIZE + 0.35 : 1.4, spot.y);
     }
   }
 
@@ -919,6 +1055,7 @@ export class Game {
     this.hud.dispose();
     this.plates.dispose();
     for (const view of this.fighters) view.dispose();
+    for (const thing of this.things.values()) this.forget(thing);
     for (const batch of this.batches.values()) batch.dispose();
     this.flights.dispose();
     this.aimView.dispose();

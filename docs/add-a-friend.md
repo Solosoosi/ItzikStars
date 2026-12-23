@@ -62,12 +62,12 @@ Every attack and every super has a `kind`. You can use any kind for both.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
-| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `halias.ts` (fan), `rotem.ts` (burst), `shaglil.ts` (sniper), `yotkay.ts` (smoke), `regevinho.ts` (shoots other friends!) |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `halias.ts` (fan), `rotem.ts` (burst), `shaglil.ts` (sniper), `yotkay.ts` (smoke), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends!) |
 | `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `yam.ts`, `avinoam.ts` (shakes it first), `yuval.ts` |
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `nine.ts` (jumps very high), `ili.ts` (four jumps in a row) |
 | `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `nitzan.ts`, `amon.ts` (stronger and faster), `yotkay.ts` (rides a scooter) |
-| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts` |
+| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts`, `goni.ts` (a whole house of helpers) |
 
 Add `effects` to make it special:
 

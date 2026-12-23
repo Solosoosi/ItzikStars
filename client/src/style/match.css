@@ -646,6 +646,51 @@
 
 .gadget.empty { background: #7b7199; opacity: 0.55; }
 
+/* Zeros and ones that fall over the screen when somebody hacks you. */
+.code-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(closest-side, transparent 55%, rgb(20 120 66 / 0.5));
+  animation: code-light 1.6s ease-out both;
+  pointer-events: none;
+}
+
+.code-rain span {
+  position: absolute;
+  top: 0;
+  left: var(--at);
+  color: #4dff9a;
+  font: 700 clamp(15px, 4vmin, 26px)/1.15 ui-monospace, monospace;
+  white-space: pre;
+  opacity: 0.8;
+  mask-image: linear-gradient(transparent, #000 80%);
+  -webkit-mask-image: linear-gradient(transparent, #000 80%);
+  animation: code-fall 1.1s var(--wait) linear both;
+}
+
+@keyframes code-fall { from { transform: translateY(-105%); } to { transform: translateY(105vh); } }
+@keyframes code-light { 0% { opacity: 0; } 15%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Somebody hacked you: a cross over the super and the gadget. */
+.hacked .super .knob,
+.hacked .gadget {
+  background: #24452f;
+  color: #4dff9a;
+}
+
+.hacked .super,
+.hacked .super.ready:not(.held) { opacity: 1; animation: none; }
+
+.hacked .super .knob::after,
+.hacked .gadget::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(45deg, transparent 45%, #ff4d5e 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #ff4d5e 45% 55%, transparent 55%);
+}
+
 /* On a computer there are no sticks, only the super as a gauge. */
 .controls:not(.touch) .super {
   display: grid;

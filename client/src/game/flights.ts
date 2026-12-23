@@ -19,6 +19,7 @@ type Lob = Extract<GameEvent, { t: 'lob' }>;
 
 interface FlyingBullet {
   spec: Bullet;
+  look: ProjectileLook;
   x: number;
   y: number;
   dx: number;
@@ -46,7 +47,7 @@ interface FlyingLob {
 
 /** Bullets fly at about the height of a hand. */
 export const HAND = 0.55;
-const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note']);
+const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly']);
 /** These always show their face. */
@@ -80,7 +81,7 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number; drink?: boolean }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number; use?: 'drink' | 'type' }[] = [];
   private readonly batches = new Map<string, Batch>();
   /** 1, or -1 when the camera looks from the other end of the map. */
   side = 1;
@@ -96,17 +97,20 @@ export class Flights {
     for (const def of defs) {
       for (const ability of [def.attack, def.super]) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
-        if ('look' in flies) this.batchFor(flies.look);
+        if ('look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
         if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
         if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
+        if (ability.kind === 'buff' && ability.hack) this.batchFor(ability.hack.look);
       }
     }
   }
 
   shoot(event: Shot, spec: Bullet, tint: string): void {
     const heading = toRad(event.a);
+    const { others = [] } = spec.look;
     this.bullets.set(event.id, {
       spec,
+      look: [spec.look, ...others][event.id % (others.length + 1)],
       x: event.x,
       y: event.y,
       dx: Math.cos(heading),
@@ -136,7 +140,8 @@ export class Flights {
   /** Something that is in the hands only for this ability: shaken before it flies, or to shoot with. */
   hold(ability: Ability, hands: Hands, heading: number): void {
     if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0 });
-    if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, drink: true });
+    if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, use: 'drink' });
+    if (ability.kind === 'buff' && ability.hack) this.held.push({ look: ability.hack.look, hands, heading, left: ability.hack.typing, shots: 0, use: 'type' });
     if (ability.kind === 'shoot' && ability.holds) {
       const delay = ability.burstDelay ?? 0.1;
       this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * delay + 0.25, shots: delay });
@@ -182,7 +187,10 @@ export class Flights {
         const [dx, dy] = [Math.cos(held.heading) * (0.2 - kick * 0.1), Math.sin(held.heading) * (0.2 - kick * 0.1)];
         this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.27, heading: held.heading, roll: -kick * 0.6 });
       }
-      else if (spot && held.drink) {
+      else if (spot && held.use === 'type') {
+        const [dx, dy] = [Math.cos(spot.heading), Math.sin(spot.heading)];
+        this.batchFor(held.look).put({ x: spot.x + dx * 0.17, y: spot.y + dy * 0.17, z: spot.z - 0.05, size: 0.34, heading: spot.heading + Math.PI });
+      } else if (spot && held.use === 'drink') {
         // Upside down, with the top at the mouth.
         const [dx, dy] = [Math.cos(spot.heading) * 0.1, Math.sin(spot.heading) * 0.1];
         this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.16, heading: spot.heading + Math.PI, roll: 0.45 + Math.sin(held.left * 16) * 0.06 });
@@ -233,17 +241,17 @@ export class Flights {
   }
 
   private draw(b: FlyingBullet): void {
-    const { spec } = b;
-    const { friend } = spec.look;
+    const { spec, look } = b;
+    const { friend, shape } = look;
     const size = (spec.size ?? 0.18) * (friend ? 1.25 : 1.05) * growth(b);
     const heading = Math.atan2(b.dy, b.dx);
     // It grows out of the muzzle instead of popping up.
     const scale = size * Math.min(1, 0.45 + b.age * 9);
-    const facing = FACING.has(spec.look.shape);
+    const facing = FACING.has(shape);
     // The camera looks down at it, so it looks up a little.
-    const roll = facing ? -0.75 : SPINNING.has(spec.look.shape) ? b.age * 14 : 0;
-    const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(spec.look.shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    this.batchFor(spec.look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
+    const roll = facing ? -0.75 : SPINNING.has(shape) ? b.age * 14 : 0;
+    const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
+    this.batchFor(look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
     const length = Math.min(b.age * spec.speed, 0.5 + spec.speed * 0.085);
     this.particles.draw({
       shape: Shape.Trail,

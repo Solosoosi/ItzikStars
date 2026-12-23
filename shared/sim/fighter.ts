@@ -98,6 +98,8 @@ export interface Fighter {
   /** Hits harder and attacks faster. Both are shares: 0.3 is 30% more. */
   pump: { damage: number; rate: number; until: number } | null;
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
+  /** No super and no gadget until then. */
+  hackedUntil: number;
   /** Walks on top of walls until then. */
   climbUntil: number;
   /** On a scooter. `hit` says when each enemy can be run over again. */
@@ -142,6 +144,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     guard: null,
     pump: null,
     burn: null,
+    hackedUntil: 0,
     climbUntil: 0,
     ride: null,
     motion: null,
@@ -166,6 +169,9 @@ export const isClimbing = (f: Fighter, tick: number): boolean => f.climbUntil > 
 
 /** False while something else is moving or holding the fighter. */
 export const canWalk = (f: Fighter, tick: number): boolean => f.alive && !f.motion && !isStunned(f, tick);
+
+/** Supers and gadgets do not work right now. */
+export const isHacked = (f: Fighter, tick: number): boolean => f.hackedUntil > tick;
 
 /** Nobody can hit a fighter who is in the air. */
 export const isAirborne = (f: Fighter): boolean => f.motion?.kind === 'jump';

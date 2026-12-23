@@ -56,12 +56,19 @@ export type ProjectileShape =
   | 'boulder'
   /** A brown bottle full of foam. */
   | 'rootbeer'
+  | 'headphones'
+  /** Clothes that somebody has worn before. */
+  | 'shirt'
+  | 'jeans'
+  | 'sock'
   /** A small sun with a big smile. */
   | 'sunshine'
   /** Not for flying, but for `holds`. */
   | 'pistol'
   /** A bottle of water, for `drinks`. */
   | 'water'
+  /** A computer, for `hack`. */
+  | 'laptop'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -70,6 +77,8 @@ export interface ProjectileLook {
   color: Color;
   /** Only for the shape 'friend': the `id` of the brawler who flies. */
   friend?: string;
+  /** The next ones look like these, one after the other. */
+  others?: ProjectileLook[];
 }
 
 interface AbilityText {
@@ -118,6 +127,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   burstDelay?: number;
   /** Something to hold only while shooting this. */
   holds?: ProjectileLook;
+  /** So many shots out of 100 fly somewhere else, just like that. */
+  misses?: number;
 }
 
 /** A puddle, fire or cloud that stays on the ground. */
@@ -213,6 +224,8 @@ export interface BuffAbility extends AbilityText {
   speed?: { percent: number; seconds: number };
   /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. */
   pump?: { damage: number; rate: number; seconds: number };
+  /** Types for `typing` seconds. After that no enemy can use supers and gadgets for `seconds`. */
+  hack?: { typing: number; seconds: number; look: ProjectileLook };
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
   /** Rides a scooter as long as `speed` lasts, and runs over everybody in the way. */
@@ -230,6 +243,10 @@ export interface SummonAbility extends AbilityText {
   seconds: number;
   /** Tiles per second for a pet that walks. Leave out for a turret. */
   walks?: number;
+  /** Looks like a person instead of a machine. */
+  body?: Look;
+  /** A house stands there first, and `count` helpers come out of it, one every `every` seconds. */
+  house?: { hp: number; count: number; every: number; sign: string };
   /** What it shoots, and how often (`every` is seconds between shots). */
   weapon: Bullet & { every: number };
   color: Color;
@@ -360,6 +377,8 @@ export type ExtraStyle =
   | 'earrings'
   | 'freckles'
   | 'blush'
+  /** White face, with black around the eyes and on the lips. */
+  | 'face paint'
   /** For faces that show teeth. */
   | 'braces'
   | 'barefoot'

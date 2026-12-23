@@ -72,6 +72,12 @@ const RECIPES = {
   dash: { hisses: [{ from: 380, to: 3000, filter: 'bandpass', sharp: 1.1, seconds: 0.3, volume: 0.6 }] },
   jump: { beeps: [{ from: 190, to: 720, wave: 'triangle', seconds: 0.26, volume: 0.4 }] },
   buff: { beeps: melody([0, 4, 7, 12], 0.055, 0.2, 'triangle', 0.26) },
+  /** Fast keys, for a second. */
+  typing: { beeps: Array.from({ length: 13 }, (_, i) => ({ from: 1500 + ((i * 7) % 5) * 260, to: 900, wave: 'square' as const, seconds: 0.025, volume: 0.09, delay: i * 0.072 })), hisses: Array.from({ length: 13 }, (_, i) => ({ from: 4200, to: 2600, seconds: 0.02, volume: 0.22, delay: i * 0.072 })) },
+  hack: {
+    beeps: [{ from: 1400, to: 60, wave: 'sawtooth', seconds: 0.55, volume: 0.2 }, ...melody([24, 19, 24, 12, 17, 5], 0.06, 0.07, 'square', 0.1)],
+    hisses: [{ from: 6000, to: 200, seconds: 0.6, volume: 0.35 }],
+  },
   summon: { beeps: [{ from: 300, to: 900, wave: 'square', seconds: 0.12, volume: 0.13 }, { from: 500, to: 1400, wave: 'square', seconds: 0.12, volume: 0.12, delay: 0.11 }] },
   super: {
     beeps: [{ from: 260, to: 1050, wave: 'sawtooth', seconds: 0.22, volume: 0.16 }, ...melody([12, 19], 0.08, 0.16, 'square', 0.09)],

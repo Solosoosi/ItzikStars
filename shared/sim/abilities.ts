@@ -66,12 +66,14 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
       const volley = () => {
         for (let i = 0; i < count; i++) {
           const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
-          const heading = toRad(angle + offset);
+          const missed = ability.misses && world.random() * 100 < ability.misses;
+          const aim = angle + offset + (missed ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
+          const heading = toRad(aim);
           // Start at the edge of the body, but never on the far side of a wall.
           const x = f.x + Math.cos(heading) * 0.45;
           const y = f.y + Math.sin(heading) * 0.45;
           const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
-          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, angle + offset);
+          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim);
         }
       };
       volley();
@@ -119,6 +121,8 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
       world.events.push({ t: 'buff', id: f.id, slot });
       const { tick } = world;
       if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
+      const { hack } = ability;
+      if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds));
       for (const mate of world.fighters) {
         if (!mate.alive || mate.team !== f.team) continue;
         if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;

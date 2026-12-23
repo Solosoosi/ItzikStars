@@ -12,9 +12,11 @@ import {
   ConeGeometry,
   CylinderGeometry,
   Euler,
+  ExtrudeGeometry,
   LatheGeometry,
   Matrix4,
   Quaternion,
+  Shape as Outline,
   SphereGeometry,
   SplineCurve,
   TorusGeometry,
@@ -422,6 +424,16 @@ export class Sculpture {
     merged.computeBoundingSphere();
     return merged;
   }
+}
+
+/** A flat picture with some depth, standing upright and facing forward. */
+export function cutOut(points: [number, number][], depth: number, soft: number): BufferGeometry {
+  const outline = new Outline();
+  points.forEach(([x, y], i) => (i ? outline.lineTo(x, y) : outline.moveTo(x, y)));
+  outline.closePath();
+  const geometry = new ExtrudeGeometry(outline, { depth, bevelEnabled: true, bevelSize: soft, bevelThickness: soft, bevelSegments: 2 });
+  geometry.translate(0, 0, -depth / 2);
+  return geometry;
 }
 
 /** Turns the faces around after mirroring, so they are not inside out. */
