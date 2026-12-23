@@ -1,0 +1,199 @@
+// Shows on the ground what an attack will hit, before you let go.
+
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three';
+import type { Ability } from '../../../shared/brawlers/types.ts';
+import { toRad } from '../../../shared/math.ts';
+import { blocksShots, blocksWalking, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
+import { bounce } from '../../../shared/sim/world.ts';
+import { type Particles, Shape } from './particles.ts';
+
+const TRIANGLES = 96;
+const FLOOR = 0.045;
+
+export interface AimedShot {
+  /** null while running with the football: then it is a kick. */
+  ability: Ability | null;
+  x: number;
+  y: number;
+  /** Heading in radians. */
+  heading: number;
+  /** How far away the aimed spot is, in tiles. */
+  distance: number;
+  color: string;
+  strength: number;
+}
+
+export class AimView {
+  readonly mesh: Mesh;
+  private readonly grid: Grid;
+  private readonly particles: Particles;
+  private readonly geometry = new BufferGeometry();
+  private readonly places = new BufferAttribute(new Float32Array(TRIANGLES * 9), 3);
+  private readonly colors = new BufferAttribute(new Float32Array(TRIANGLES * 12), 4);
+  private readonly material = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2 });
+  private readonly color = new Color();
+  private corners = 0;
+
+  constructor(grid: Grid, particles: Particles) {
+    this.grid = grid;
+    this.particles = particles;
+    this.places.setUsage(DynamicDrawUsage);
+    this.colors.setUsage(DynamicDrawUsage);
+    this.geometry.setAttribute('position', this.places);
+    this.geometry.setAttribute('color', this.colors);
+    this.mesh = new Mesh(this.geometry, this.material);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 8;
+    this.mesh.visible = false;
+  }
+
+  hide(): void {
+    this.mesh.visible = false;
+  }
+
+  show(shot: AimedShot): void {
+    const { ability, x, y, heading, distance, color, strength } = shot;
+    this.corners = 0;
+    this.color.set(color);
+    const near = 0.12 * strength;
+    const far = 0.62 * strength;
+    if (!ability) this.lane(x, y, heading, 6, 0.3, near, far);
+    else {
+      switch (ability.kind) {
+        case 'shoot': {
+          const wide = ability.spread ?? 0;
+          if ((ability.bullets ?? 1) > 1 && wide >= 8) {
+            this.fan(x, y, heading, toRad(wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
+          } else this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
+          break;
+        }
+        case 'punch':
+          this.fan(x, y, heading, toRad(Math.min(360, ability.angle)), ability.range, false, near, far);
+          break;
+        case 'dash':
+          if (ability.jump) this.target(x, y, heading, distance, ability.range, ability.radius ?? 1.5, color, strength);
+          else {
+            const end = this.grid.cast(x, y, x + Math.cos(heading) * ability.range, y + Math.sin(heading) * ability.range, (t) =>
+              blocksWalking(t) && !(ability.breaksWalls && isBreakable(t)),
+            );
+            this.lane(x, y, heading, end ? Math.hypot(end.x - x, end.y - y) : ability.range, 0.5, near, far);
+          }
+          break;
+        case 'throw':
+          this.target(x, y, heading, distance, ability.range, ability.radius + ((ability.count ?? 1) > 1 ? (ability.scatter ?? 1.5) : 0), color, strength);
+          break;
+        case 'summon':
+          this.target(x, y, heading, distance, ability.range, 0.6, color, strength);
+          break;
+        case 'buff':
+          this.particles.draw({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: FLOOR, size: Math.max(0.9, ability.radius ?? 0), color, alpha: strength });
+          break;
+      }
+    }
+    this.geometry.setDrawRange(0, this.corners);
+    this.places.needsUpdate = true;
+    this.colors.needsUpdate = true;
+    this.mesh.visible = this.corners > 0;
+  }
+
+  private corner(x: number, y: number, alpha: number): void {
+    if (this.corners >= TRIANGLES * 3) return;
+    this.places.setXYZ(this.corners, x, FLOOR, y);
+    this.colors.setXYZW(this.corners, this.color.r, this.color.g, this.color.b, alpha);
+    this.corners++;
+  }
+
+  private lane(x: number, y: number, heading: number, length: number, half: number, near: number, far: number): void {
+    const [cx, cy] = [Math.cos(heading), Math.sin(heading)];
+    const [sx, sy] = [-cy * half, cx * half];
+    const [ex, ey] = [x + cx * length, y + cy * length];
+    this.corner(x + sx, y + sy, near);
+    this.corner(ex + sx, ey + sy, far);
+    this.corner(ex - sx, ey - sy, far);
+    this.corner(x + sx, y + sy, near);
+    this.corner(ex - sx, ey - sy, far);
+    this.corner(x - sx, y - sy, near);
+  }
+
+  /** Follows a bullet until it stops, including bounces. */
+  private path(
+    x: number,
+    y: number,
+    heading: number,
+    range: number,
+    half: number,
+    bullet: { bounces?: number; breaksWalls?: boolean },
+    near: number,
+    far: number,
+  ): void {
+    const b = { x, y, dx: Math.cos(heading), dy: Math.sin(heading) };
+    let bounces = bullet.bounces ?? 0;
+    let start = { x, y, at: 0 };
+    const alpha = (at: number) => near + (far - near) * (at / range);
+    const finish = (at: number) => {
+      const length = Math.hypot(b.x - start.x, b.y - start.y);
+      if (length > 0.05) this.lane(start.x, start.y, Math.atan2(b.y - start.y, b.x - start.x), length, half, alpha(start.at), alpha(at));
+      start = { x: b.x, y: b.y, at };
+    };
+    for (let at = 0.1; at <= range; at += 0.1) {
+      const [fromX, fromY] = [b.x, b.y];
+      b.x += b.dx * 0.1;
+      b.y += b.dy * 0.1;
+      const tile = this.grid.tileAt(b.x, b.y);
+      if (!blocksShots(tile) || (bullet.breaksWalls && isBreakable(tile))) continue;
+      if (bounces-- <= 0) {
+        [b.x, b.y] = [fromX, fromY];
+        break;
+      }
+      bounce(this.grid, b, fromX, fromY);
+      finish(at);
+    }
+    finish(range);
+  }
+
+  private fan(x: number, y: number, heading: number, wide: number, range: number, through: boolean, near: number, far: number): void {
+    const rays = Math.max(8, Math.min(48, Math.round(wide * 16)));
+    const reach = (turn: number): [number, number, number] => {
+      const [ex, ey] = [x + Math.cos(turn) * range, y + Math.sin(turn) * range];
+      const wall = this.grid.cast(x, y, ex, ey, (t) => blocksShots(t) && !(through && isBreakable(t)));
+      if (!wall) return [ex, ey, far];
+      return [wall.x, wall.y, near + (far - near) * (Math.hypot(wall.x - x, wall.y - y) / range)];
+    };
+    let last = reach(heading - wide / 2);
+    for (let i = 1; i <= rays; i++) {
+      const next = reach(heading - wide / 2 + (wide * i) / rays);
+      this.corner(x, y, near);
+      this.corner(...last);
+      this.corner(...next);
+      last = next;
+    }
+  }
+
+  private target(x: number, y: number, heading: number, distance: number, range: number, radius: number, color: string, strength: number): void {
+    const reach = Math.min(distance, range);
+    const tx = x + Math.cos(heading) * reach;
+    const ty = y + Math.sin(heading) * reach;
+    this.particles.draw({ shape: Shape.Ring, flat: true, param: 0.012, x, y, z: FLOOR, size: range, color, alpha: 0.4 * strength });
+    this.particles.draw({ shape: Shape.Area, flat: true, param: 0.07, x: tx, y: ty, z: FLOOR, size: radius, color, alpha: strength });
+    // Dots along the way show that it flies over walls.
+    const dots = Math.floor(reach / 0.7);
+    for (let i = 1; i < dots; i++) {
+      const t = i / dots;
+      this.particles.draw({
+        shape: Shape.Glow,
+        x: x + (tx - x) * t,
+        y: y + (ty - y) * t,
+        z: 0.5 + Math.sin(t * Math.PI) * (1.3 + reach * 0.24),
+        size: 0.13,
+        color,
+        alpha: strength,
+      });
+    }
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}

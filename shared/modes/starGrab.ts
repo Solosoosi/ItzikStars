@@ -73,6 +73,7 @@ export const starGrab: ModeDef = {
       state: () => ({
         time: timeLeft(),
         score: [count(0), count(1)],
+        target: GOAL,
         ...(hold && { countdown: { team: hold.team, seconds: Math.ceil((hold.until - world.tick) / ticks(1)) } }),
       }),
 

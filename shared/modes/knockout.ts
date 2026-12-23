@@ -38,7 +38,11 @@ export const knockout: ModeDef = {
         score[1 - victim.team]++;
       },
 
-      state: () => ({ time: Math.max(0, Math.ceil(TIME - played() / ticks(1))), score: [score[0], score[1]] }),
+      state: () => ({
+        time: Math.max(0, Math.ceil(TIME - played() / ticks(1))),
+        score: [score[0], score[1]],
+        target: goal,
+      }),
 
       objective(f) {
         let best = null;

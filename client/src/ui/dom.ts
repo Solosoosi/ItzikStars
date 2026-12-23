@@ -1,0 +1,78 @@
+// Tiny helpers for building the menus.
+
+type Child = Node | string | number | null | undefined | false;
+
+interface Props {
+  class?: string;
+  text?: string | number;
+  /** Runs on a tap or click. */
+  tap?: (event: MouseEvent) => void;
+  /** Values for CSS variables, without the dashes. */
+  vars?: Record<string, string | number>;
+  attrs?: Record<string, string | number | boolean | undefined>;
+}
+
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (props.class) node.className = props.class;
+  if (props.text !== undefined) node.textContent = String(props.text);
+  if (props.tap) node.addEventListener('click', props.tap as EventListener);
+  for (const [name, value] of Object.entries(props.vars ?? {})) node.style.setProperty(`--${name}`, String(value));
+  for (const [name, value] of Object.entries(props.attrs ?? {})) {
+    if (value === undefined || value === false) continue;
+    node.setAttribute(name, value === true ? '' : String(value));
+  }
+  for (const child of children) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(typeof child === 'object' ? child : String(child));
+  }
+  return node;
+}
+
+/** A name somebody typed. Hebrew and English both read the right way round. */
+export const nameOf = (name: string, className = 'name'): HTMLElement =>
+  el('bdi', { class: className, text: name, attrs: { dir: 'auto' } });
+
+// All icons are drawn on a 24 × 24 grid.
+const ICONS = {
+  bolt: '<path d="M13.5 1.5 4 13.6h6.2L8.9 22.5 20 9.3h-6.8z"/>',
+  target:
+    '<path fill-rule="evenodd" d="M12 2.2a9.8 9.8 0 1 0 0 19.6 9.8 9.8 0 0 0 0-19.6Zm0 3.4a6.4 6.4 0 1 1 0 12.8 6.4 6.4 0 0 1 0-12.8Z"/><circle cx="12" cy="12" r="3.2"/>',
+  back: '<path d="M14.8 3.2 6 12l8.8 8.8 3-3L12 12l5.8-5.8z"/>',
+  next: '<path d="M9.2 3.2 18 12l-8.8 8.8-3-3L12 12 6.2 6.2z"/>',
+  close: '<path d="m6 3.2 6 6 6-6 2.8 2.8-6 6 6 6-2.8 2.8-6-6-6 6L3.2 18l6-6-6-6z"/>',
+  gear: '<path fill-rule="evenodd" d="m10.2 1.8-.5 2.7-1.9.8-2.3-1.5-2.5 2.5 1.5 2.3-.8 1.9-2.7.5v3.6l2.7.5.8 1.9-1.5 2.3 2.5 2.5 2.3-1.5 1.9.8.5 2.7h3.6l.5-2.7 1.9-.8 2.3 1.5 2.5-2.5-1.5-2.3.8-1.9 2.7-.5v-3.6l-2.7-.5-.8-1.9 1.5-2.3-2.5-2.5-2.3 1.5-1.9-.8-.5-2.7zM12 8.3a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4Z"/>',
+  people:
+    '<circle cx="8.2" cy="7.6" r="4.1"/><path d="M.9 20.6c0-4.6 3-7.2 7.3-7.2s7.3 2.6 7.3 7.2z"/><circle cx="17.3" cy="9" r="3.2"/><path d="M17.2 20.6h6c0-4-2.3-6.6-5.9-6.6-.9 0-1.7.2-2.4.5 1.5 1.5 2.3 3.6 2.3 6.1z"/>',
+  robot:
+    '<path fill-rule="evenodd" d="M10.8 4.3V2.5h2.4v1.8H18A3 3 0 0 1 21 7.3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-10a3 3 0 0 1 3-3zM8.3 9.5a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Zm7.4 0a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8ZM8 15.6v1.8h8v-1.8z"/><path d="M.5 10h1.7v5H.5zM21.8 10h1.7v5h-1.7z"/>',
+  star: '<path d="m12 1.6 3.1 6.7 7.3.9-5.4 5 1.4 7.2L12 17.8l-6.4 3.6L7 14.2l-5.4-5 7.3-.9z"/>',
+  power: '<path d="M12 1.8 21 7v10l-9 5.2L3 17V7z"/>',
+  ball: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4Zm0 5.3 3.9 2.8-1.5 4.6H9.6l-1.5-4.6z"/>',
+  fist: '<path d="M5 9.2C5 7.7 6 6.7 7.3 6.7c.2-1.5 1.2-2.4 2.5-2.4.7 0 1.3.2 1.7.7.4-.8 1.2-1.2 2.1-1.2 1.2 0 2.1.7 2.4 1.8.4-.2.8-.3 1.2-.3 1.5 0 2.5 1.1 2.5 2.7v5.4c0 4.3-2.9 7.2-7.2 7.2C7.8 20.6 5 17.9 5 13.7z"/>',
+  burst: '<path d="M12.0 0.4L14.0 5.9L18.5 3.1L17.2 8.2L23.0 8.4L18.4 12.0L22.5 15.4L17.2 15.8L18.8 21.4L14.0 18.1L12.0 23.0L10.0 18.1L5.2 21.4L6.8 15.8L1.5 15.4L5.6 12.0L1.0 8.4L6.8 8.2L5.5 3.1L10.0 5.9z"/>',
+  crown: '<path d="m2 6.2 5.3 4.3L12 3.2l4.7 7.3L22 6.2 20 18H4zM4 19.6h16V22H4z"/>',
+  play: '<path d="M6 2.8v18.4L21 12z"/>',
+  sound: '<path d="M2 8.5v7h4.3L13 21V3L6.3 8.5zM15.3 8c1.3 1 2 2.4 2 4s-.7 3-2 4l1.5 2c2-1.4 3.2-3.5 3.2-6s-1.2-4.6-3.2-6z"/>',
+  mute: '<path d="M2 8.5v7h4.3L13 21V3L6.3 8.5zM22.8 9.8l-1.7-1.7-2.3 2.3-2.3-2.3-1.7 1.7 2.3 2.3-2.3 2.3 1.7 1.7 2.3-2.3 2.3 2.3 1.7-1.7-2.3-2.3z"/>',
+  door: '<path fill-rule="evenodd" d="M3 2h11v4.5h-3V5H6v14h5v-1.5h3V22H3zm12.5 5.5 2-2L24 12l-6.5 6.5-2-2 2.9-3H9v-3h9.4z"/>',
+  smile:
+    '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4ZM8.3 7.7a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Zm7.4 0a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6ZM6.3 13.5h11.4c-.6 3-2.9 4.9-5.7 4.9s-5.1-1.9-5.7-4.9Z"/>',
+  copy: '<path fill-rule="evenodd" d="M8 2h12v14h-4v6H4V8h4zm3 6h5v5h1V5h-6z"/>',
+  share: '<path d="M12 1.5 18 7.5l-2.1 2.1-2.4-2.4V15h-3V7.2L8.1 9.6 6 7.5zM4 12h4v3H7v4h10v-4h-1v-3h4v10H4z"/>',
+  check: '<path d="M9.5 20.2 2 12.7l3-3 4.5 4.5L19 4.7l3 3z"/>',
+  swap: '<path d="M7.5 3 2 8.5 7.5 14v-3.8H20V6.8H7.5zM16.5 10v3.8H4v3.4h12.5V21l5.5-5.5z"/>',
+  expand: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>',
+  heart: '<path d="M12 21.5 3.3 12.7a5.7 5.7 0 0 1 8.1-8l.6.6.6-.6a5.7 5.7 0 0 1 8.1 8z"/>',
+  shoe: '<path d="M2 7.5c1.6 1.5 3.9 1.8 6 .5l5 5.3c1.2 1.2 3 1.9 5.3 2.1 2.4.2 3.7 1.5 3.7 3.6H2zM2 20.3h20V22H2z"/>',
+  clock: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4ZM10.5 6h3v5.4l3.7 2.1-1.5 2.6-5.2-3z"/>',
+  wifi: '<path d="M12 20.5 8.3 16a5 5 0 0 1 7.4 0zM5.8 13l-2.5-3a13 13 0 0 1 17.4 0l-2.5 3a9 9 0 0 0-12.4 0z"/>',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function icon(name: IconName, className = 'icon'): HTMLElement {
+  const holder = el('span', { class: className, attrs: { 'aria-hidden': 'true' } });
+  holder.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor">${ICONS[name]}</svg>`;
+  return holder;
+}

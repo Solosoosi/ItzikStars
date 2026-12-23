@@ -36,7 +36,7 @@ export const luna: BrawlerDef = {
     skin: '#7a4a2e',
     height: 1,
     width: 0.95,
-    hair: { style: 'afro', color: '#2b1638' },
+    hair: { style: 'afro', color: '#4b2a66' },
     hat: { style: 'headphones', color: '#ff4fa3', accent: '#ffffff' },
     face: 'happy',
     shirt: { style: 'tshirt', color: '#ffd23f', accent: '#a66bff' },

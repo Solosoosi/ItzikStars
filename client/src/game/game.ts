@@ -1,0 +1,837 @@
+// One match on your screen. It takes the pictures the server sends 30 times per
+// second and turns them into something smooth, loud and fun. It works the same
+// for online matches and for matches against bots.
+
+import { Group } from 'three';
+import { findBrawler } from '../../../shared/brawlers/index.ts';
+import { template } from '../../../shared/brawlers/_template.ts';
+import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import { DT, TICK_RATE } from '../../../shared/config.ts';
+import { findMap, MAPS } from '../../../shared/maps/index.ts';
+import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
+import { findMode, MODES } from '../../../shared/modes/index.ts';
+import type { ModeDef } from '../../../shared/modes/types.ts';
+import {
+  type ClientMessage,
+  EMOTES,
+  Flag,
+  type MatchResults,
+  type MatchView,
+  type Snapshot,
+  type WireCommand,
+  type WirePickup,
+  type WirePool,
+  type WireStructure,
+} from '../../../shared/protocol.ts';
+import type { GameEvent } from '../../../shared/sim/events.ts';
+import type { Slot } from '../../../shared/sim/fighter.ts';
+import { Tile } from '../../../shared/sim/grid.ts';
+import { type Sound, type SoundName, soundOf } from '../sound.ts';
+import { el } from '../ui/dom.ts';
+import { Hud } from '../ui/hud.ts';
+import { AimView } from '../view/aim.ts';
+import { Arena } from '../view/arena.ts';
+import { Batch } from '../view/batch.ts';
+import { Effects } from '../view/effects.ts';
+import { FighterView } from '../view/fighter.ts';
+import { projectileShape } from '../view/looks/items.ts';
+import { Particles, Shape } from '../view/particles.ts';
+import { type Plate, Plates } from '../view/plates.ts';
+import type { Portraits } from '../view/portraits.ts';
+import { type Screen, Stage } from '../view/stage.ts';
+import { TEAM_COLORS, THEMES } from '../view/themes.ts';
+import { boxModel, helperModel, powerModel, starModel } from '../view/things.ts';
+import { autoAim, type Target } from './autoaim.ts';
+import { Clock } from './clock.ts';
+import { Controls, type Request } from './controls.ts';
+import { bulletOf, Flights, throwOf } from './flights.ts';
+import { Self } from './self.ts';
+import { Track } from './track.ts';
+
+/** A box or helper on screen. */
+interface ThingView {
+  wire: WireStructure;
+  track: Track;
+  plate: Plate;
+  hurt: number;
+  color: string;
+}
+
+interface PickupView {
+  wire: WirePickup;
+  age: number;
+}
+
+/** Damage numbers of one message, added up per target. */
+interface Tally {
+  x: number;
+  y: number;
+  dealt: number;
+  taken: number;
+  healed: number;
+}
+
+export interface GameOptions {
+  screen: Screen;
+  sound: Sound;
+  portraits: Portraits;
+  match: MatchView;
+  send(message: ClientMessage): void;
+  leave(): void;
+}
+
+export class Game {
+  readonly node = el('div', { class: 'match' });
+  readonly match: MatchView;
+  private readonly options: GameOptions;
+  private readonly mode: ModeDef;
+  private readonly stage: Stage;
+  private readonly arena: Arena;
+  private readonly particles = new Particles();
+  private readonly effects = new Effects(this.particles);
+  private readonly plates: Plates;
+  private readonly hud: Hud;
+  private readonly controls: Controls;
+  private readonly aimView: AimView;
+  private readonly flights: Flights;
+  private readonly self: Self;
+  private readonly clock = new Clock();
+  private readonly fighters: FighterView[];
+  private readonly me: FighterView;
+  private readonly models = new Group();
+  private readonly batches = new Map<string, Batch>();
+
+  private readonly things = new Map<number, ThingView>();
+  private pickups: PickupView[] = [];
+  private readonly pools = new Map<number, WirePool>();
+  private readonly ball: { track: Track; holder: number; roll: number; x: number; y: number } | null;
+
+  private now = performance.now() / 1000;
+  private waiting = 0;
+  private started = false;
+  private counted = 4;
+  private results: MatchResults | null = null;
+  private wanted: { slot: Slot; angle: number; distance: number } | null = null;
+  /** After attacking you keep looking at the target for a moment. */
+  private look = { degrees: 0, until: 0 };
+  /** Attacks shown right away, before the server said they happened. */
+  private readonly early = [-9, -9];
+  private nextShot = 0;
+  private knockedBy: number = -1;
+  private diedAt = 0;
+  private watching: FighterView | null = null;
+  private wasReady = false;
+  private numbers = new Map<number, Tally>();
+
+  constructor(options: GameOptions) {
+    const { match, screen } = options;
+    this.options = options;
+    this.match = match;
+    this.mode = findMode(match.mode) ?? MODES[0];
+    const map = findMap(match.map) ?? MAPS[0];
+    const theme = THEMES[map.theme];
+    const myTeam = match.players[match.you].team;
+    const side = this.mode.teams && myTeam === 1 ? -1 : 1;
+
+    this.stage = new Stage(screen, theme, map, side === -1);
+    this.arena = new Arena(map, match.broken, myTeam);
+    this.stage.add(this.arena.root, this.models, this.particles.mesh);
+    this.plates = new Plates(this.stage);
+    this.flights = new Flights(this.arena.grid, this.models, this.particles);
+    this.aimView = new AimView(this.arena.grid, this.particles);
+    this.stage.add(this.aimView.mesh);
+    this.self = new Self(this.arena.grid);
+
+    this.fighters = match.players.map((player) => {
+      const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
+      const view = new FighterView({
+        player,
+        def: findBrawler(player.brawler) ?? template,
+        relation,
+        plate: this.plates.add(player.name, relation),
+        particles: this.particles,
+        effects: this.effects,
+        dust: theme.speckle[1],
+        side,
+      });
+      this.stage.add(view.character.root);
+      return view;
+    });
+    this.me = this.fighters[match.you];
+    this.ball = match.mode === 'football' ? { track: new Track(), holder: -1, roll: 0, x: map.center.x, y: map.center.y } : null;
+
+    this.controls = new Controls({
+      side,
+      toGround: (x, y) => this.stage.toGround(x, y),
+      me: () => this.me,
+      superReady: () => this.self.charge >= 1 && this.me.alive,
+      onAttack: (request) => this.attack(request),
+    });
+    this.hud = new Hud({
+      match,
+      portraits: options.portraits,
+      leave: () => options.leave(),
+      emote: (e) => options.send({ t: 'emote', e }),
+      onHold: (mine) => options.sound.play(mine ? 'ready' : 'alarm'),
+    });
+    this.node.append(this.plates.layer, this.controls.node, this.hud.node);
+    if (!this.controls.touch) {
+      const keys = [['W A S D', 'move'], ['Click', 'attack'], ['E', 'super']];
+      const hint = el('div', { class: 'keys' }, ...keys.map(([key, what]) => el('span', {}, el('kbd', { text: key }), what)));
+      this.node.append(hint);
+      setTimeout(() => hint.remove(), 11000);
+    }
+    this.stage.follow(map.center.x, map.center.y, 0, true);
+  }
+
+  // ------------------------------------------------------ from the server
+
+  receive(s: Snapshot): void {
+    const now = performance.now() / 1000;
+    this.clock.push(s.k, now);
+    const seen = new Set<number>();
+    for (const wire of s.f) {
+      const view = this.fighters[wire[0]];
+      if (!view) continue;
+      seen.add(wire[0]);
+      view.learn(s.k, wire);
+      if (view === this.me) this.self.update(s.k, wire[1] / 100, wire[2] / 100, wire[3], s.a, s.me);
+    }
+    for (const view of this.fighters) if (!seen.has(view.player.id)) view.seen = false;
+
+    if (s.s) this.learnThings(s.s, s.k);
+    if (s.p) {
+      const known = new Map(this.pickups.map((p) => [p.wire[0], p]));
+      this.pickups = s.p.map((wire) => known.get(wire[0]) ?? { wire, age: 0 });
+    }
+    if (s.z) {
+      this.pools.clear();
+      for (const pool of s.z) this.pools.set(pool[0], pool);
+    }
+    if (s.b && this.ball) {
+      this.ball.track.push(s.k, s.b[0] / 100, s.b[1] / 100, 0);
+      this.ball.holder = s.b[2];
+    }
+    if (s.m) {
+      this.hud.state(s.m);
+      this.arena.setSafeZone(s.m.safe);
+    }
+    for (const event of s.e ?? []) this.react(event);
+    this.showNumbers();
+  }
+
+  private learnThings(wires: WireStructure[], step: number): void {
+    const present = new Set(wires.map((w) => w[0]));
+    for (const [id, thing] of this.things) {
+      if (present.has(id)) continue;
+      thing.plate.remove();
+      this.things.delete(id);
+    }
+    for (const wire of wires) {
+      const [id, kind, team, x, y, hp, maxHp, facing, owner] = wire;
+      let thing = this.things.get(id);
+      if (!thing) {
+        const relation = kind === 1 && team === this.me.player.team ? 'mate' : 'enemy';
+        const ability = this.fighters[owner]?.def.super;
+        const color = ability?.kind === 'summon' ? ability.color : '#ffffff';
+        thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color };
+        thing.plate.node.classList.add(kind === 0 ? 'box' : 'helper');
+        thing.track.push(step - 1, x / 100, y / 100, facing);
+        this.things.set(id, thing);
+        if (kind === 1) this.effects.arrive(x / 100, y / 100, color);
+      }
+      thing.wire = wire;
+      thing.track.push(step, x / 100, y / 100, facing);
+      thing.plate.set({ hp, maxHp });
+      thing.plate.show(kind === 1 || hp < maxHp);
+    }
+  }
+
+  finish(results: MatchResults): void {
+    this.results = results;
+    this.controls.letGo();
+    this.aimView.hide();
+    this.hud.comeback('');
+    const { winner } = results;
+    const mine = this.me.player.team === winner;
+    for (const view of this.fighters) view.cheering = winner >= 0 && view.player.team === winner;
+    if (this.mode.teams) {
+      this.hud.say(winner < 0 ? 'Draw!' : mine ? 'Victory!' : 'Defeat', { tone: winner < 0 ? 'plain' : mine ? 'gold' : 'bad', seconds: Infinity });
+    } else {
+      const place = results.rows[results.you].place;
+      this.hud.say(place === 1 ? 'You won!' : `You came ${ordinal(place)}`, { tone: place === 1 ? 'gold' : 'plain', seconds: Infinity });
+    }
+    const happy = mine || (!this.mode.teams && results.rows[results.you].place <= 3);
+    this.options.sound.play(happy ? 'win' : 'lose');
+    if (happy) {
+      for (const delay of [0, 500, 1000]) setTimeout(() => this.effects.confetti(this.me.x, this.me.y, 34), delay);
+    }
+  }
+
+  /** The connection was gone for a while and is back. */
+  reconnected(): void {
+    this.self.restart();
+    this.hud.online(true);
+  }
+
+  lostConnection(): void {
+    this.hud.online(false);
+    this.controls.letGo();
+  }
+
+  // ------------------------------------------------------------- attacking
+
+  private get hasBall(): boolean {
+    return this.me.has(Flag.HasBall);
+  }
+
+  private abilityOf(slot: Slot): Ability {
+    return slot === 1 ? this.me.def.super : this.me.def.attack;
+  }
+
+  private attack({ slot, aim }: Request): void {
+    if (!this.me.alive || !this.started || this.results) return;
+    const ability = this.abilityOf(slot);
+    let shot: { angle: number; distance: number };
+    if (!aim) shot = this.pickTarget(ability);
+    else {
+      const range = 'range' in ability ? ability.range : 0;
+      shot = { angle: aim.angle, distance: aim.tiles ?? (aim.share ?? 1) * range };
+    }
+    this.wanted = { slot, ...shot };
+    if (slot === 0 && this.self.ammo < 1 && !this.hasBall) this.options.sound.play('empty');
+  }
+
+  private pickTarget(ability: Ability): { angle: number; distance: number } {
+    const facing = toDeg(this.me.heading);
+    if (this.hasBall) {
+      // Shoot at the other goal when it is close, otherwise kick straight ahead.
+      const goal = (findMap(this.match.map) ?? MAPS[0]).goals[1 - this.me.player.team];
+      const middle = goal[Math.floor(goal.length / 2)];
+      if (middle && distance(this.me.x, this.me.y, middle.x, middle.y) < 11) {
+        return { angle: (toDeg(Math.atan2(middle.y - this.me.y, middle.x - this.me.x)) + 360) % 360, distance: 9 };
+      }
+      return { angle: (facing + 360) % 360, distance: 9 };
+    }
+    return autoAim({ x: this.me.x, y: this.me.y, facing: (facing + 360) % 360 }, ability, this.targets(), this.arena.grid);
+  }
+
+  private targets(): Target[] {
+    const list: Target[] = [];
+    for (const view of this.fighters) {
+      if (view.relation === 'enemy' && view.present && !view.has(Flag.Immune)) list.push({ x: view.x, y: view.y, dx: view.dx, dy: view.dy });
+    }
+    for (const { wire, track } of this.things.values()) {
+      if (wire[1] === 1 && wire[2] === this.me.player.team) continue;
+      const spot = track.newest;
+      if (spot) list.push({ x: spot.x, y: spot.y, dx: 0, dy: 0, minor: wire[1] === 0 });
+    }
+    return list;
+  }
+
+  /** One game step of input: walk on your own screen right away and tell the server. */
+  private step(): void {
+    this.controls.repeat(this.now);
+    const move = this.started && !this.results ? this.controls.move : -1;
+    if (!this.me.alive || this.results) {
+      this.wanted = null;
+      return;
+    }
+    const seq = this.self.walk(move);
+    const command: WireCommand = [seq, move];
+    if (this.wanted) {
+      const { slot, angle, distance: away } = this.wanted;
+      const wire: WireCommand = [seq, move, slot, Math.round(angle * 10) % 3600, clamp(Math.round(away * 100), 0, 5000)];
+      this.options.send({ t: 'in', c: [wire] });
+      this.showEarly(slot, angle);
+      this.wanted = null;
+      return;
+    }
+    this.options.send({ t: 'in', c: [command] });
+  }
+
+  /** Shows your own attack without waiting for the server, when it will surely work. */
+  private showEarly(slot: Slot, angle: number): void {
+    const ability = this.abilityOf(slot);
+    const loaded = slot === 1 ? this.self.charge >= 1 : this.self.ammo >= 1;
+    if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
+    this.nextShot = this.now + (ability.cooldown ?? 0.45);
+    this.early[slot] = this.now;
+    this.look = { degrees: angle, until: this.now + 0.35 };
+    this.me.act(ability);
+    this.options.sound.play(slot === 1 ? 'super' : soundOf(ability));
+  }
+
+  // -------------------------------------------------- things that happened
+
+  /** Louder when it is close, and from the side it comes from. */
+  private noise(name: SoundName, x: number, y: number, volume = 1): void {
+    const dx = (x - this.me.x) * this.stage.side;
+    const away = distance(x, y, this.me.x, this.me.y);
+    if (away > 17) return;
+    this.options.sound.play(name, { volume: volume / (1 + (away / 7) ** 2), side: dx / 14 });
+  }
+
+  private spotOf(id: number): { x: number; y: number } | null {
+    const view = this.fighters[id];
+    if (view) return view === this.me ? this.self : (view.track.newest ?? null);
+    return this.things.get(id)?.track.newest ?? null;
+  }
+
+  private tally(id: number): Tally | null {
+    let tally = this.numbers.get(id);
+    if (!tally) {
+      const spot = this.spotOf(id);
+      if (!spot) return null;
+      tally = { x: spot.x, y: spot.y, dealt: 0, taken: 0, healed: 0 };
+      this.numbers.set(id, tally);
+    }
+    return tally;
+  }
+
+  private showNumbers(): void {
+    for (const { x, y, dealt, taken, healed } of this.numbers.values()) {
+      if (dealt) this.plates.number(x, y, String(dealt), dealt >= 2000 ? 'super' : 'dealt');
+      if (taken) this.plates.number(x, y, `-${taken}`, 'taken');
+      if (healed) this.plates.number(x, y, `+${healed}`, 'heal');
+    }
+    this.numbers.clear();
+  }
+
+  private colorOf(def: BrawlerDef, slot: number): string {
+    const ability = slot === 0 ? def.attack : def.super;
+    return 'look' in ability ? ability.look.color : ability.color;
+  }
+
+  private react(event: GameEvent): void {
+    const { effects, stage } = this;
+    switch (event.t) {
+      case 'fire': {
+        const view = this.fighters[event.id];
+        const ability = event.slot === 1 ? view.def.super : view.def.attack;
+        const shown = view === this.me && this.now - this.early[event.slot] < 0.6;
+        if (shown) this.early[event.slot] = -9;
+        else {
+          view.act(ability);
+          const spot = this.spotOf(event.id);
+          if (spot) this.noise(event.slot === 1 ? 'super' : soundOf(ability), spot.x, spot.y, view === this.me ? 1 : 0.75);
+          if (view === this.me) this.look = { degrees: event.a, until: this.now + 0.35 };
+        }
+        return;
+      }
+      case 'swing': {
+        const view = this.fighters[event.id];
+        const ability = event.slot === 1 ? view.def.super : view.def.attack;
+        const spot = this.spotOf(event.id);
+        if (spot && ability.kind === 'punch') effects.swing(spot.x, spot.y, toRad(event.a), ability.range, toRad(ability.angle), ability.color);
+        return;
+      }
+      case 'shot': {
+        const view = this.fighters[event.by];
+        const spec = bulletOf(view.def, event.src);
+        if (!spec) return;
+        this.flights.shoot(event, spec, view.color);
+        effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
+        if (event.src === 2) this.noise('shoot', event.x, event.y, 0.5);
+        return;
+      }
+      case 'gone': {
+        const spec = this.flights.stop(event.id);
+        if (!spec) return;
+        effects.splash(event.x, event.y, spec.size ?? 0.18, spec.look.color);
+        this.noise('thud', event.x, event.y, 0.6);
+        return;
+      }
+      case 'lob': {
+        const view = this.fighters[event.by];
+        const spec = throwOf(view.def, event.src);
+        if (spec) this.flights.throw(event, spec, view.color);
+        return;
+      }
+      case 'boom': {
+        const view = this.fighters[event.by];
+        effects.boom(event.x, event.y, event.r, this.colorOf(view.def, event.src));
+        const away = distance(event.x, event.y, this.me.x, this.me.y);
+        stage.bump((0.35 + event.r * 0.18) * clamp(1.2 - away / 9, 0, 1));
+        this.noise('boom', event.x, event.y, 0.55 + event.r * 0.15);
+        return;
+      }
+      case 'jump': {
+        const spot = this.spotOf(event.id);
+        this.fighters[event.id].jump(event.n, spot ? distance(spot.x, spot.y, event.tx, event.ty) : 4);
+        const { def, color } = this.fighters[event.id];
+        const ability = [def.super, def.attack].find((a) => a.kind === 'dash' && a.jump);
+        this.particles.emit({
+          shape: Shape.Dashes, flat: true, param: 0.08, x: event.tx, y: event.ty, z: 0.04,
+          size: ability?.kind === 'dash' ? (ability.radius ?? 1.5) : 1.5, color, life: event.n * DT, solid: true,
+        });
+        return;
+      }
+      case 'buff': {
+        const { def } = this.fighters[event.id];
+        const ability = event.slot === 1 ? def.super : def.attack;
+        const spot = this.spotOf(event.id);
+        if (spot && ability.kind === 'buff') effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
+        return;
+      }
+      case 'hit':
+        this.onHit(event);
+        return;
+      case 'heal': {
+        const view = this.fighters[event.id];
+        if (view.relation === 'enemy') return;
+        const tally = this.tally(event.id);
+        if (tally) tally.healed += event.n;
+        if (view === this.me) {
+          this.options.sound.play('heal', { volume: 0.7 });
+          effects.sparkle(this.me.x, this.me.y, '#5dff8f', 3);
+        }
+        return;
+      }
+      case 'ko':
+        this.onKnockout(event);
+        return;
+      case 'spawn': {
+        const view = this.fighters[event.id];
+        const spot = view.track.newest;
+        if (!spot) return;
+        effects.arrive(spot.x, spot.y, view.color);
+        this.noise('spawn', spot.x, spot.y, view === this.me ? 1 : 0.5);
+        return;
+      }
+      case 'pick': {
+        const spot = this.spotOf(event.id);
+        if (!spot) return;
+        effects.sparkle(spot.x, spot.y, event.k === 'star' ? '#ffd23f' : '#b58cff');
+        this.noise(event.k, spot.x, spot.y, event.id === this.match.you ? 1 : 0.45);
+        return;
+      }
+      case 'break': {
+        const { grid } = this.arena;
+        const kind = this.arena.breakTile(event.i);
+        const theme = THEMES[(findMap(this.match.map) ?? MAPS[0]).theme];
+        const colors =
+          kind === Tile.Bush ? [theme.bush[1], theme.bush[2]] : kind === Tile.Crate ? [theme.crate.top, theme.crate.side] : [theme.wall.top, theme.wall.side];
+        const [x, y] = [(event.i % grid.width) + 0.5, Math.floor(event.i / grid.width) + 0.5];
+        if (kind !== Tile.Box) effects.crumble(x, y, colors);
+        this.noise('crumble', x, y, 0.8);
+        return;
+      }
+      case 'kick': {
+        const spot = this.spotOf(event.id);
+        if (!spot) return;
+        effects.splash(spot.x, spot.y, 0.3, '#ffffff');
+        this.noise('kick', spot.x, spot.y);
+        return;
+      }
+      case 'goal': {
+        const mine = event.team === this.me.player.team;
+        const scorer = this.fighters[event.by]?.player.name;
+        this.hud.say('Goal!', { tone: mine ? 'gold' : 'bad', small: scorer, seconds: 2.3 });
+        const spot = this.ball?.track.newest;
+        if (spot) effects.confetti(spot.x, spot.y, 70);
+        stage.bump(0.9);
+        this.options.sound.play('goal');
+        return;
+      }
+      case 'emote': {
+        const view = this.fighters[event.id];
+        if (!view.present) return;
+        view.plate.say(EMOTES[event.e] ?? '👍');
+        this.noise('pop', view.x, view.y);
+        return;
+      }
+    }
+  }
+
+  private onHit(event: Extract<GameEvent, { t: 'hit' }>): void {
+    const byMe = event.by === this.match.you;
+    const atMe = event.id === this.match.you;
+    const view = this.fighters[event.id];
+    if (view) view.character.hurt();
+    else {
+      const thing = this.things.get(event.id);
+      if (thing) thing.hurt = 1;
+    }
+    if (!byMe && !atMe) return;
+    const tally = this.tally(event.id);
+    if (!tally) return;
+    if (atMe) {
+      tally.taken += event.n;
+      this.hud.hurt();
+      this.stage.bump(0.25 + Math.min(0.35, event.n / 5000));
+      this.options.sound.play('hurt');
+    } else {
+      tally.dealt += event.n;
+      this.noise('hit', tally.x, tally.y, 1);
+    }
+  }
+
+  private onKnockout(event: Extract<GameEvent, { t: 'ko' }>): void {
+    const view = this.fighters[event.id];
+    const spot = this.spotOf(event.id);
+    if (!view) {
+      if (spot) this.effects.crumble(spot.x, spot.y, ['#8f66ee', '#ffc93c']);
+      return;
+    }
+    if (spot) {
+      this.effects.knockout(spot.x, spot.y, view.def.color);
+      this.noise('knockout', spot.x, spot.y);
+    }
+    const by = this.fighters[event.by] ?? null;
+    this.hud.knockout(view.player, by?.player ?? null);
+    if (view === this.me) {
+      this.knockedBy = event.by;
+      this.diedAt = this.now;
+      this.controls.letGo();
+      this.stage.bump(0.8);
+      this.options.sound.play('defeated');
+      if (this.mode.respawn === null) this.hud.say("You're out!", { small: by ? `${by.player.name} got you` : 'The storm got you', tone: 'bad', seconds: 2.6 });
+    } else if (event.by === this.match.you) {
+      this.hud.say('Knockout!', { tone: 'good', seconds: 1 });
+      this.stage.bump(0.3);
+    }
+  }
+
+  // --------------------------------------------------------- every frame
+
+  frame(dt: number): void {
+    this.now = performance.now() / 1000;
+    const { me, self, clock, particles } = this;
+    this.countDown(clock.latest(this.now));
+
+    this.waiting = Math.min(this.waiting + dt, 0.25);
+    while (this.waiting >= DT) {
+      this.waiting -= DT;
+      this.step();
+    }
+
+    const step = clock.view(this.now);
+    for (const view of this.fighters) if (view !== me) view.follow(step);
+    this.placeMe(dt, step);
+    for (const view of this.fighters) {
+      view.update(dt);
+      view.plate.show(view.present);
+      if (!view.present) continue;
+      const mine = view === me;
+      view.plate.set({ hp: view.hp, maxHp: view.maxHp, stars: view.carry, power: view.power, ammo: mine ? self.ammo : undefined });
+    }
+
+    this.followWithCamera(dt);
+    const eyes = this.fighters.filter((f) => f.relation !== 'enemy' && f.present);
+    this.arena.update(dt, eyes);
+
+    this.drawThings(dt, step);
+    this.flights.update(dt);
+    this.showAim();
+    particles.update(dt);
+    this.placePlates();
+    this.plates.update(dt);
+
+    this.controls.setCharge(self.charge);
+    const ready = self.charge >= 1;
+    if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
+    this.wasReady = ready;
+
+    this.stage.render();
+  }
+
+  private countDown(step: number): void {
+    if (this.started) return;
+    const left = (this.match.begins - step) / TICK_RATE;
+    const count = Math.ceil(left);
+    if (left <= 0) {
+      this.started = true;
+      this.hud.say('Go!', { tone: 'gold', seconds: 0.8 });
+      this.options.sound.play('go');
+    } else if (count !== this.counted && count <= 3) {
+      this.counted = count;
+      this.hud.say(String(count), { small: this.mode.goal, seconds: Infinity });
+      this.options.sound.play('beep');
+    } else if (this.counted === 4) {
+      this.counted = 5;
+      this.hud.say(this.mode.name, { small: this.mode.goal, seconds: Infinity });
+    }
+  }
+
+  private placeMe(dt: number, step: number): void {
+    const { me, self } = this;
+    const move = this.started && !this.results ? this.controls.move : -1;
+    const [x, y] = [me.x, me.y];
+    self.place(dt, move, this.waiting, step);
+    me.x = self.x;
+    me.y = self.y;
+    const leap = Math.hypot(me.x - x, me.y - y) > 2;
+    const smooth = Math.min(1, dt * 20);
+    me.dx += ((dt > 0 && !leap ? (me.x - x) / dt : 0) - me.dx) * smooth;
+    me.dy += ((dt > 0 && !leap ? (me.y - y) / dt : 0) - me.dy) * smooth;
+    if (!self.free) me.heading = me.track.at(step).heading;
+    else if (this.now < this.look.until) me.heading = toRad(this.look.degrees);
+    else if (move >= 0) me.heading = toRad(move);
+  }
+
+  private followWithCamera(dt: number): void {
+    const { me } = this;
+    if (me.alive) {
+      this.watching = null;
+      this.hud.comeback('');
+      this.stage.follow(me.x, me.y, dt);
+      return;
+    }
+    if (this.mode.respawn !== null) {
+      const left = (this.self.returnsAt - this.clock.latest(this.now)) / TICK_RATE;
+      const by = this.fighters[this.knockedBy]?.player.name;
+      this.hud.comeback(left > 0 && !this.results ? `Back in ${Math.ceil(left)}` : '', by ? `${by} got you` : '');
+      this.stage.follow(me.x, me.y, dt);
+      return;
+    }
+    // Out of the match: watch whoever is still in, starting with the one who got you.
+    if (this.now - this.diedAt > 1.4 && !this.watching?.present) {
+      const killer = this.fighters[this.knockedBy];
+      this.watching = killer?.present ? killer : (this.fighters.find((f) => f.present) ?? null);
+    }
+    const target = this.watching ?? me;
+    this.stage.follow(target.x, target.y, dt);
+  }
+
+  private showAim(): void {
+    const { me, aimView, controls } = this;
+    const aim = this.started && !this.results && me.alive && this.self.free ? controls.aim : null;
+    if (!aim || (aim.slot === 1 && this.self.charge < 1)) {
+      aimView.hide();
+      return;
+    }
+    const ability = this.hasBall ? null : this.abilityOf(aim.slot);
+    const range = ability ? ('range' in ability ? ability.range : 0) : 6;
+    aimView.show({
+      ability,
+      x: me.x,
+      y: me.y,
+      heading: toRad(aim.angle),
+      distance: aim.tiles ?? (aim.share ?? 1) * range,
+      color: aim.slot === 1 ? '#ffd23f' : this.self.ammo >= 1 || this.hasBall ? '#ffffff' : '#ff7a7a',
+      strength: aim.sure ? 0.85 : 0.34,
+    });
+  }
+
+  private batch(key: string, make: () => ConstructorParameters<typeof Batch>[0], outline: number): Batch {
+    let batch = this.batches.get(key);
+    if (!batch) {
+      batch = new Batch(make(), { outline, shadow: true });
+      batch.begin();
+      this.batches.set(key, batch);
+      this.models.add(batch.root);
+    }
+    return batch;
+  }
+
+  private drawThings(dt: number, step: number): void {
+    for (const batch of this.batches.values()) batch.begin();
+    const { particles, now } = this;
+
+    for (const [id, thing] of this.things) {
+      const { wire, track } = thing;
+      const spot = track.at(step);
+      thing.hurt = Math.max(0, thing.hurt - dt * 6);
+      const shake = Math.sin(now * 70) * thing.hurt * 0.07;
+      if (wire[1] === 0) {
+        this.batch('box', boxModel, 0.025).put({ x: spot.x + shake, y: spot.y, z: 0, size: 1 + thing.hurt * 0.06, heading: Math.PI / 2 });
+        continue;
+      }
+      const ability = this.fighters[wire[8]]?.def.super;
+      const walks = ability?.kind === 'summon' && ability.walks !== undefined;
+      const moving = Math.hypot(spot.dx, spot.dy) > 0.01;
+      const hop = walks && moving ? Math.abs(Math.sin(now * 13 + id)) * 0.09 : 0;
+      this.batch(`helper ${thing.color} ${walks}`, () => helperModel(thing.color, walks), 0.025).put({
+        x: spot.x + shake, y: spot.y, z: hop, size: 1.12, heading: spot.heading,
+      });
+      const color = wire[2] === this.me.player.team ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
+      particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.5, color, alpha: 0.9 });
+    }
+
+    for (const p of this.pickups) {
+      p.age += dt;
+      const [id, kind, x, y, fromX, fromY] = p.wire;
+      const t = Math.min(1, p.age / 0.5);
+      const px = (fromX + (x - fromX) * t) / 100;
+      const py = (fromY + (y - fromY) * t) / 100;
+      const z = 0.5 + (t < 1 ? Math.sin(t * Math.PI) * 1.1 : Math.sin(now * 3 + id) * 0.07);
+      const star = kind === 'star';
+      this.batch(kind, star ? starModel : powerModel, 0.03).put({ x: px, y: py, z, size: star ? 1 : 0.85, heading: Math.PI / 2 + now * 2.2 + id });
+      particles.draw({ shape: Shape.Puff, flat: true, x: px, y: py, z: 0.03, size: 0.25, color: '#1b1430', alpha: 0.25 });
+      particles.draw({ shape: Shape.Glow, flat: true, x: px, y: py, z: 0.04, size: 0.85, color: star ? '#ffd23f' : '#a67bff', alpha: 0.5 + Math.sin(now * 4 + id) * 0.15 });
+    }
+
+    for (const [id, owner, src, x, y, until] of this.pools.values()) {
+      const view = this.fighters[owner];
+      const pool = view && throwOf(view.def, src)?.pool;
+      if (!pool) continue;
+      const left = (until - step) / TICK_RATE;
+      const alpha = clamp(left * 2, 0, 1);
+      const [px, py] = [x / 100, y / 100];
+      const size = pool.radius * (1 + Math.sin(now * 3 + id) * 0.02);
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x: px, y: py, z: 0.032, size, color: pool.color, alpha: alpha * 1.4 });
+      particles.draw({ shape: Shape.Ring, flat: true, param: 0.035, x: px, y: py, z: 0.034, size, color: view.color, alpha });
+      if (Math.random() < dt * 14 * pool.radius) {
+        const turn = Math.random() * Math.PI * 2;
+        const reach = Math.sqrt(Math.random()) * pool.radius * 0.9;
+        particles.emit({ shape: Shape.Puff, x: px + Math.cos(turn) * reach, y: py + Math.sin(turn) * reach, z: 0.08, size: 0.13, grow: 0, color: pool.color, life: 0.5, dz: 1, solid: true });
+      }
+    }
+
+    this.drawBall(dt, step);
+    for (const batch of this.batches.values()) batch.end();
+  }
+
+  private drawBall(dt: number, step: number): void {
+    const { ball } = this;
+    if (!ball || !ball.track.newest) return;
+    let { x, y } = ball.track.at(step);
+    if (ball.holder === this.match.you && this.me.alive) {
+      // Your own ball sticks to your foot, without any delay.
+      x = this.me.x + Math.cos(this.me.heading) * 0.42;
+      y = this.me.y + Math.sin(this.me.heading) * 0.42;
+    }
+    const moved = Math.hypot(x - ball.x, y - ball.y);
+    const heading = moved > 0.002 ? Math.atan2(y - ball.y, x - ball.x) : 0;
+    ball.roll += Math.min(moved, 1) / 0.26;
+    ball.x = x;
+    ball.y = y;
+    this.batch('ball', () => projectileShape('football', '#ffffff'), 0.1).put({ x, y, z: 0.27, size: 0.27, heading, roll: ball.roll });
+    this.particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.27, color: '#1b1430', alpha: 0.3 });
+    if (ball.holder < 0) {
+      this.particles.draw({ shape: Shape.Dashes, flat: true, param: 0.1, x, y, z: 0.04, size: 0.62 + Math.sin(this.now * 5) * 0.05, color: '#ffd23f', alpha: 0.9 });
+      if (moved > 0.1 && dt > 0) this.effects.dust(x, y, '#ffffff');
+    }
+  }
+
+  private placePlates(): void {
+    for (const view of this.fighters) {
+      if (!view.present) continue;
+      this.plates.place(view.plate, view.x, view.character.height + 0.62, view.y);
+    }
+    for (const { plate, track } of this.things.values()) {
+      const spot = track.newest;
+      if (spot) this.plates.place(plate, spot.x, 1.25, spot.y);
+    }
+  }
+
+  dispose(): void {
+    this.controls.dispose();
+    this.hud.dispose();
+    this.plates.dispose();
+    for (const view of this.fighters) view.dispose();
+    for (const batch of this.batches.values()) batch.dispose();
+    this.flights.dispose();
+    this.aimView.dispose();
+    this.particles.dispose();
+    this.arena.dispose();
+    this.stage.dispose();
+    this.node.remove();
+  }
+}
+
+export function ordinal(place: number): string {
+  const ending = place % 10 === 1 && place !== 11 ? 'st' : place % 10 === 2 && place !== 12 ? 'nd' : place % 10 === 3 && place !== 13 ? 'rd' : 'th';
+  return `${place}${ending}`;
+}

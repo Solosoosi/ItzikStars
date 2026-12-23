@@ -1,0 +1,164 @@
+// Everything on top of the arena during a match: score, clock, who got whom,
+// big messages, and the buttons.
+
+import type { MatchView, PlayerView } from '../../../shared/protocol.ts';
+import { EMOTES } from '../../../shared/protocol.ts';
+import { findMode } from '../../../shared/modes/index.ts';
+import type { ModeState } from '../../../shared/modes/types.ts';
+import type { Portraits } from '../view/portraits.ts';
+import { el, icon, type IconName, nameOf } from './dom.ts';
+
+export type Tone = 'plain' | 'good' | 'bad' | 'gold';
+
+const SCORE_ICONS: Record<string, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'people' };
+
+export class Hud {
+  readonly node = el('div', { class: 'hud' });
+  /** Turns red for a moment when you are hit. */
+  private readonly alarm = el('div', { class: 'alarm' });
+  private readonly feedList = el('div', { class: 'feed' });
+  private readonly banner = el('div', { class: 'banner', attrs: { 'aria-live': 'polite' } });
+  private readonly back = el('div', { class: 'comeback' });
+  private readonly clock = el('div', { class: 'clock' });
+  private readonly mine = el('b');
+  private readonly theirs = el('b');
+  private readonly holding = el('div', { class: 'holding' });
+  private readonly emotes = el('div', { class: 'emotes' });
+  private readonly signal = el('div', { class: 'signal' }, icon('wifi'), el('span', { text: 'Reconnecting…' }));
+  private bannerTimer = 0;
+  private readonly myTeam: number;
+  private readonly match: MatchView;
+  private readonly portraits: Portraits;
+  private readonly onHold: (mine: boolean) => void;
+  private lastHolder = -1;
+  private lastBack = '';
+
+  constructor(options: {
+    match: MatchView;
+    portraits: Portraits;
+    leave: () => void;
+    emote: (index: number) => void;
+    /** Big changes on the scoreboard also make a sound. */
+    onHold: (mine: boolean) => void;
+  }) {
+    const { match } = options;
+    this.match = match;
+    this.portraits = options.portraits;
+    this.myTeam = match.players[match.you].team;
+    this.onHold = options.onHold;
+    const mode = findMode(match.mode);
+    const sign = SCORE_ICONS[match.mode] ?? 'star';
+
+    const board = mode?.teams
+      ? el(
+          'div',
+          { class: 'board' },
+          el('div', { class: 'side mine' }, icon(sign), this.mine),
+          this.clock,
+          el('div', { class: 'side theirs' }, this.theirs, icon(sign)),
+        )
+      : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon('people'), this.mine, el('small', { text: 'left' })));
+
+    for (const [i, emoji] of EMOTES.entries()) {
+      this.emotes.append(
+        el('button', {
+          text: emoji,
+          tap: () => {
+            options.emote(i);
+            this.emotes.classList.remove('open');
+          },
+        }),
+      );
+    }
+    this.signal.hidden = true;
+    this.node.append(
+      this.alarm,
+      board,
+      this.holding,
+      this.feedList,
+      this.banner,
+      this.back,
+      el('button', { class: 'round exit', tap: options.leave, attrs: { 'aria-label': 'Leave the match' } }, icon('door')),
+      el(
+        'button',
+        { class: 'round talk', tap: () => this.emotes.classList.toggle('open'), attrs: { 'aria-label': 'Send an emoji' } },
+        icon('smile'),
+      ),
+      this.emotes,
+      this.signal,
+    );
+  }
+
+  state(state: ModeState): void {
+    const teams = findMode(this.match.mode)?.teams;
+    const score = teams && this.myTeam === 1 ? [state.score[1], state.score[0]] : state.score;
+    const outOf = state.target ? `/${state.target}` : '';
+    this.mine.textContent = teams ? `${score[0]}${outOf}` : String(score[0]);
+    this.theirs.textContent = `${score[1]}${outOf}`;
+    if (state.time >= 0) {
+      const seconds = String(state.time % 60).padStart(2, '0');
+      this.clock.textContent = `${Math.floor(state.time / 60)}:${seconds}`;
+      this.clock.classList.toggle('hurry', state.time <= 15);
+    }
+    const holder = state.countdown?.team ?? -1;
+    const mine = holder === this.myTeam;
+    this.holding.hidden = holder < 0;
+    if (state.countdown) {
+      this.holding.className = `holding ${mine ? 'mine' : 'theirs'}`;
+      this.holding.textContent = `${mine ? 'Hold on!' : 'Stop them!'} ${state.countdown.seconds}`;
+    }
+    if (holder >= 0 && holder !== this.lastHolder) this.onHold(mine);
+    this.lastHolder = holder;
+  }
+
+  /** A big message in the middle of the screen. */
+  say(text: string, options: { tone?: Tone; small?: string; seconds?: number } = {}): void {
+    clearTimeout(this.bannerTimer);
+    this.banner.replaceChildren(
+      el('div', { class: `shout ${options.tone ?? 'plain'}` }, el('span', { text }), options.small !== undefined && el('small', { text: options.small })),
+    );
+    if (options.seconds !== Infinity) {
+      this.bannerTimer = window.setTimeout(() => this.banner.replaceChildren(), (options.seconds ?? 1.6) * 1000);
+    }
+  }
+
+  quiet(): void {
+    clearTimeout(this.bannerTimer);
+    this.banner.replaceChildren();
+  }
+
+  private person(player: PlayerView): HTMLElement {
+    const side = player.id === this.match.you ? 'me' : player.team === this.myTeam ? 'mate' : 'enemy';
+    return el('span', { class: `who ${side}` }, el('img', { attrs: { src: this.portraits.get(player.brawler), alt: '' } }), nameOf(player.name));
+  }
+
+  knockout(victim: PlayerView, by: PlayerView | null): void {
+    const line = el('div', { class: 'line' }, by && this.person(by), icon('burst'), this.person(victim));
+    this.feedList.append(line);
+    while (this.feedList.children.length > 4) this.feedList.firstChild?.remove();
+    setTimeout(() => line.classList.add('gone'), 3600);
+    setTimeout(() => line.remove(), 4000);
+  }
+
+  /** Tells how long until you are back. An empty text hides it. */
+  comeback(text: string, small = ''): void {
+    if (text + small === this.lastBack) return;
+    this.lastBack = text + small;
+    this.back.replaceChildren(...(text ? [el('small', { text: small }), el('b', { text })] : []));
+  }
+
+  hurt(): void {
+    this.alarm.classList.remove('on');
+    void this.alarm.offsetWidth;
+    this.alarm.classList.add('on');
+  }
+
+  online(ok: boolean): void {
+    this.signal.hidden = ok;
+  }
+
+  dispose(): void {
+    clearTimeout(this.bannerTimer);
+    this.node.remove();
+  }
+}

@@ -38,7 +38,7 @@ export const zippy: BrawlerDef = {
     skin: '#c98a5e',
     height: 0.96,
     width: 0.9,
-    hair: { style: 'spiky', color: '#1f2233' },
+    hair: { style: 'spiky', color: '#2f3656' },
     glasses: { style: 'sunglasses', color: '#14151f' },
     face: 'cool',
     shirt: { style: 'hoodie', color: '#1fb89c', accent: '#0f6f63' },

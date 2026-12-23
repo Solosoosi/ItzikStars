@@ -1,0 +1,199 @@
+// The line between your screen and the place where the match runs. For online play
+// that is a server. For a match against bots it is a room inside this very page.
+
+import { PROTOCOL_VERSION, TICK_RATE } from '../../../shared/config.ts';
+import type { ClientMessage, ServerMessage, Setup } from '../../../shared/protocol.ts';
+import { Room } from '../../../shared/room/room.ts';
+
+export interface Link {
+  send(message: ClientMessage): void;
+  /** Call every frame with the seconds that passed. */
+  tick(dt: number): void;
+  close(): void;
+  /** Seconds a message needs to the server and back. */
+  readonly ping: number;
+}
+
+export type LinkState =
+  /** Trying to reach the server for the first time. */
+  | 'connecting'
+  | 'open'
+  /** The connection broke. It keeps trying to come back. */
+  | 'lost'
+  /** Gave up, or the game was opened in another place. */
+  | 'failed'
+  | 'taken-over';
+
+export interface Listener {
+  message(message: ServerMessage): void;
+  state?(state: LinkState): void;
+}
+
+export class SoloLink implements Link {
+  readonly ping = 0;
+  private readonly room: Room;
+  private waiting = 0;
+
+  constructor(player: { name: string; brawler: string }, setup: Partial<Setup>, listener: Listener) {
+    this.room = new Room({ code: '', kind: 'solo', setup });
+    this.room.join({ id: 'me', ...player, send: (message) => listener.message(message) });
+  }
+
+  send(message: ClientMessage): void {
+    this.room.handle('me', message);
+  }
+
+  tick(dt: number): void {
+    // After a long pause (another app was open) just go on from here.
+    this.waiting = Math.min(this.waiting + dt * TICK_RATE, 6);
+    while (this.waiting >= 1) {
+      this.waiting--;
+      this.room.step();
+    }
+  }
+
+  close(): void {
+    this.room.leave('me');
+  }
+}
+
+/** Seconds between attempts to get the connection back. */
+const RETRY = [0.2, 0.6, 1.2, 2, 3, 4];
+/** Stop trying after this long. The server keeps your place for 90 seconds. */
+const GIVE_UP = 85;
+/** Servers on free plans fall asleep and need a while to wake up. */
+const FIRST_TRY = 100;
+const PING_EVERY = 2;
+/** This many seconds without a word from the server mean the line is dead. */
+const SILENCE = 7;
+
+export class OnlineLink implements Link {
+  ping = 0;
+  private readonly url: string;
+  private readonly hello: () => Extract<ClientMessage, { t: 'hello' }>;
+  private readonly listener: Listener;
+  private socket: WebSocket | null = null;
+  private outbox: ClientMessage[] = [];
+  private state: LinkState = 'connecting';
+  private everOpen = false;
+  private attempts = 0;
+  private troubleSince = performance.now();
+  private retry = 0;
+  private readonly heart: number;
+  private heard = 0;
+  private closed = false;
+  private readonly off = new AbortController();
+
+  constructor(url: string, hello: () => { token: string; name: string; brawler: string }, listener: Listener) {
+    this.url = url;
+    this.hello = () => ({ t: 'hello', v: PROTOCOL_VERSION, ...hello() });
+    this.listener = listener;
+    this.heart = window.setInterval(() => this.beat(), PING_EVERY * 1000);
+    const { signal } = this.off;
+    // Coming back from another app: do not wait for the next attempt.
+    document.addEventListener('visibilitychange', () => !document.hidden && this.hurry(), { signal });
+    addEventListener('online', () => this.hurry(), { signal });
+    this.connect();
+  }
+
+  tick(): void {}
+
+  send(message: ClientMessage): void {
+    if (this.state === 'open') this.write(message);
+    // Old movements are worthless later. Everything else can wait for the connection.
+    else if (message.t !== 'in' && message.t !== 'ping') this.outbox.push(message);
+  }
+
+  close(): void {
+    this.closed = true;
+    clearInterval(this.heart);
+    clearTimeout(this.retry);
+    this.off.abort();
+    const { socket } = this;
+    this.socket = null;
+    socket?.close();
+  }
+
+  private write(message: ClientMessage): void {
+    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+  }
+
+  private setState(state: LinkState): void {
+    if (state === this.state && state !== 'connecting') return;
+    this.state = state;
+    this.listener.state?.(state);
+  }
+
+  private connect(): void {
+    clearTimeout(this.retry);
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(this.url);
+    } catch {
+      // A made-up address, or a page that may not connect to anything.
+      this.setState('failed');
+      return;
+    }
+    this.socket = socket;
+    this.heard = performance.now();
+    socket.onopen = () => {
+      this.heard = performance.now();
+      this.write(this.hello());
+    };
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
+      this.heard = performance.now();
+      const message = JSON.parse(event.data as string) as ServerMessage;
+      if (message.t === 'pong') {
+        const seconds = (performance.now() - message.at) / 1000;
+        this.ping = this.ping ? this.ping * 0.7 + seconds * 0.3 : seconds;
+        return;
+      }
+      if (message.t === 'welcome') {
+        this.attempts = 0;
+        this.everOpen = true;
+        this.setState('open');
+        for (const waiting of this.outbox.splice(0)) this.write(waiting);
+        this.beat();
+      }
+      this.listener.message(message);
+    };
+    socket.onclose = (event) => {
+      if (this.socket !== socket || this.closed) return;
+      this.socket = null;
+      if (event.code === 4001) return this.setState('taken-over');
+      this.tryAgain();
+    };
+  }
+
+  private tryAgain(): void {
+    const now = performance.now();
+    if (this.state === 'open') this.troubleSince = now;
+    if ((now - this.troubleSince) / 1000 > (this.everOpen ? GIVE_UP : FIRST_TRY)) return this.setState('failed');
+    this.setState(this.everOpen ? 'lost' : 'connecting');
+    const wait = RETRY[Math.min(this.attempts++, RETRY.length - 1)];
+    clearTimeout(this.retry);
+    this.retry = window.setTimeout(() => this.connect(), wait * 1000);
+  }
+
+  private hurry(): void {
+    if (this.closed || this.state === 'taken-over' || this.state === 'failed') return;
+    if (!this.socket) this.connect();
+    else this.beat();
+  }
+
+  private beat(): void {
+    const { socket } = this;
+    if (!socket) return;
+    const quiet = (performance.now() - this.heard) / 1000;
+    // A sleeping server may take a minute to answer the very first call.
+    if (quiet > (this.everOpen ? SILENCE : FIRST_TRY)) {
+      this.socket = null;
+      socket.onclose = null;
+      socket.close();
+      this.tryAgain();
+      return;
+    }
+    if (this.state === 'open') this.write({ t: 'ping', at: performance.now() });
+  }
+}

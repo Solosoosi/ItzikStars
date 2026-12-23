@@ -1,0 +1,199 @@
+// One player on your screen: the 3D character, the ring under the feet, the name
+// plate and everything that shows what state they are in.
+
+import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import { DT, TICK_RATE } from '../../../shared/config.ts';
+import { Flag, type PlayerView, type WireFighter } from '../../../shared/protocol.ts';
+import { Track } from '../game/track.ts';
+import { Character } from './character.ts';
+import type { Effects } from './effects.ts';
+import { type Particles, Shape } from './particles.ts';
+import type { Plate, Relation } from './plates.ts';
+import { TEAM_COLORS } from './themes.ts';
+
+export const RELATION_COLORS: Record<Relation, string> = {
+  me: TEAM_COLORS.me,
+  mate: TEAM_COLORS.mine,
+  enemy: TEAM_COLORS.theirs,
+};
+
+/** How far a character leans back, so you see a face and not only a hat. */
+const LEAN = 0.24;
+
+export class FighterView {
+  readonly player: PlayerView;
+  readonly def: BrawlerDef;
+  readonly relation: Relation;
+  readonly character: Character;
+  readonly plate: Plate;
+  readonly track = new Track();
+
+  // What the server said last:
+  hp = 1;
+  maxHp = 1;
+  flags = 0;
+  carry = 0;
+  power = 0;
+  /** False while a bush hides them from you. */
+  seen = false;
+
+  // Where the character is drawn right now:
+  x = 0;
+  y = 0;
+  heading = 0;
+  /** Walking speed in tiles per second, per direction. */
+  dx = 0;
+  dy = 0;
+  cheering = false;
+
+  private readonly particles: Particles;
+  private readonly effects: Effects;
+  private readonly dust: string;
+  private fade = 0;
+  private hop: { age: number; seconds: number; height: number } | null = null;
+  private time = Math.random() * 10;
+  private nextDust = 0;
+  private nextFlame = 0;
+
+  constructor(options: {
+    player: PlayerView;
+    def: BrawlerDef;
+    relation: Relation;
+    plate: Plate;
+    particles: Particles;
+    effects: Effects;
+    dust: string;
+    side: number;
+  }) {
+    this.player = options.player;
+    this.def = options.def;
+    this.relation = options.relation;
+    this.plate = options.plate;
+    this.particles = options.particles;
+    this.effects = options.effects;
+    this.dust = options.dust;
+    this.character = new Character(options.def, { shadow: true, outline: 0.03 });
+    this.character.lean(-LEAN * options.side);
+    this.character.root.visible = false;
+    this.plate.show(false);
+  }
+
+  get color(): string {
+    return RELATION_COLORS[this.relation];
+  }
+
+  has(flag: number): boolean {
+    return (this.flags & flag) !== 0;
+  }
+
+  get alive(): boolean {
+    return this.has(Flag.Alive);
+  }
+
+  /** You can see and hit them right now. */
+  get present(): boolean {
+    return this.seen && this.alive;
+  }
+
+  learn(step: number, wire: WireFighter): void {
+    const [, x, y, facing, hp, maxHp, flags, carry, power] = wire;
+    this.track.push(step, x / 100, y / 100, facing);
+    this.hp = hp;
+    this.maxHp = maxHp;
+    this.flags = flags;
+    this.carry = carry;
+    this.power = power;
+    this.seen = true;
+  }
+
+  act(ability: Ability): void {
+    this.character.act(ability);
+  }
+
+  jump(steps: number, tiles: number): void {
+    this.hop = { age: 0, seconds: steps * DT, height: 1.2 + tiles * 0.14 };
+  }
+
+  /** Moves to where the server saw them at this step. */
+  follow(step: number): void {
+    const spot = this.track.at(step);
+    this.x = spot.x;
+    this.y = spot.y;
+    this.heading = spot.heading;
+    this.dx = spot.dx * TICK_RATE;
+    this.dy = spot.dy * TICK_RATE;
+  }
+
+  /** Draws the character at its current place. */
+  update(dt: number): void {
+    this.time += dt;
+    const { character, particles } = this;
+    const hidden = this.has(Flag.Hidden);
+    const goal = !this.present ? 0 : hidden ? 0.5 : 1;
+    this.fade += (goal - this.fade) * (1 - Math.exp(-dt * 16));
+    if (Math.abs(this.fade - goal) < 0.01) this.fade = goal;
+    const visible = this.fade > 0.03;
+    character.root.visible = visible;
+    if (!visible) {
+      // Come back at the right place without sliding there.
+      character.face(this.heading);
+      return;
+    }
+
+    let lift = 0;
+    if (this.hop) {
+      this.hop.age += dt;
+      const t = this.hop.age / this.hop.seconds;
+      if (t >= 1 || !this.alive) this.hop = null;
+      else lift = Math.sin(t * Math.PI) * this.hop.height;
+    }
+
+    const speed = Math.hypot(this.dx, this.dy);
+    character.root.position.set(this.x, 0, this.y);
+    character.fade = this.fade;
+    character.update(dt, {
+      speed: this.hop ? 0 : speed,
+      heading: this.heading,
+      lift,
+      dizzy: this.has(Flag.Stunned),
+      cheering: this.cheering,
+    });
+    if (this.has(Flag.Burning)) character.setTint('#ff7a1a', 0.22 + Math.sin(this.time * 20) * 0.08);
+    else if (this.has(Flag.Slowed)) character.setTint('#4aa8ff', 0.34);
+    else character.setTint(null);
+
+    const { x, y, fade } = this;
+    if (this.has(Flag.SuperReady)) {
+      const pulse = Math.sin(this.time * 6);
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.025, size: 1.25 + pulse * 0.08, color: '#ffc01e', alpha: 0.9 * fade });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: 0.03, size: 0.76 + pulse * 0.03, color: '#ffd23f', alpha: fade });
+    }
+    particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.42, color: '#1b1430', alpha: 0.26 * fade });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.55, color: this.color, alpha: 0.95 * fade });
+
+    if (this.has(Flag.Immune)) {
+      particles.draw({ shape: Shape.Bubble, x, y, z: 0.62 + lift, size: 0.86, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
+    } else if (this.has(Flag.Guarded)) {
+      particles.draw({ shape: Shape.Bubble, x, y, z: 0.62 + lift, size: 0.88, color: '#ffc93c', alpha: 0.95 * fade });
+    }
+    if (this.has(Flag.Stunned)) {
+      for (const offset of [0, 2.1, 4.2]) {
+        const turn = this.time * 5 + offset;
+        particles.draw({ shape: Shape.Twinkle, x: x + Math.cos(turn) * 0.34, y: y + Math.sin(turn) * 0.2, z: character.height + 0.12, size: 0.15, color: '#ffd84a' });
+      }
+    }
+    if (this.has(Flag.Burning) && this.time > this.nextFlame) {
+      this.nextFlame = this.time + 0.07;
+      this.effects.flame(x, y);
+    }
+    if (speed > 1.2 && !this.hop && !hidden && this.time > this.nextDust) {
+      this.nextDust = this.time + (this.has(Flag.Hasted) ? 0.06 : 0.17);
+      this.effects.dust(x - this.dx * 0.1, y - this.dy * 0.1, this.has(Flag.Hasted) ? '#ffffff' : this.dust);
+    }
+  }
+
+  dispose(): void {
+    this.character.dispose();
+    this.plate.remove();
+  }
+}

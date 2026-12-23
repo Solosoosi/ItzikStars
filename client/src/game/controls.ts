@@ -1,0 +1,277 @@
+// Turns touches, keys and the mouse into "walk there" and "attack there".
+//
+//   Phone      left thumb walks, right thumb drags to aim and lets go to attack.
+//              A quick tap aims by itself. Dragging back to the middle cancels.
+//   Computer   WASD or arrows walk, the mouse aims, left click attacks,
+//              right click or E is the super, Space attacks the closest enemy.
+
+import { toDeg, wrapDeg } from '../../../shared/math.ts';
+import type { Slot } from '../../../shared/sim/fighter.ts';
+import { el, icon } from '../ui/dom.ts';
+
+/** How far a stick can be pulled, in pixels. */
+const PULL = 54;
+/** Smaller movements than this share of the way do not count. */
+const DEAD = 0.22;
+
+export interface Aim {
+  slot: Slot;
+  /** Heading in the arena, in degrees. */
+  angle: number;
+  /** For sticks: how far it is pulled, 0 to 1. */
+  share?: number;
+  /** For the mouse: how far away the pointer is, in tiles. */
+  tiles?: number;
+}
+
+export interface Request {
+  slot: Slot;
+  /** null means: pick a target for me. */
+  aim: Aim | null;
+}
+
+interface Options {
+  /** -1 when the camera looks from the other side. */
+  side: 1 | -1;
+  toGround(x: number, y: number): { x: number; y: number };
+  me(): { x: number; y: number };
+  superReady(): boolean;
+  onAttack(request: Request): void;
+}
+
+class Stick {
+  readonly node: HTMLElement;
+  private readonly knob = el('i', { class: 'knob' });
+  pointer = -1;
+  pulled = false;
+  /** Direction and strength of the pull, in screen pixels ÷ PULL. */
+  x = 0;
+  y = 0;
+  private startX = 0;
+  private startY = 0;
+
+  constructor(name: string, ...inside: HTMLElement[]) {
+    this.knob.append(...inside);
+    this.node = el('div', { class: `stick ${name}` }, el('i', { class: 'base' }), this.knob);
+  }
+
+  get strength(): number {
+    return Math.min(1, Math.hypot(this.x, this.y));
+  }
+
+  /** The middle of the stick when nobody touches it. */
+  get home(): { x: number; y: number } {
+    const box = this.node.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }
+
+  grab(event: PointerEvent, jump: boolean): void {
+    const home = this.home;
+    this.pointer = event.pointerId;
+    this.pulled = false;
+    this.startX = jump ? event.clientX : home.x;
+    this.startY = jump ? event.clientY : home.y;
+    this.node.style.transform = `translate(${this.startX - home.x}px, ${this.startY - home.y}px)`;
+    this.node.classList.add('held');
+    this.pull(event);
+  }
+
+  pull(event: PointerEvent): void {
+    this.x = (event.clientX - this.startX) / PULL;
+    this.y = (event.clientY - this.startY) / PULL;
+    const long = Math.hypot(this.x, this.y);
+    if (long > 1) {
+      this.x /= long;
+      this.y /= long;
+    }
+    if (this.strength > DEAD * 1.3) this.pulled = true;
+    this.knob.style.transform = `translate(${this.x * PULL}px, ${this.y * PULL}px)`;
+    this.node.classList.toggle('cancel', this.pulled && this.strength < DEAD);
+  }
+
+  release(): void {
+    this.pointer = -1;
+    this.x = this.y = 0;
+    this.pulled = false;
+    this.node.classList.remove('held', 'cancel');
+    this.node.style.transform = this.knob.style.transform = '';
+  }
+}
+
+export class Controls {
+  readonly node = el('div', { class: 'controls' });
+  /** Turns on with the first touch, so a computer never shows the sticks. */
+  touch = matchMedia('(pointer: coarse)').matches;
+  private readonly options: Options;
+  private readonly walk = new Stick('walk');
+  private readonly attack = new Stick('attack', icon('target'));
+  private readonly special = new Stick('super', icon('bolt'));
+  private readonly keys = new Set<string>();
+  private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
+  private superKey = false;
+  private readonly off = new AbortController();
+
+  constructor(options: Options) {
+    this.options = options;
+    this.node.append(this.walk.node, this.attack.node, this.special.node);
+    this.node.classList.toggle('touch', this.touch);
+
+    const { node } = this;
+    const { signal } = this.off;
+    node.addEventListener('pointerdown', (e) => this.down(e), { signal });
+    node.addEventListener('pointermove', (e) => this.moved(e), { signal });
+    node.addEventListener('pointerup', (e) => this.up(e), { signal });
+    node.addEventListener('pointercancel', (e) => this.up(e, true), { signal });
+    node.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    // Stops double-tap zoom and the pull-down menu on phones.
+    node.addEventListener('touchstart', (e) => e.preventDefault(), { signal, passive: false });
+    addEventListener('keydown', (e) => this.key(e, true), { signal });
+    addEventListener('keyup', (e) => this.key(e, false), { signal });
+    addEventListener('blur', () => this.letGo(), { signal });
+  }
+
+  /** Walking direction in the arena in whole degrees, or -1. */
+  get move(): number {
+    let x = 0;
+    let y = 0;
+    if (this.walk.pointer >= 0) {
+      if (this.walk.strength > DEAD) ({ x, y } = this.walk);
+    } else {
+      const on = (...codes: string[]) => (codes.some((code) => this.keys.has(code)) ? 1 : 0);
+      x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
+      y = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
+    }
+    return x || y ? Math.round(this.heading(x, y)) % 360 : -1;
+  }
+
+  /** What is being aimed at right now, for the picture on the ground. */
+  get aim(): (Aim & { sure: boolean }) | null {
+    for (const [slot, stick] of [[1, this.special], [0, this.attack]] as const) {
+      const aim = this.stickAim(slot, stick);
+      if (aim) return { ...aim, sure: true };
+    }
+    if (this.touch || !this.mouse.known) return null;
+    if (this.superKey && this.options.superReady()) return { ...this.mouseAim(1), sure: true };
+    return { ...this.mouseAim(0), sure: this.mouse.down };
+  }
+
+  /** Shows how full the super is. */
+  setCharge(share: number): void {
+    const node = this.special.node;
+    const percent = Math.floor(share * 100);
+    if (node.dataset.charge === String(percent)) return;
+    node.dataset.charge = String(percent);
+    node.style.setProperty('--charge', `${percent}%`);
+    node.classList.toggle('ready', share >= 1);
+  }
+
+  /** Call once per game step: keeps attacking while the mouse button is held. */
+  repeat(now: number): void {
+    if (this.mouse.down && now > this.mouse.next) {
+      this.mouse.next = now + 0.25;
+      this.options.onAttack({ slot: 0, aim: this.mouseAim(0) });
+    }
+  }
+
+  letGo(): void {
+    this.keys.clear();
+    this.mouse.down = this.superKey = false;
+    for (const stick of [this.walk, this.attack, this.special]) if (stick.pointer >= 0) stick.release();
+  }
+
+  dispose(): void {
+    this.off.abort();
+    this.node.remove();
+  }
+
+  // ----------------------------------------------------------------- inside
+
+  /** From a direction on the screen to a direction in the arena. */
+  private heading(x: number, y: number): number {
+    return wrapDeg(toDeg(Math.atan2(y * this.options.side, x * this.options.side)));
+  }
+
+  private stickAim(slot: Slot, stick: Stick): Aim | null {
+    if (stick.pointer < 0 || !stick.pulled || stick.strength < DEAD) return null;
+    return { slot, angle: this.heading(stick.x, stick.y), share: 0.12 + ((stick.strength - DEAD) / (1 - DEAD)) * 0.88 };
+  }
+
+  private mouseAim(slot: Slot): Aim {
+    const me = this.options.me();
+    const spot = this.options.toGround(this.mouse.x, this.mouse.y);
+    const [dx, dy] = [spot.x - me.x, spot.y - me.y];
+    return { slot, angle: wrapDeg(toDeg(Math.atan2(dy, dx))), tiles: Math.hypot(dx, dy) };
+  }
+
+  private down(e: PointerEvent): void {
+    if (e.pointerType === 'mouse') {
+      this.mouse.x = e.clientX;
+      this.mouse.y = e.clientY;
+      this.mouse.known = true;
+      if (e.button === 0) {
+        this.mouse.down = true;
+        this.mouse.next = 0;
+      }
+      if (e.button === 2) this.superKey = true;
+      return;
+    }
+    if (!this.touch) {
+      this.touch = true;
+      this.node.classList.add('touch');
+    }
+    this.node.setPointerCapture(e.pointerId);
+    const special = this.special.home;
+    if (this.special.pointer < 0 && Math.hypot(e.clientX - special.x, e.clientY - special.y) < 46) {
+      if (this.options.superReady()) this.special.grab(e, false);
+      return;
+    }
+    if (e.clientX < innerWidth * 0.45) {
+      if (this.walk.pointer < 0) this.walk.grab(e, true);
+    } else if (this.attack.pointer < 0) this.attack.grab(e, true);
+  }
+
+  private moved(e: PointerEvent): void {
+    if (e.pointerType === 'mouse') {
+      this.mouse.x = e.clientX;
+      this.mouse.y = e.clientY;
+      this.mouse.known = true;
+      return;
+    }
+    for (const stick of [this.walk, this.attack, this.special]) if (stick.pointer === e.pointerId) stick.pull(e);
+  }
+
+  private up(e: PointerEvent, cancelled = false): void {
+    if (e.pointerType === 'mouse') {
+      if (e.button === 0) this.mouse.down = false;
+      if (e.button === 2) this.releaseSuper();
+      return;
+    }
+    for (const [slot, stick] of [[0, this.attack], [1, this.special]] as const) {
+      if (stick.pointer !== e.pointerId) continue;
+      const aim = this.stickAim(slot, stick);
+      // Pulled out and brought back to the middle means "never mind".
+      if (!cancelled && (aim || !stick.pulled)) this.options.onAttack({ slot, aim });
+      stick.release();
+    }
+    if (this.walk.pointer === e.pointerId) this.walk.release();
+  }
+
+  private releaseSuper(): void {
+    if (!this.superKey) return;
+    this.superKey = false;
+    if (this.options.superReady()) this.options.onAttack({ slot: 1, aim: this.mouse.known ? this.mouseAim(1) : null });
+  }
+
+  private key(e: KeyboardEvent, down: boolean): void {
+    if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(Key[WASDEQ]|Arrow.*|Space)$/.test(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'KeyE' || e.code === 'KeyQ') {
+      if (down) this.superKey = true;
+      else this.releaseSuper();
+    } else if (e.code === 'Space') {
+      if (down) this.options.onAttack({ slot: 0, aim: null });
+    } else if (down) this.keys.add(e.code);
+    else this.keys.delete(e.code);
+  }
+}

@@ -155,6 +155,7 @@ export const football: ModeDef = {
       state: () => ({
         time: Math.max(0, Math.ceil((overtime ? TIME + OVERTIME : TIME) - played / ticks(1))),
         score: [score[0], score[1]],
+        target: GOALS_TO_WIN,
       }),
 
       kick(f, fire) {

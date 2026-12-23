@@ -10,6 +10,8 @@ export interface ModeState {
   time: number;
   /** Points of [blue, red]. In a match without teams: [players still in, players at the start]. */
   score: [number, number];
+  /** The score that wins, for the scoreboard. */
+  target?: number;
   /** Seconds left on a winning countdown, and which team it belongs to. */
   countdown?: { team: number; seconds: number };
   /** The area that is still safe: left, top, right, bottom. */

@@ -1,0 +1,129 @@
+/* The look of the game: like stickers in a comic. Thick dark outlines, hard
+   shadows, dots, and one loud color per brawler. */
+
+:root {
+  --ink: #1b1430;
+  --paper: #ffffff;
+  --sun: #ffc93c;
+  --coral: #ff5d5d;
+  --mine: #2f9bff;
+  --theirs: #ff4b4b;
+  --me: #4ade5b;
+  --muted: #5d5675;
+  --line: 3px;
+  --display: "Lilita One", "Rubik", "Arial Rounded MT Bold", system-ui, sans-serif;
+  --text: "Rubik", system-ui, sans-serif;
+  --top: env(safe-area-inset-top, 0px);
+  --right: env(safe-area-inset-right, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: env(safe-area-inset-left, 0px);
+  color-scheme: light;
+  font-size: clamp(15px, 0.95vw + 0.95vh, 21px);
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: #2f9bff;
+  color: var(--ink);
+  font: 500 1rem/1.35 var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 4px solid var(--sun);
+  outline-offset: 3px;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+.icon {
+  display: inline-grid;
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Fat comic letters with a dark outline. --edge is how thick it is. */
+.inked,
+.shout span,
+.number span,
+.plate .name,
+.plate .bar b,
+.board,
+.holding,
+.comeback b {
+  --edge: 0.075em;
+  font-family: var(--display);
+  font-weight: 900;
+  font-synthesis: none;
+  color: #fff;
+  text-shadow:
+    var(--edge) 0 0 var(--ink),
+    calc(var(--edge) * -1) 0 0 var(--ink),
+    0 var(--edge) 0 var(--ink),
+    0 calc(var(--edge) * -1) 0 var(--ink),
+    calc(var(--edge) * 0.75) calc(var(--edge) * 0.75) 0 var(--ink),
+    calc(var(--edge) * -0.75) calc(var(--edge) * 0.75) 0 var(--ink),
+    calc(var(--edge) * 0.75) calc(var(--edge) * -0.75) 0 var(--ink),
+    calc(var(--edge) * -0.75) calc(var(--edge) * -0.75) 0 var(--ink),
+    0 calc(var(--edge) * 2.2) 0 var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01s !important;
+  }
+}
