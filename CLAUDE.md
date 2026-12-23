@@ -1,0 +1,51 @@
+# ItzikStars
+
+An arena brawler for a group of friends: website and Android app from one TypeScript codebase. The names, characters and art are our own. Never add names, art, sounds or logos from Brawl Stars or other games.
+
+Explain changes in plain words: what is different in the game, not which function changed.
+
+## Commands
+
+- `npm run dev`: game with live reload on port 3000 (`PORT=3100` for another one)
+- `npm run check`: types and all tests. Run it before every commit
+- `npm run build`, then `npm start`: the real thing
+
+The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `import type` for types, no enums, no parameter properties.
+
+## Where things are
+
+- `shared/brawlers/*.ts`: one file per brawler, only data. `types.ts` explains every field
+- `shared/maps/index.ts`: maps drawn with letters. `types.ts` explains the letters
+- `shared/modes/*.ts`: rules for winning
+- `shared/sim/`: one step of the game world (30 per second), bots, abilities
+- `shared/room/`: rooms and matches, used by the server and for solo games in the browser
+- `shared/config.ts`: numbers for the whole game, the website address and the app download
+- `server/`: HTTP files, `/ws`, `/health`
+- `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets
+- `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
+- `client/src/ui/`: menus. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
+
+The server decides everything. Never let the client decide damage, positions or wins.
+
+## Adding a friend as a brawler
+
+1. Copy `shared/brawlers/_template.ts` to `<nickname>.ts`, fill it in, add it to `shared/brawlers/index.ts`.
+2. Make the attack and super about the friend: their hobby, their joke, what they always carry. Use the existing kinds and effects first. Only add a new kind when nothing fits.
+3. Keep it fair. `docs/add-a-friend.md` has numbers that feel right.
+4. A look that is missing (a hat, an item, something that flies)? Add the name in `types.ts`, the shape in `client/src/view/looks/`, and the name in `client/src/dev/looks.ts`. The type check complains until all of them know it.
+5. Run `npm run check`. Then look at the result: `/gallery.html?id=<id>` with `npm run dev`, and one match against bots.
+6. The repository is public. Use nicknames, and no full names, photos, schools or addresses.
+
+An `id` never changes later: players' saved choices use it.
+
+## Rules that are easy to break
+
+- Raise `PROTOCOL_VERSION` in `shared/config.ts` when the messages in `shared/protocol.ts` change in a way old pages cannot read.
+- Names can be Hebrew. Show them with `nameOf()` from `client/src/ui/dom.ts`, and check long names.
+- Everything has to work with thumbs on a small sideways phone (844 × 390) and upright (390 × 800).
+- New things on the screen need a look at the cost: no new lights, no shadows from small things, share geometry through `Batch`.
+- Texts are short and simple.
+
+## Publishing
+
+Every push to the default branch updates the website (Render, `render.yaml`) and the Android app (GitHub Actions, `build.yml`, Releases page). `try-app.yml` plays the app on a simulated phone when something about it changes.

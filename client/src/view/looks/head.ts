@@ -23,9 +23,8 @@ export function buildHead(body: Body): void {
     put(ball(0.065, 10), darker(skin, 0.06), { at: [side * R * 1.02, -0.02, 0], size: [0.6, 1, 0.9] });
   }
   put(ball(0.042, 10), darker(skin, 0.1), { at: [0, -0.035, R * 1.0], size: [1, 0.85, 0.9] });
-  buildFace(body, put);
-
   const covered = look.hat !== undefined && COVERS.includes(look.hat.style);
+  buildFace(body, covered, put);
   if (look.hair) buildHair(look.hair.style, look.hair.color, covered, put);
   buildBeard(body, put);
   buildGlasses(body, put);
@@ -43,7 +42,7 @@ function onFace(x: number, y: number, out = 1): [number, number, number] {
   return [x * R * 1.04 * out, y * R * out, z * R * 0.98 * out];
 }
 
-function buildFace(body: Body, put: Put): void {
+function buildFace(body: Body, covered: boolean, put: Put): void {
   const { look } = body;
   const face = look.face ?? 'happy';
   const ink = '#241a2e';
@@ -65,9 +64,10 @@ function buildFace(body: Body, put: Put): void {
       // A heavy eyelid.
       put(ball(0.079, 12), darker(look.skin, 0.05), { at: [at[0], at[1] + 0.045, at[2] - 0.004], turn, size: [1, 0.62, 0.55] });
     }
-    // Eyebrows do most of the acting.
+    // Eyebrows do most of the acting. Under a hat there is only room for angry ones.
+    if (covered && face !== 'angry') continue;
     const tilt = { angry: -20, cool: -7, grin: -6, happy: 7, sleepy: 10, surprised: 9 }[face] * side;
-    const lift = { angry: 0.075, cool: 0.09, grin: 0.11, happy: 0.115, sleepy: 0.095, surprised: 0.145 }[face];
+    const lift = covered ? 0.045 : { angry: 0.075, cool: 0.09, grin: 0.11, happy: 0.115, sleepy: 0.095, surprised: 0.145 }[face];
     put(block(0.115, 0.034, 0.035, 0.016), brows, { at: [at[0], at[1] + lift, at[2] + 0.012], turn: [0, side * 18, tilt] });
   }
 
@@ -98,8 +98,8 @@ function buildFace(body: Body, put: Put): void {
     for (const side of [-1, 1]) put(ball(0.045, 8), mix(look.skin, '#ff5a6e', 0.45), { at: onFace(side * 0.58, -0.2, 0.97), turn: [0, side * 35, 0], size: [1, 0.7, 0.4] });
   }
   if (extras.includes('freckles')) {
-    for (const [x, y] of [[0.42, -0.14], [0.55, -0.2], [0.5, -0.06]]) {
-      for (const side of [-1, 1]) put(ball(0.012, 6), darker(look.skin, 0.35), { at: onFace(side * x, y, 1) });
+    for (const [x, y] of [[0.36, -0.24], [0.52, -0.17], [0.56, -0.33]]) {
+      for (const side of [-1, 1]) put(ball(0.021, 8), darker(look.skin, 0.38), { at: onFace(side * x, y, 0.985) });
     }
   }
   if (extras.includes('earrings')) {
@@ -178,9 +178,15 @@ function buildHair(style: HairStyle, color: ColorRepresentation, covered: boolea
         tuft(0, -0.05, -1.05, 0.18);
         return;
       }
-      put(shell(R * 1.46, (_x, y, z) => y + 0.55 - 0.9 * ease(0.2, 0.55, z), 26), color, { at: [0, 0.06, -0.06] });
-      for (const [x, y, z] of [[-0.95, 0.72, 0.5], [0.95, 0.72, 0.5], [0, 1.22, 0.62], [-1.1, 0.25, -0.55], [1.1, 0.25, -0.55], [0, 1.42, -0.4], [-0.68, 1.15, 0.05], [0.68, 1.15, 0.05]]) {
-        tuft(x, y, z, 0.125, lighter(color, 0.07));
+      // A big round cloud, with a gap for the face.
+      put(shell(R * 1.34, (_x, y, z) => y + 0.55 - 0.9 * ease(0.2, 0.55, z), 26), color, { at: [0, 0.06, -0.06] });
+      for (const [y, count, reach] of [[1.42, 1, 0], [1.2, 6, 0.74], [0.68, 10, 1.18], [0.08, 11, 1.3], [-0.46, 9, 1.1]]) {
+        for (let i = 0; i < count; i++) {
+          const angle = ((i + 0.5) / count) * Math.PI * 2;
+          const z = Math.cos(angle) * reach;
+          if (y < 0.5 && z > 0.3) continue;
+          tuft(Math.sin(angle) * reach, y + (z > 0.5 ? 0.17 : 0), z - 0.18, 0.14, i % 2 ? shade : color);
+        }
       }
       return;
 

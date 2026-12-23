@@ -162,7 +162,7 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(ball(0.4, 8), color, { size: [1, 0.35, 1.2] });
       break;
     case 'pizza':
-      put(cone(1.05, 1.9, 3), '#ffd36b', { turn: [90, 60, 0], size: [1, 1, 0.16] });
+      put(cone(1.05, 1.9, 3), '#ffd36b', { turn: [90, 0, 0], size: [1, 1, 0.16] });
       put(pill(0.22, 1.5, 8), '#c98238', { at: [0, 0, -0.95], turn: [0, 0, 90] });
       for (const [x, z] of [[-0.3, -0.45], [0.35, -0.3], [0, 0.35]]) put(ball(0.24, 8), '#e2402e', { at: [x, 0.16, z], size: [1, 0.4, 1] });
       break;

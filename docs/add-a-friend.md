@@ -1,0 +1,156 @@
+# Turn a friend into a brawler
+
+One small file is one brawler. The game does the rest: the 3D character, the picture, the card, the bots who can play it.
+
+> This page and all files here are public. Use a nickname instead of a full name, and ask your friend first.
+
+## The easy way: ask Claude
+
+Open this project in Claude, copy this, and fill it in:
+
+```
+Add my friend as a brawler.
+
+Nickname:
+What they look like:       (hair, glasses, beard, hat, favorite clothes)
+What they always say:
+What they hold:            (guitar, pan, phone, football...)
+Attack:                    (what do they shoot, throw or hit with?)
+Super:                     (their crazy special power)
+Strong and slow, or weak and fast?
+```
+
+You don't have to fill in everything. Claude makes something up for the rest, and you can change it later.
+
+## Do it yourself
+
+You can do all of this on github.com. You don't have to install anything.
+
+1. Open [`shared/brawlers/_template.ts`](../shared/brawlers/_template.ts) and copy everything in it.
+2. Go back to the [`shared/brawlers`](../shared/brawlers) folder. Press **Add file**, then **Create new file**. Call it something like `dani.ts` and paste.
+3. Change these things first:
+
+   ```ts
+   export const dani: BrawlerDef = {   // was: template
+     id: 'dani',                       // small letters, no spaces. Never change it later
+     name: 'Dani',                     // what players see. Hebrew works too: 'דני'
+     title: 'Late again',
+   ```
+
+4. Pick a look from the pictures below, and change the attack and the super.
+5. Press **Commit changes**.
+6. Now put your friend on the list. Open [`shared/brawlers/index.ts`](../shared/brawlers/index.ts), press the pencil, and add two things:
+
+   ```ts
+   import { dani } from './dani.ts';
+
+   export const BRAWLERS: BrawlerDef[] = [boomer, zippy, bruno, pepper, scout, luna, gizmo, dani];
+   ```
+
+7. Press **Commit changes** again.
+
+GitHub now checks your brawler. Open the **Actions** tab to watch. A green check mark means that everything is fine: the website and the app get the new brawler by themselves in a few minutes. A red cross means that something is wrong. Click it, and it says what to fix, for example *"the name is too long"*. Until then everybody keeps playing the old version.
+
+## Attacks and supers
+
+Every attack and every super has a `kind`. You can use any kind for both.
+
+| `kind` | What it does | Made for | Look at |
+| --- | --- | --- | --- |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `boomer.ts`, `scout.ts`, `luna.ts`, `gizmo.ts` |
+| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `pepper.ts` |
+| `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `bruno.ts` |
+| `dash` | Runs or jumps into enemies | The one who is always late | `zippy.ts`, `bruno.ts` |
+| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `luna.ts` |
+| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `gizmo.ts` |
+
+Add `effects` to make it special:
+
+```ts
+effects: {
+  slow: { percent: 40, seconds: 2 },   // they walk slower
+  stun: 0.6,                           // they can't do anything
+  burn: { damage: 600, seconds: 3 },   // hurts for a while
+  knockback: 2,                        // pushes them away. -2 pulls them in
+  lifesteal: 0.5,                      // you get half of the damage as health
+}
+```
+
+[`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
+
+## Numbers that feel right
+
+| | Weak | Normal | Strong |
+| --- | --- | --- | --- |
+| Health `hp` | 4000 | 5000 | 8000 |
+| Damage of one full attack | 1000 | 1400 | 2000 |
+| `range` | 3 (fists), 5 | 7 to 8 | 10 (sniper) |
+| Bullet `speed` | 8 | 11 | 16 |
+| `reload` in seconds | 2.2 | 1.6 | 1 |
+| `charge` of the super | 9000 | 6000 | 4500 |
+
+A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends.
+
+## All looks
+
+Copy the name under the picture. Colors are written like `'#ff8800'`: search for "color picker" to find yours.
+
+### Hair
+`hair: { style: 'curly', color: '#3b2417' }`
+
+![Hair styles](looks/hair.jpg)
+
+### Hats
+`hat: { style: 'cap', color: '#e5484d', accent: '#ffffff' }`
+
+![Hats](looks/hat.jpg)
+
+### Glasses
+`glasses: { style: 'round', color: '#222222' }`
+
+![Glasses](looks/glasses.jpg)
+
+### Beards
+`beard: { style: 'stubble' }`
+
+![Beards](looks/beard.jpg)
+
+### Faces
+`face: 'happy'`
+
+![Faces](looks/face.jpg)
+
+### Shirts
+`shirt: { style: 'jersey', color: '#2f7bff', accent: '#ffffff', text: '10' }`
+
+![Shirts](looks/shirt.jpg)
+
+### Pants
+`pants: { style: 'shorts', color: '#ffffff' }`
+
+![Pants](looks/pants.jpg)
+
+### Things to hold
+`item: { style: 'guitar', color: '#c8502b' }`
+
+![Things to hold](looks/item.jpg)
+
+### Extras
+`extras: ['backpack', 'freckles'], extrasColor: '#e5484d'`
+
+![Extras](looks/extras.jpg)
+
+### Things that fly
+`look: { shape: 'pizza', color: '#ffb347' }` inside the attack
+
+![Things that fly](looks/shots.jpg)
+
+Tall or short, thin or big: `height: 1.15` is tall, `0.85` is short. `width: 1.3` is big, `0.85` is thin.
+
+## See it before everybody else does
+
+This needs the game on your computer, see the [first page](../README.md#play-on-your-computer).
+
+- `http://localhost:3000/gallery.html?id=dani` shows your friend from all sides.
+- `http://localhost:3000/looks.html` shows all the looks from above.
+- `npm test` does the same check as GitHub.

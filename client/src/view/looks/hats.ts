@@ -19,9 +19,9 @@ export function buildHat(hat: NonNullable<Look['hat']>, bulk: number, put: Put):
       const front = hat.style === 'cap' ? 1 : -1;
       dome(1.17, 0.26);
       put(ring(R * 1.15, 0.022, 360, 28), darker(color, 0.2), { at: [0, R * 0.32, 0], turn: [90, 0, 0] });
-      put(tube(0.23, 0.23, 0.032, 20), hat.accent ?? color, { at: [0, R * 0.36, front * R * 1.12], size: [1.02, 1, 0.95], turn: [front * 9, 0, 0] });
+      put(tube(0.24, 0.24, 0.032, 20), hat.accent ?? color, { at: [0, R * 0.36, front * R * 1.2], size: [1.02, 1, 1], turn: [front * 9, 0, 0] });
       put(ball(0.035, 8), accent, { at: [0, R * 1.17, 0], size: [1, 0.6, 1] });
-      if (front > 0) put(ball(0.075, 10), accent, { at: [0, R * 0.72, R * 0.98], size: [1, 0.85, 0.3], turn: [-32, 0, 0] });
+      if (front > 0 && hat.accent) put(ball(0.075, 10), accent, { at: [0, R * 0.72, R * 0.98], size: [1, 0.85, 0.3], turn: [-32, 0, 0] });
       return;
     }
     case 'beanie':
