@@ -13,7 +13,7 @@ export const yotkay: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Barbecue Smoke',
-    description: 'Poison smoke that hangs in the air. It hurts again and again until you get out of it.',
+    description: 'Thick grey smoke that hangs in the air. It hurts again and again until you get out of it.',
     damage: 500,
     bullets: 3,
     spread: 36,
@@ -22,8 +22,8 @@ export const yotkay: BrawlerDef = {
     size: 0.4,
     pierce: true,
     cloud: { size: 1.15, stays: 0.6, every: 0.4 },
-    effects: { burn: { damage: 260, seconds: 1.5, poison: true } },
-    look: { shape: 'cloud', color: '#d3e36b' },
+    effects: { burn: { damage: 260, seconds: 1.5, smoke: true } },
+    look: { shape: 'cloud', color: '#a7adb7' },
   },
   super: {
     kind: 'buff',
@@ -68,7 +68,7 @@ export const yotkay: BrawlerDef = {
   hebrew: {
     name: 'יותקיי',
     title: 'רגע, מה עשיתי עכשיו?',
-    attack: { name: 'עשן של מנגל', description: 'עשן רעיל שנשאר באוויר, ומוריד חיים שוב ושוב לכל מי שלא יוצא ממנו.' },
+    attack: { name: 'עשן של מנגל', description: 'עשן אפור וסמיך שנשאר באוויר, ומוריד חיים שוב ושוב לכל מי שלא יוצא ממנו.' },
     super: { name: 'קורקינט', description: 'נוסע בקורקינט בתוך ענן עשן, ממש מהר, ודורס את כל מי שבדרך.', shout: 'עוד אחד נגנב!' },
   },
 };

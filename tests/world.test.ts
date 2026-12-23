@@ -480,6 +480,7 @@ describe('a cloud', () => {
     world.command(me, attack(0));
     run(world, 0.5);
     expect(foe.burn?.poison).toBe(true);
+    expect(foe.burn?.smoke).toBeUndefined();
     const inside = foe.maxHp - foe.hp;
     foe.y = me.y + 3;
     run(world, 2);

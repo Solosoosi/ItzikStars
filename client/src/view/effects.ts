@@ -419,6 +419,11 @@ export class Effects {
     this.particles.emit({ shape: Shape.Bubble, x: x + between(-0.32, 0.32), y: y + between(-0.15, 0.15), z: between(0.3, 0.9), size: between(0.07, 0.15), color: any(['#8fe03a', '#c4f06a', '#5fb82a']), life: between(0.4, 0.7), dz: between(0.8, 1.6), dx: between(-0.3, 0.3) });
   }
 
+  /** Small grey puffs that come out of somebody who stood in smoke. */
+  cough(x: number, y: number): void {
+    this.particles.emit({ shape: Shape.Puff, x: x + between(-0.3, 0.3), y: y + between(-0.15, 0.15), z: between(0.4, 0.95), size: between(0.09, 0.15), grow: 0.26, color: any(['#a7adb7', '#c3c8cf', '#8b919c']), alpha: 0.75, life: between(0.4, 0.7), dz: between(0.7, 1.3), dx: between(-0.3, 0.3) });
+  }
+
   confetti(x: number, y: number, count = 46): void {
     for (let i = 0; i < count; i++) {
       const turn = Math.random() * Math.PI * 2;

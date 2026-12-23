@@ -14,8 +14,8 @@ export interface HitEffects {
   slow?: { percent: number; seconds: number };
   /** They cannot move or attack for this many seconds. */
   stun?: number;
-  /** Extra damage spread over a few seconds. `damage` is the total. With `poison` it bubbles green instead of burning. */
-  burn?: { damage: number; seconds: number; poison?: boolean };
+  /** Extra damage spread over a few seconds. `damage` is the total. With `poison` it bubbles green instead of burning, with `smoke` it is grey. */
+  burn?: { damage: number; seconds: number; poison?: boolean; smoke?: boolean };
   /** Pushes them away by this many tiles. A minus number pulls them in. */
   knockback?: number;
   /** Heals you by this share of the damage. `0.5` is half. */

@@ -16,7 +16,7 @@ export const asif: BrawlerDef = {
     name: 'What Is in the Pouch?',
     description: 'Throws whatever is in the pouch, very fast. Six things fit in, and nobody knows which.',
     cooldown: 0.24,
-    damage: 760,
+    damage: 680,
     range: 5.8,
     speed: 11.5,
     size: 0.27,

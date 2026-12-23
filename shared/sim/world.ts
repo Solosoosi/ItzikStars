@@ -644,7 +644,7 @@ export class World {
     if (effects.stun && through > 0) this.stun(target, effects.stun * through);
     if (effects.burn) {
       const hits = Math.max(1, Math.round(ticks(effects.burn.seconds) / PULSE));
-      target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by, poison: effects.burn.poison };
+      target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by, poison: effects.burn.poison, smoke: effects.burn.smoke };
     }
     if (effects.knockback && through > 0) this.push(target, dx, dy, effects.knockback * through);
   }
