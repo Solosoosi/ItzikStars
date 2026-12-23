@@ -1,0 +1,117 @@
+// Tries the website in WebKit, the browser engine of every iPhone, with the screen of an iPhone.
+// Not a real Safari, but it needs no Mac, so it can always run.
+//   node tools/try-safari.mjs folder-for-pictures
+// Uses the website in `dist` (made with `npm run build`). Needs playwright-core and its WebKit.
+// GitHub runs this by itself, see .github/workflows/try-safari.yml
+
+import { mkdirSync } from 'node:fs';
+import * as playwright from 'playwright-core';
+import { createGameServer } from '../server/app.ts';
+import { serveFiles } from '../server/files.ts';
+
+const folder = process.argv[2];
+const engine = process.env.ENGINE || 'webkit';
+const PORT = 3057;
+const SITE = `http://localhost:${PORT}/`;
+let failures = 0;
+
+function check(what, ok, seen = '') {
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${seen === '' ? '' : `  (${String(seen)})`}`);
+}
+
+const until = (page, code, seconds) =>
+  page.waitForFunction(code, undefined, { timeout: seconds * 1000, polling: 200 }).then(
+    () => true,
+    () => false,
+  );
+
+/** Buttons that stick out of the part of the page you can see. */
+const outside = () =>
+  [...document.querySelectorAll('.screen button, .screen input, .hud > button')]
+    .filter((n) => {
+      const b = n.getBoundingClientRect();
+      return b.width && !n.closest('.cards, .rules, .teams') && (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > visualViewport.height + 1);
+    })
+    .map((n) => n.className)
+    .join();
+
+/** One thumb that goes down, moves and stays, or goes up again. Several can be down at once. */
+const thumb = (page, id, kind, x, y) =>
+  page.evaluate(
+    ([id, kind, x, y]) => {
+      const at = { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: y };
+      (document.elementFromPoint(x, y) ?? document.body).dispatchEvent(new PointerEvent(`pointer${kind}`, at));
+    },
+    [id, kind, x, y],
+  );
+
+async function tour(browser, shape, phone, brawler) {
+  const context = await browser.newContext({ ...playwright.devices[phone], locale: 'en-US' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // Thumbs that a script moves cannot be caught by the page.
+  await page.addInitScript(() => {
+    Element.prototype.setPointerCapture = () => {};
+  });
+  await page.goto(SITE);
+  check(`${shape}: the game starts`, await until(page, () => document.body.dataset.ready, 90));
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: `${folder}/${shape}-1-start.png` });
+  check(`${shape}: every button is on the screen`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
+
+  await page.tap('.tools .chip.words');
+  check(`${shape}: Hebrew runs from right to left`, await until(page, () => document.documentElement.dir === 'rtl', 20));
+  check(`${shape}: every button is on the screen in Hebrew`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
+
+  await page.tap('.sign');
+  check(`${shape}: the brawlers open`, await until(page, () => document.querySelector('.cards'), 20));
+  await page.locator('.cards .card', { hasText: brawler }).first().tap();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${folder}/${shape}-2-brawlers.png` });
+  await page.tap('.brawlers > .btn');
+  await until(page, () => document.querySelector('.launch'), 20);
+
+  await page.tap('.launch .btn.ink');
+  check(`${shape}: a match starts`, await until(page, () => document.querySelector('.match'), 40));
+  await page.waitForTimeout(6000);
+  const { width: w, height: h } = page.viewportSize();
+  await thumb(page, 11, 'down', w * 0.2, h * 0.75);
+  await thumb(page, 11, 'move', w * 0.2, h * 0.75 - 45);
+  check(`${shape}: the left thumb walks`, await until(page, () => document.querySelector('.walk.held'), 10));
+  // Not on the button for the super.
+  await thumb(page, 12, 'down', w * 0.88, h * 0.62);
+  await thumb(page, 12, 'move', w * 0.88, h * 0.62 - 45);
+  check(`${shape}: the right thumb aims at the same time`, await until(page, () => document.querySelector('.walk.held') && document.querySelector('.attack.held'), 10));
+  await page.screenshot({ path: `${folder}/${shape}-3-aim.png` });
+  await thumb(page, 12, 'up', w * 0.88, h * 0.62 - 45);
+  await page.waitForTimeout(2500);
+  await thumb(page, 11, 'up', w * 0.2, h * 0.75 - 45);
+  await page.screenshot({ path: `${folder}/${shape}-4-match.png` });
+  check(`${shape}: there is one button for a super and none for gadgets`, (await page.locator('.match .super').count()) === 1 && (await page.locator('.match .gadget').count()) === 0);
+
+  await page.tap('.exit');
+  check(`${shape}: leaving asks first`, await until(page, () => document.querySelector('.window .btn.red'), 20));
+  await page.tap('.window .btn.red');
+  check(`${shape}: back home`, await until(page, () => document.querySelector('.home'), 30));
+  check(`${shape}: nothing went wrong inside`, !errors.length, errors.join(' | '));
+  await context.close();
+}
+
+mkdirSync(folder, { recursive: true });
+const server = createGameServer(serveFiles(`${import.meta.dirname}/../dist`), {});
+await new Promise((resolve) => server.http.listen(PORT, resolve));
+const browser = await playwright[engine].launch({ executablePath: process.env.BROWSER || undefined });
+console.log('     ', engine, browser.version());
+for (const [shape, phone, brawler] of [['upright', 'iPhone 13', 'ים'], ['sideways', 'iPhone 13 landscape', 'ניצן']]) {
+  try {
+    await tour(browser, shape, phone, brawler);
+  } catch (error) {
+    check(`${shape}: the whole tour`, false, error);
+  }
+}
+await browser.close();
+await server.close();
+console.log(failures ? `\n${failures} problems` : '\nEverything works.');
+process.exit(failures ? 1 : 0);

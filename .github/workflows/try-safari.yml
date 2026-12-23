@@ -1,0 +1,43 @@
+# Opens the website in WebKit, the engine that every browser on an iPhone uses, and plays a little.
+# Unlike try-iphone.yml it needs no Mac. The pictures are under "Artifacts" and small ones in the log.
+name: Try the website in the engine of the iPhone
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - client/**
+      - tools/try-safari.mjs
+      - .github/workflows/try-safari.yml
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: WebKit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright-core@1.63.0
+      - run: npx playwright-core install --with-deps webkit
+      - name: Play
+        run: xvfb-run -a node tools/try-safari.mjs pictures
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          for file in pictures/*.png; do
+            [ -f "$file" ] || continue
+            convert "$file" -resize 900x900 -quality 50 small.jpg
+            echo "PICTURE $(basename "$file" .png) $(base64 -w0 small.jpg)"
+          done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pictures
+          path: pictures
