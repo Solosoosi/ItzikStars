@@ -94,7 +94,7 @@ Too many brawlers who shoot the same way are boring. These make a shot special. 
 splits: { count: 6, damage: 340, range: 2.4, speed: 10, look: { shape: 'snowball', color: '#f2f8ff' } }, // bursts into a circle where it ends. 2 go left and right
 returns: true,                                               // flies back into the hand, and only then it reloads
 leaps: { times: 1, within: 4 },                              // goes on to the next enemy after a hit
-skips: { times: 3, splash: 0.6, grows: 0.3 },                // bounces along the floor, with a bigger splash each time
+skips: { times: 3, splash: 0.6, grows: 0.3 },                // bounces along the floor, with a bigger splash each time. With `pierce` it goes on through enemies
 sticks: { radius: 0.3, seconds: 4, most: 6, burns: { damage: 280, seconds: 2 }, color: '#ff7a1f' }, // stays in the ground after a miss, and burns whoever steps on it
 meets: true,                                                 // several bullets spread out wide and come back together at one point
 ```

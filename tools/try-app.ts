@@ -232,7 +232,14 @@ try {
   await pause(1);
   picture('5-room');
   await tap('.lobby .btn', 'Invite');
-  await pause(3);
+  // Going back before the window of the phone is there would leave the room instead.
+  let invited = false;
+  for (let i = 0; i < 20 * SLOW && !invited; i++) {
+    await pause(1);
+    invited = !inFront();
+  }
+  check('the phone asks who to invite', invited);
+  await pause(2);
   picture('6-invite');
   adb('shell', 'input', 'keyevent', 'BACK');
   await pause(1);

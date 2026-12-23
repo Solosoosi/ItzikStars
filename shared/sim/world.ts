@@ -920,7 +920,9 @@ export class World {
         const inTheWay = [...this.enemiesOf(b.owner.team)].some((o) => !b.hit.has(o.id) && distanceToSegment(o.x, o.y, fromX, fromY, b.x, b.y) <= o.radius + size);
         if (!inTheWay) continue;
         this.splat(b, b.x, b.y, hops);
-        return this.end(b, b.x, b.y, true);
+        if (!b.spec.pierce) return this.end(b, b.x, b.y, true);
+        this.events.push({ t: 'splat', id: b.id, x: round(b.x), y: round(b.y) });
+        continue;
       }
 
       if (this.touch(b, fromX, fromY, size, travel) && !b.spec.pierce) {

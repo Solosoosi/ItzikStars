@@ -142,7 +142,7 @@ export interface Bullet {
   leaps?: { times: number; within: number };
   /**
    * Bounces along the floor so many `times`. Every time it touches the floor, or somebody, it splashes:
-   * first `splash` tiles wide, and `grows` tiles more each time.
+   * first `splash` tiles wide, and `grows` tiles more each time. With `pierce` it does not stop at somebody.
    */
   skips?: { times: number; splash: number; grows: number };
   /** When it hits nobody it stays in the ground, but only the last `most` of them. Goes with a pool that `burns`. */

@@ -165,6 +165,12 @@ export class Flights {
     return b.spec;
   }
 
+  /** Splashes on somebody and flies on. */
+  splat(id: number, x: number, y: number): void {
+    const b = this.bullets.get(id);
+    if (b) this.onSplash(x, y, splashOf(b.spec, skipsDone(b)), b.look.color);
+  }
+
   throw(event: Lob, spec: ThrowAbility, tint: string): void {
     this.lobs.push({
       spec,

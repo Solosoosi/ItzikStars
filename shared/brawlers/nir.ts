@@ -13,11 +13,12 @@ export const nir: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Kholodets',
-    description: 'A big jelly that bounces three times, with a bigger splash each time. Sticky and slow!',
-    damage: 920,
+    description: 'A big jelly that bounces right through enemies, with a bigger splash each time. Sticky!',
+    damage: 850,
     range: 6.3,
     speed: 9.5,
     size: 0.38,
+    pierce: true,
     skips: { times: 3, splash: 0.6, grows: 0.3 },
     effects: { slow: { percent: 25, seconds: 1 } },
     look: { shape: 'jelly', color: '#f0b340' },
@@ -105,7 +106,7 @@ export const nir: BrawlerDef = {
   hebrew: {
     name: 'ניר',
     title: 'מלך העינדורניקים',
-    attack: { name: 'חלדייץ', description: "ג'לי בשר שקופץ שלוש פעמים, וכל פעם משפריץ יותר רחוק. כל כך דביק שהולכים לאט." },
+    attack: { name: 'חלדייץ', description: "ג'לי בשר דביק שקופץ דרך כל האויבים בדרך, וכל פעם משפריץ יותר רחוק." },
     super: { name: 'שני עינדורניקים!', description: "שניים בוקעים מהאדמה, רצים אחרי יריבים וזורקים עליהם ג'לי." },
   },
 };

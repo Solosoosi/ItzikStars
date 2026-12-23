@@ -156,6 +156,29 @@ describe('shooting', () => {
     expect(foe.hp).toBe(foe.maxHp - 1000);
   });
 
+  test('something bouncy that pierces goes through somebody, hurts them once, and flies on to the end', () => {
+    const skips = { times: 3, splash: 0.5, grows: 0.5 };
+    const flight = (pierce: boolean) => {
+      const { world, me, foe } = duel(['............', '.1.2........', '............'], { attack: shot({ range: 6, skips, pierce }) });
+      const seen: string[] = [];
+      let farthest = 0;
+      world.command(me, attack(0));
+      run(world, 1.2, () => {
+        for (const b of world.bullets) farthest = Math.max(farthest, b.x - me.x);
+        for (const event of world.events) if (event.t === 'splat' || event.t === 'gone') seen.push(event.t);
+        world.events = [];
+      });
+      expect(foe.hp).toBe(foe.maxHp - 1000);
+      return { seen, farthest };
+    };
+    const through = flight(true);
+    expect(through.seen).toEqual(['splat']);
+    expect(through.farthest).toBeGreaterThan(5.5);
+    const stopped = flight(false);
+    expect(stopped.seen).toEqual(['gone']);
+    expect(stopped.farthest).toBeLessThan(2.5);
+  });
+
   test('clothes fly far apart and all arrive at the chosen spot', () => {
     const { world, me, foe } = duel(['............', '............', '............', '.1....2.....', '............', '............', '............'], { attack: shot({ bullets: 3, spread: 110, meets: true, damage: 300 }) });
     world.command(me, press({ fire: { slot: 0, angle: 0, distance: 5 } }));

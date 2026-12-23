@@ -701,6 +701,9 @@ export class Game {
         if (spec) effects.splash(event.x, event.y, 0.1, spec.look.color);
         return;
       }
+      case 'splat':
+        this.flights.splat(event.id, event.x, event.y);
+        return;
       case 'gone': {
         const spec = this.flights.stop(event.id);
         if (!spec) return;

@@ -17,6 +17,8 @@ export type GameEvent =
   | { t: 'shot'; id: number; by: number; src: Source; x: number; y: number; a: number; bit?: 1; c?: number; r?: number }
   /** A bullet turned around here and flies back to whoever shot it. */
   | { t: 'back'; id: number; x: number; y: number }
+  /** Something bouncy splashed on somebody here and flies on. */
+  | { t: 'splat'; id: number; x: number; y: number }
   /** A bullet stopped before the end of its range. */
   | { t: 'gone'; id: number; x: number; y: number }
   /** Something was thrown and lands after `n` steps. */
