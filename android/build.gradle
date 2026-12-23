@@ -1,0 +1,56 @@
+// Builds the Android app. First `npm run build`, then `./gradlew assembleRelease` in this folder.
+// GitHub does the same after every change, see .github/workflows/android.yml
+
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def game = new groovy.json.JsonSlurper().parse(file('../package.json'))
+
+android {
+    namespace = 'io.github.solosoosi.itzikstars'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'io.github.solosoosi.itzikstars'
+        minSdk = 24
+        targetSdk = 36
+        versionName = game.version
+        // Android only accepts an update with a higher number than before, so this counts minutes.
+        versionCode = System.currentTimeMillis().intdiv(60000).intValue()
+    }
+
+    signingConfigs {
+        // Phones only accept an update that is signed with the same key as before. Everybody can
+        // see this one. That is fine for giving the app to friends. For the Play Store, make your
+        // own key and keep it secret.
+        debug {
+            storeFile = file('debug.keystore')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The game itself.
+    sourceSets.main.assets.srcDirs = ['../dist']
+
+    lint {
+        checkReleaseBuilds = false
+    }
+}
+
+tasks.named('preBuild') {
+    def page = file('../dist/index.html')
+    doFirst {
+        if (!page.exists()) throw new GradleException('The game is not built yet. Run "npm run build" first.')
+    }
+}

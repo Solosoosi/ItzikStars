@@ -1,0 +1,60 @@
+# Runs after every change on GitHub: tests the game, builds the Android app and
+# puts it on the "Releases" page of this repository, where friends can download it.
+name: Build
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Test the game
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  app:
+    name: Build the Android app
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: android
+      - run: mv android/build/outputs/apk/release/*.apk ItzikStars.apk
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ItzikStars
+          path: ItzikStars.apk
+      - name: Put it on the Releases page
+        if: github.ref_name == github.event.repository.default_branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view app >/dev/null 2>&1 || gh release create app --title "ItzikStars for Android" --notes-file docs/install-the-app.md
+          gh release upload app ItzikStars.apk --clobber

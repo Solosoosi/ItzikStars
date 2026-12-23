@@ -1,0 +1,54 @@
+# Starts the Android app on a simulated phone, plays a little and takes pictures.
+# The pictures are at the bottom of the page of each run, under "Artifacts".
+name: Try the app on a phone
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - android/**
+      - client/src/phone.ts
+      - tools/try-app.ts
+      - .github/workflows/try-app.yml
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Simulated phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run build
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: android
+      - name: Start a simulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-35;google_apis;x86_64"
+          yes | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+            -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
+      - name: Play
+        run: node tools/try-app.ts android/build/outputs/apk/release/*.apk pictures
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pictures
+          path: |
+            pictures
+            emulator.log

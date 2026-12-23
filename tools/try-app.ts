@@ -1,0 +1,181 @@
+// Tries the Android app on a phone that is connected with adb, real or simulated.
+//   node tools/try-app.ts path/to/ItzikStars.apk folder-for-pictures
+// GitHub runs this by itself, see .github/workflows/try-app.yml
+
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createGameServer, type GameServer } from '../server/app.ts';
+import { serveFiles } from '../server/files.ts';
+
+const [apk, folder] = process.argv.slice(2);
+const APP = 'io.github.solosoosi.itzikstars';
+const DEBUG_PORT = 9333;
+const SITE_PORT = 3055;
+/** This computer, as the simulated phone sees it. */
+const SITE = `http://10.0.2.2:${SITE_PORT}`;
+const adbPath = process.env.ANDROID_HOME ? `${process.env.ANDROID_HOME}/platform-tools/adb` : 'adb';
+
+const adb = (...args: string[]): string => execFileSync(adbPath, args, { maxBuffer: 1 << 28 }).toString().trim();
+const pause = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+let failures = 0;
+
+function check(what: string, ok: boolean, seen: unknown = ''): void {
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${seen === '' ? '' : `  (${String(seen)})`}`);
+}
+
+function picture(name: string): void {
+  writeFileSync(`${folder}/${name}.png`, execFileSync(adbPath, ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+}
+
+/** Runs a piece of JavaScript inside the game and returns the answer. */
+async function ask<T>(code: string): Promise<T> {
+  const pid = adb('shell', 'pidof', APP).split(' ')[0];
+  adb('forward', `tcp:${DEBUG_PORT}`, `localabstract:webview_devtools_remote_${pid}`);
+  const pages = (await (await fetch(`http://localhost:${DEBUG_PORT}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
+  const target = pages.find((p) => p.type === 'page');
+  if (!target) throw new Error('The app shows no page');
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const giveUp = setTimeout(() => reject(new Error(`No answer to: ${code}`)), 20_000);
+      socket.onerror = () => reject(new Error('Lost the line to the app'));
+      socket.onopen = () =>
+        socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: code, awaitPromise: true, returnByValue: true, userGesture: true } }));
+      socket.onmessage = (event) => {
+        const answer = JSON.parse(String(event.data)) as { id?: number; result: { result: { value: T }; exceptionDetails?: { exception?: { description?: string } } } };
+        if (answer.id !== 1) return;
+        clearTimeout(giveUp);
+        const problem = answer.result.exceptionDetails;
+        if (problem) reject(new Error(problem.exception?.description ?? 'Error in the page'));
+        else resolve(answer.result.result.value);
+      };
+    });
+  } finally {
+    socket.close();
+  }
+}
+
+/** Waits until something is true inside the game. */
+async function until(code: string, seconds: number): Promise<boolean> {
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    if (await ask<boolean>(`Boolean(${code})`).catch(() => false)) return true;
+    await pause(0.5);
+  }
+  return false;
+}
+
+/** Touches a button with a finger, like a person would. */
+async function tap(selector: string, text = ''): Promise<void> {
+  const [x, y] = await ask<[number, number]>(`(() => {
+    const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+    const box = all.find((n) => n.textContent.includes(${JSON.stringify(text)})).getBoundingClientRect();
+    return [(box.x + box.width / 2) * devicePixelRatio, (box.y + box.height / 2) * devicePixelRatio];
+  })()`);
+  adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
+}
+
+const ready = () => until("document.body.dataset.ready && document.querySelector('.home')", 90);
+const start = () => adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
+const stop = () => adb('shell', 'am', 'force-stop', APP);
+const inFront = () => adb('shell', 'dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').includes(APP);
+
+async function website(build: string): Promise<GameServer> {
+  const server = createGameServer(serveFiles(`${import.meta.dirname}/../dist`), { build });
+  await new Promise<void>((resolve) => server.http.listen(SITE_PORT, resolve));
+  return server;
+}
+
+mkdirSync(folder, { recursive: true });
+let site: GameServer | null = null;
+try {
+  adb('install', '-r', apk);
+  adb('logcat', '-c');
+
+  // ---------------------------------------------- the copy inside the app
+  const began = Date.now();
+  start();
+  check('the game starts', await ready(), `${((Date.now() - began) / 1000).toFixed(1)} s`);
+  await pause(2);
+  picture('1-start');
+  console.log('     ', await ask('navigator.userAgent'));
+  console.log('     ', await ask('[innerWidth, innerHeight, devicePixelRatio].join(" × ")'));
+  check('it is the copy inside the app', (await ask<string>('location.href')).includes('appassets'));
+  check('it is sideways and fills the screen', await ask<boolean>('innerWidth > innerHeight && innerWidth === screen.width && innerHeight === screen.height'), await ask('[screen.width, screen.height].join(" × ")'));
+  check('it remembers things', (await ask<string>('ItzikApp.load()')).includes('token'));
+  check('the phone draws WebGL', await ask<boolean>("document.querySelector('#view').getContext('webgl2') !== null"));
+
+  await tap('.home .btn', 'Against bots');
+  check('a match against bots starts', await until("document.querySelector('.match')", 20));
+  await pause(5);
+  // Walk with the left thumb, then attack with the right one.
+  const [w, h] = (await ask<string>('[screen.width * devicePixelRatio, screen.height * devicePixelRatio].join()')).split(',').map(Number);
+  const swipe = (x: number, y: number, dx: number, dy: number, ms: number) =>
+    adb('shell', 'input', 'swipe', ...[w * x, h * y, w * x + dx, h * y + dy, ms].map((n) => String(Math.round(n))));
+  swipe(0.13, 0.75, 0, -200, 1500);
+  swipe(0.89, 0.75, -150, -150, 500);
+  picture('2-match');
+  const frames = await ask<number>('new Promise((done) => { let n = 0; const t = performance.now(); const f = () => { n++; performance.now() - t < 3000 ? requestAnimationFrame(f) : done(Math.round(n / 3)); }; f(); })');
+  console.log(`      ${frames} pictures per second (simulated phones are slow)`);
+  adb('shell', 'input', 'keyevent', 'BACK');
+  check('back asks before leaving a match', await until("document.querySelector('.window')?.textContent.includes('Leave the match?')", 5));
+  picture('3-back');
+  await tap('.window .btn', 'Leave');
+  check('leaving works', await until("document.querySelector('.home')", 5));
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await pause(2);
+  check('back on the start page leaves the app', !inFront());
+  start();
+  check('it is still there afterwards', await until("document.querySelector('.home')", 10));
+
+  // ------------------------------------------------------------- typing
+  await tap('.home .your-name');
+  await pause(2);
+  picture('4-typing');
+  adb('shell', 'input', 'text', 'Dana');
+  adb('shell', 'input', 'keyevent', 'ENTER');
+  check('a name can be typed', await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 5));
+
+  // -------------------------------------------- the website and playing online
+  site = await website('newer');
+  await ask(`ItzikApp.save(JSON.stringify({ ...JSON.parse(ItzikApp.load()), server: '${SITE}' }))`);
+  stop();
+  start();
+  check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));
+  await pause(1);
+  check('the website knows the name too', (await ask<string>("document.querySelector('.your-name').value")) === 'Dana');
+  await tap('.home .btn', 'Play with friends');
+  await pause(1);
+  await tap('.window .btn', 'Make a room');
+  check('a room opens', await until("document.querySelector('.lobby')", 15), await ask("document.querySelector('.room-code')?.textContent"));
+  await pause(1);
+  picture('5-room');
+  await tap('.lobby .btn', 'Invite');
+  await pause(3);
+  picture('6-invite');
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await pause(1);
+  check('after the invite the room is still there', inFront() && (await until("document.querySelector('.lobby')", 5)));
+
+  // ---------------------------------------------------- without the website
+  await site.close();
+  site = null;
+  stop();
+  start();
+  check('without the website the copy in the app opens', await until("location.href.includes('appassets') && location.search === '?failed' && document.querySelector('.home')", 90));
+  await pause(1);
+  picture('7-no-website');
+} catch (error) {
+  failures++;
+  console.log('FAIL', error);
+  picture('failed');
+} finally {
+  await site?.close();
+  const log = adb('logcat', '-d');
+  writeFileSync(`${folder}/phone.log`, log);
+  const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|ANR in|Uncaught/.test(line));
+  check('nothing crashed', crashes.length === 0, crashes.slice(0, 5).join('\n'));
+}
+console.log(failures ? `\n${failures} problems` : '\nEverything works.');
+process.exit(failures ? 1 : 0);
