@@ -6,6 +6,7 @@ import './style/menu.css';
 import './style/match.css';
 import type { ModeId } from '../../shared/modes/types.ts';
 import { App } from './app.ts';
+import { inApp } from './phone.ts';
 import { save } from './store.ts';
 import { Sound } from './sound.ts';
 import { codeFrom } from './ui/friends.ts';
@@ -18,6 +19,25 @@ const find = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 
 /** The room code at the end of an invite link, such as example.com/#1234. */
 const invite = (): string => (location.hash.length > 1 ? codeFrom(location.hash) : '');
+
+/** The back button of a phone closes windows and leaves rooms before it leaves the game. */
+function catchBackButton(app: App): void {
+  if (inApp) {
+    Object.assign(window, { goBack: () => app.back() });
+    return;
+  }
+  // Inside another page the back button is not ours.
+  if (window.top !== window) return;
+  if (history.state !== 'inside') {
+    history.replaceState('outside', '', location.pathname + location.search);
+    history.pushState('inside', '');
+  }
+  addEventListener('popstate', (e) => {
+    if (e.state !== 'outside') return;
+    if (app.back()) history.pushState('inside', '');
+    else history.back();
+  });
+}
 
 async function start(): Promise<void> {
   // Shirts and signs in the 3D world are painted with these fonts, so they have to be here first.
@@ -54,7 +74,9 @@ async function start(): Promise<void> {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  await app.begin(invite());
+  const code = invite();
+  catchBackButton(app);
+  await app.begin(code);
   addEventListener('hashchange', () => invite() && app.invited(invite()));
 
   if (import.meta.env.DEV) {

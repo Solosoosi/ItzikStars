@@ -1,11 +1,14 @@
 import type { App } from '../app.ts';
-import { cleanAddress, inApp, previewOnly } from '../net/address.ts';
+import { APP_DOWNLOAD } from '../../../shared/config.ts';
+import { cleanAddress, previewOnly } from '../net/address.ts';
+import { inApp } from '../phone.ts';
 import { save, saved } from '../store.ts';
 import type { Quality } from '../view/stage.ts';
-import { el } from './dom.ts';
+import { el, icon } from './dom.ts';
 import { button, choice, onEnter, windowBox } from './parts.ts';
 
 const touch = matchMedia('(pointer: coarse)').matches;
+const onAndroid = navigator.userAgent.includes('Android');
 
 const HELP: [string, string][] = touch
   ? [
@@ -27,13 +30,8 @@ export function settingsWindow(app: App): HTMLElement {
   });
   const keep = () => {
     const site = cleanAddress(address.value);
-    if (address.value.trim() && !site) {
-      app.toast('That does not look like a web address.', 'bad');
-      return;
-    }
-    save({ server: site });
-    address.value = site;
-    app.toast(site ? 'Saved.' : 'Uses the normal address again.', 'good');
+    if (address.value.trim() && !site) app.toast('That does not look like a web address.', 'bad');
+    else app.useWebsite(site);
   };
   onEnter(address, keep);
 
@@ -55,8 +53,11 @@ export function settingsWindow(app: App): HTMLElement {
     el('h3', { text: 'How to play' }),
     el('dl', { class: 'help' }, ...HELP.flatMap(([key, what]) => [el('dt', { text: key }), el('dd', { text: what })])),
     el('p', { class: 'tip', text: 'Bushes hide you. Stay out of trouble for three seconds and your health comes back.' }),
-    inApp &&
+    onAndroid &&
+      !inApp &&
       !previewOnly &&
+      el('a', { class: 'btn paper', attrs: { href: APP_DOWNLOAD } }, icon('download'), 'Get the Android app'),
+    inApp &&
       el(
         'div',
         { class: 'setting tall' },

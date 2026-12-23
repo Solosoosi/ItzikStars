@@ -62,6 +62,7 @@ const ICONS = {
   share: '<path d="M12 1.5 18 7.5l-2.1 2.1-2.4-2.4V15h-3V7.2L8.1 9.6 6 7.5zM4 12h4v3H7v4h10v-4h-1v-3h4v10H4z"/>',
   plus: '<path d="M9.6 3h4.8v6.6H21v4.8h-6.6V21H9.6v-6.6H3V9.6h6.6z"/>',
   minus: '<path d="M3 9.6h18v4.8H3z"/>',
+  download: '<path d="M9.5 1.8h5v8.4h5L12 17.7l-7.5-7.5h5zM3 19h18v3.2H3z"/>',
   check: '<path d="M9.5 20.2 2 12.7l3-3 4.5 4.5L19 4.7l3 3z"/>',
   swap: '<path d="M7.5 3 2 8.5 7.5 14v-3.8H20V6.8H7.5zM16.5 10v3.8H4v3.4h12.5V21l5.5-5.5z"/>',
   expand: '<path d="M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z"/>',

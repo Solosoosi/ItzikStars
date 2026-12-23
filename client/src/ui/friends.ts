@@ -2,8 +2,8 @@
 
 import { CODE_LENGTH } from '../../../shared/protocol.ts';
 import type { App } from '../app.ts';
-import { cleanAddress, inApp, previewOnly } from '../net/address.ts';
-import { save, saved } from '../store.ts';
+import { cleanAddress, previewOnly } from '../net/address.ts';
+import { saved } from '../store.ts';
 import { el } from './dom.ts';
 import { button, nameField, onEnter, windowBox } from './parts.ts';
 
@@ -90,18 +90,14 @@ export function noServerWindow(app: App): HTMLElement {
   });
   const use = () => {
     const site = cleanAddress(address.value);
-    if (!site) {
-      app.toast('That does not look like a web address.', 'bad');
-      return;
-    }
-    save({ server: site });
-    app.open(friendsWindow(app));
+    if (!site) app.toast('That does not look like a web address.', 'bad');
+    else app.useWebsite(site);
   };
   onEnter(address, use);
   return windowBox(
     app,
     'Where is your game?',
-    el('p', { text: `To play online, ${inApp ? 'the app' : 'this page'} needs the address of your game website.` }),
+    el('p', { text: 'To play online, the app needs the address of your game website.' }),
     el('div', { class: 'joining' }, address, button('Save', { icon: 'check', look: 'sun', tap: use })),
     bots,
   );

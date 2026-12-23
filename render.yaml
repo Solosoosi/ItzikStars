@@ -1,0 +1,13 @@
+# Puts the game online for free on https://render.com. README.md explains how.
+# Render reads this file by itself. Every push to GitHub updates the website.
+services:
+  - type: web
+    name: itzikstars
+    runtime: node
+    plan: free
+    region: frankfurt
+    # If something is wrong with a new brawler, this stops and the old version stays online.
+    buildCommand: npm ci --include=dev && npm run typecheck && npx vitest run tests/content.test.ts && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit

@@ -22,9 +22,17 @@ const TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
   '.txt': 'text/plain; charset=utf-8',
 };
-const SQUEEZABLE = new Set(['.html', '.js', '.css', '.json', '.webmanifest', '.svg', '.txt']);
+const SQUEEZABLE = new Set(['.js', '.css', '.json', '.webmanifest', '.svg', '.txt']);
 
 const compress = promisify(gzip);
+
+/** Chat apps only show the picture of a link when its address is complete, and only the server knows it. */
+function withFullAddress(html: string, req: IncomingMessage): string {
+  const host = req.headers.host ?? '';
+  if (!/^[\w.-]+(:\d+)?$/.test(host)) return html;
+  const scheme = String(req.headers['x-forwarded-proto'] ?? '').startsWith('https') ? 'https' : 'http';
+  return html.replace('content="./cover.jpg"', `content="${scheme}://${host}/cover.jpg"`);
+}
 
 interface CachedFile {
   body: Buffer;
@@ -92,9 +100,13 @@ export function serveFiles(folder: string): (req: IncomingMessage, res: ServerRe
       res.writeHead(304, headers).end();
       return;
     }
-    const zipped = file.zipped && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) ? file.zipped : null;
-    if (zipped) headers['content-encoding'] = 'gzip';
-    const body = zipped ?? file.body;
+    let { body } = file;
+    if (extname(path) === '.html') {
+      body = Buffer.from(withFullAddress(body.toString('utf8'), req));
+    } else if (file.zipped && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+      headers['content-encoding'] = 'gzip';
+      body = file.zipped;
+    }
     headers['content-length'] = String(body.length);
     res.writeHead(200, headers).end(req.method === 'HEAD' ? undefined : body);
   };

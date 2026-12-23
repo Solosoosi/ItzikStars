@@ -182,12 +182,12 @@ export class Hub {
       }
       case 'join': {
         const room = this.rooms.get(message.code);
+        if (room && room === session.room) return;
         if (!room || room.kind !== 'friends') {
           if (++session.wrongCodes > MAX_WRONG_CODES) socket?.close(4008, 'too many wrong codes');
           return fail(socket, 'no-room');
         }
         session.wrongCodes = 0;
-        if (room === session.room) return;
         if (room.full) return fail(socket, 'room-full');
         this.enterRoom(session, room);
         return;

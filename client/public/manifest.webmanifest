@@ -1,0 +1,18 @@
+{
+  "name": "ItzikStars",
+  "short_name": "ItzikStars",
+  "description": "Fast 3D battles in small arenas. Play with your friends or against bots.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#1b1430",
+  "theme_color": "#1b1430",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-round.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

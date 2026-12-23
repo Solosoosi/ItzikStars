@@ -4,6 +4,7 @@ import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import { MODES } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { BotSetting } from '../../shared/protocol.ts';
+import { phone } from './phone.ts';
 import type { Quality } from './view/stage.ts';
 
 export interface Saved {
@@ -16,7 +17,7 @@ export interface Saved {
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
   quality: Quality;
-  /** Address of the game server. Empty means: the website this page came from. */
+  /** In the app: the address of the game website, if it is not the usual one. */
   server: string;
 }
 
@@ -39,7 +40,7 @@ function load(): Saved {
     server: '',
   };
   try {
-    const known = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>;
+    const known = JSON.parse((phone ? phone.load() : localStorage.getItem(KEY)) || '{}') as Partial<Saved>;
     const saved = { ...fresh, ...known };
     // A brawler or mode may have been removed since the last visit.
     if (!findBrawler(saved.brawler)) saved.brawler = fresh.brawler;
@@ -57,8 +58,12 @@ export function save(change: Partial<Saved>): void {
   Object.assign(saved, change);
   try {
     // Another tab may have changed something in the meantime, but this tab's choice wins.
-    localStorage.setItem(KEY, JSON.stringify(saved));
+    if (phone) phone.save(JSON.stringify(saved));
+    else localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {
     // Nothing to do: it stays for this visit only.
   }
 }
+
+// Keep a new token right away. With another one after a reload, the server would take you for somebody else.
+save({});

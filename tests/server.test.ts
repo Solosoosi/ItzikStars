@@ -174,10 +174,27 @@ describe('playing with friends', () => {
     expect(bigger.room.setup.size).toBe(2);
   });
 
+  test('codes are four digits, easy to say and to type', async () => {
+    const { code } = await together();
+    expect(code).toMatch(/^\d{4}$/);
+  });
+
   test('a wrong code gives a clear answer', async () => {
     const dana = await connect('Dana');
-    dana.send({ t: 'join', code: 'ZZZZ' });
+    dana.send({ t: 'join', code: '0000' });
     expect((await dana.wait('error')).code).toBe('no-room');
+  });
+
+  test('coming back when the room is long gone leads to the start page', async () => {
+    const dana = await connect('Dana');
+    // Right after the welcome, so the page does not keep waiting for a room.
+    expect(dana.inbox.map((m) => m.t).slice(0, 2)).toEqual(['welcome', 'left']);
+    dana.send({ t: 'create' });
+    await dana.wait('room');
+    dana.socket.terminate();
+    const back = await connect('Dana');
+    await back.wait('room');
+    expect(back.last('left')).toBeUndefined();
   });
 });
 
@@ -213,6 +230,15 @@ describe('bad visitors', () => {
     expect(dana.closed).toBe(4008);
   });
 
+  test('nobody can try out all the codes', async () => {
+    const dana = await connect('Dana');
+    for (let i = 0; i < 40 && !dana.closed; i++) {
+      dana.send({ t: 'join', code: String(1000 + i) });
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(dana.closed).toBe(4008);
+  });
+
   test('an outdated app is told so', async () => {
     const socket = new WebSocket(`ws://localhost:${port}/ws`);
     const friend = new Friend(socket);
@@ -238,18 +264,34 @@ describe('the website', () => {
     expect(await answer.json()).toEqual({ ok: true, players: 0, rooms: 0 });
   });
 
+  test('open pages learn when there is a new version', async () => {
+    const newer = createGameServer((_req, res) => res.end('page'), { build: 'abc123' });
+    await new Promise<void>((resolve) => newer.http.listen(0, resolve));
+    const before = port;
+    port = (newer.http.address() as AddressInfo).port;
+    try {
+      const dana = await connect('Dana');
+      expect(dana.last('welcome')?.build).toBe('abc123');
+      dana.socket.terminate();
+    } finally {
+      port = before;
+      await newer.close();
+    }
+  });
+
   test('files are served, and nothing outside the folder', async () => {
     const root = await mkdtemp(join(tmpdir(), 'itzik-'));
     await mkdir(join(root, 'site', 'assets'), { recursive: true });
     await writeFile(join(root, 'secret.txt'), 'secret');
-    await writeFile(join(root, 'site', 'index.html'), '<h1>hi</h1>');
+    await writeFile(join(root, 'site', 'index.html'), '<h1>hi</h1><meta property="og:image" content="./cover.jpg" />');
     await writeFile(join(root, 'site', 'assets', 'app.js'), 'x'.repeat(5000));
     const site = createGameServer(serveFiles(join(root, 'site')));
     await new Promise<void>((resolve) => site.http.listen(0, resolve));
     const at = `http://localhost:${(site.http.address() as AddressInfo).port}`;
     try {
-      const home = await fetch(at);
-      expect(await home.text()).toBe('<h1>hi</h1>');
+      const home = await fetch(at, { headers: { 'x-forwarded-proto': 'https' } });
+      // Chat apps need the full address of the cover picture.
+      expect(await home.text()).toBe(`<h1>hi</h1><meta property="og:image" content="${at.replace('http', 'https')}/cover.jpg" />`);
       expect(home.headers.get('cache-control')).toBe('no-cache');
       const script = await fetch(`${at}/assets/app.js`);
       expect(await script.text()).toHaveLength(5000);

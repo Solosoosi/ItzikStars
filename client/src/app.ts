@@ -8,10 +8,11 @@ import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
 import { Game } from './game/game.ts';
-import { inApp, inviteLink, socketAddress, website } from './net/address.ts';
+import { inviteLink, socketAddress, versionAt, website } from './net/address.ts';
 import { type Link, type LinkState, OnlineLink, SoloLink } from './net/link.ts';
 import { reloadFor, rememberedRoom, rememberRoom } from './net/seat.ts';
 import { claimToken } from './net/token.ts';
+import { inApp, packed, phone, websiteFailed } from './phone.ts';
 import type { Sound, SoundName } from './sound.ts';
 import { save, saved } from './store.ts';
 import { brawlersScreen } from './ui/brawlers.ts';
@@ -47,8 +48,10 @@ const PROBLEMS: Record<ErrorCode, string> = {
 /** How long you see the winners dance before the results open. */
 const DANCE = 2600;
 
-/** Set by the build. Tells an old page that the website has been updated. */
+/** Which version of the game this is. Set by the build, empty while making the game. */
 const BUILD = (import.meta.env.VITE_BUILD as string | undefined) ?? '';
+/** Seconds between two attempts to ask a sleeping website for its version. */
+const ASK_AGAIN = 5;
 
 export interface AppOptions {
   root: HTMLElement;
@@ -87,6 +90,8 @@ export class App {
   /** A finger is on the screen, so the buttons must stay where they are. */
   private pressing = false;
   private stale = false;
+  /** The version on the website, when it is not the one that is running here. */
+  private newBuild: string | null = null;
 
   constructor(options: AppOptions) {
     const { root } = options;
@@ -112,8 +117,12 @@ export class App {
   /** Called once at the start, with the room code of an invite link if there was one. */
   async begin(invite: string): Promise<void> {
     this.token = await claimToken();
+    if (websiteFailed) this.toast('Could not reach the game website.', 'bad');
+    else void this.lookForNewer();
     const mine = rememberedRoom();
     if (mine && (!invite || invite === mine)) this.joinRoom(mine);
+    // The app opens the website like this when you were just about to play in a room.
+    else if (invite && inApp) this.joinRoom(invite);
     else if (invite) this.invited(invite);
   }
 
@@ -121,6 +130,73 @@ export class App {
   invited(code: string): void {
     if (this.place === 'match' || this.room?.code === code) return;
     this.open(friendsWindow(this, code));
+  }
+
+  /**
+   * The app brings its own copy of the game, so it opens at once and works
+   * without internet. Here it asks the website if there is a newer one, with
+   * new brawlers for example.
+   */
+  private async lookForNewer(): Promise<void> {
+    const site = website();
+    if (!packed || !site) return;
+    if (site.startsWith('http:')) {
+      // A computer on your own Wi-Fi. Browsers do not let us ask it, but we may go there.
+      this.newBuild = 'local';
+      this.switchWhenIdle();
+      return;
+    }
+    for (let tries = 0; tries < 20; tries++) {
+      const build = await versionAt(site);
+      if (build !== null) {
+        if (build && build !== BUILD) this.newBuild = build;
+        this.switchWhenIdle();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN * 1000));
+    }
+  }
+
+  /** Changes to the newer version when nobody is in the middle of something. */
+  private switchWhenIdle(): void {
+    if (!packed || !this.newBuild || this.place !== 'home' || this.windows.childElementCount) return;
+    if (this.pressing || document.activeElement instanceof HTMLInputElement) return;
+    this.newBuild = null;
+    this.toWebsite();
+  }
+
+  private toWebsite(code = ''): void {
+    phone?.open(`${website()}/${code && `#${code}`}`);
+  }
+
+  /** The app was told where the game website is. */
+  useWebsite(address: string): void {
+    save({ server: address });
+    if (website()) this.toWebsite();
+    else this.closeWindow();
+  }
+
+  /** Changes to the newer version and returns to this room. False when there is no need to. */
+  private switchInto(code: string): boolean {
+    const build = this.newBuild;
+    if (!build) return false;
+    this.newBuild = null;
+    if (packed) {
+      this.toWebsite(code);
+      return true;
+    }
+    rememberRoom(code);
+    return reloadFor(build);
+  }
+
+  /** The back button of a phone. False when there is nothing left to go back from. */
+  back(): boolean {
+    if (this.windows.childElementCount) this.closeWindow();
+    else if (this.place === 'home') return false;
+    else if (this.place === 'match') this.askToLeave();
+    else if (this.place === 'brawlers') this.leavePicker();
+    else this.leave();
+    return true;
   }
 
   frame(dt: number): void {
@@ -141,6 +217,7 @@ export class App {
     if (place !== 'match') this.endGame();
     this.paper.hidden = place === 'match';
     this.draw(changed);
+    this.switchWhenIdle();
   }
 
   leavePicker(): void {
@@ -331,9 +408,8 @@ export class App {
     if (!this.room) return;
     const url = inviteLink(this.room.code);
     const text = `Play ItzikStars with me! Room ${this.room.code}`;
-    const android = (window as { ItzikApp?: { share(text: string): void } }).ItzikApp;
-    if (android) {
-      android.share(`${text}\n${url}`);
+    if (phone) {
+      phone.share(`${text}\n${url}`);
       return;
     }
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -390,7 +466,7 @@ export class App {
   private leftRoom(): void {
     this.room = null;
     rememberRoom(null);
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
   }
 
   private lineChanged(state: LinkState): void {
@@ -419,10 +495,11 @@ export class App {
         return;
       case 'welcome':
         // The website was updated while this page was open.
-        if (BUILD && message.build && message.build !== BUILD && !inApp) reloadFor(message.build);
+        if (BUILD && message.build && message.build !== BUILD) this.newBuild = message.build;
         return;
       case 'room':
-        this.enterRoom(message.room);
+        // Everybody in a room needs the same version, or somebody may not know a new brawler.
+        if (!this.switchInto(message.room.code)) this.enterRoom(message.room);
         return;
       case 'match':
         this.startAgain = false;
@@ -462,7 +539,7 @@ export class App {
     if (known && known.members.length < room.members.length) this.sound.play('join');
     if (room.kind === 'friends' && known?.code !== room.code) {
       rememberRoom(room.code);
-      if (!inApp) history.replaceState(null, '', `#${room.code}`);
+      history.replaceState(history.state, '', `#${room.code}`);
     }
     if (this.startAgain && !room.playing) {
       this.startAgain = false;
@@ -497,8 +574,8 @@ export class App {
         windowBox(
           this,
           'Time for an update',
-          el('p', { text: inApp ? 'There is a newer version of the game. Close the app and open it again.' : 'There is a newer version of the game.' }),
-          !inApp && button('Get it', { icon: 'check', look: 'sun', tap: () => location.reload() }),
+          el('p', { text: 'There is a newer version of the game.' }),
+          button('Get it', { icon: 'check', look: 'sun', tap: () => (packed ? this.toWebsite() : location.reload()) }),
         ),
       );
       return;

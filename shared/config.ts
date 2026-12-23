@@ -1,6 +1,15 @@
 // Numbers that shape the whole game. Change them here and both the server and
 // every player's screen follow.
 
+/**
+ * The address of your game website, such as 'https://itzikstars.onrender.com'.
+ * Fill it in once the website is online. The Android app needs it to find your friends.
+ */
+export const WEBSITE = '';
+
+/** Where people get the Android app. GitHub builds it after every change. */
+export const APP_DOWNLOAD = 'https://github.com/Solosoosi/ItzikStars/releases/latest/download/ItzikStars.apk';
+
 /** Game steps per second. */
 export const TICK_RATE = 30;
 /** Length of one step in seconds. */

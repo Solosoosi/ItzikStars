@@ -145,7 +145,7 @@ export function lobbyScreen(app: App): HTMLElement {
       ),
       mine && !room.playing
         ? button('Start', { icon: 'play', look: 'sun', big: true, tap: () => app.start() })
-        : el('p', { class: 'note', attrs: { dir: 'auto' } }, note),
+        : el('p', { class: 'note' }, note),
     ),
   );
 }

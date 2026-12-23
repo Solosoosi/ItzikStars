@@ -15,10 +15,10 @@ export interface GameServer {
 export function createGameServer(pages: Pages, options: { build?: string } = {}): GameServer {
   const hub = new Hub(options);
   const http = createServer((req, res) => {
-    // Hosting services call this to see if the game is still running.
+    // Hosting services call this to see if the game is still running, and the app to see if there is a newer version.
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-      res.end(JSON.stringify({ ok: true, ...hub.stats }));
+      res.end(JSON.stringify({ ok: true, build: options.build, ...hub.stats }));
       return;
     }
     Promise.resolve(pages(req, res)).catch((error) => {

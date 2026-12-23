@@ -37,24 +37,15 @@
   gap: 0.75rem 1.2rem;
 }
 
-.screen h1,
-.screen h2,
-.screen h3,
-.screen p,
-.screen ul,
-.screen dl,
-.screen dd,
-.screen figure,
-.window h2,
-.window h3,
-.window p,
-.window dl,
-.window dd {
+:where(.screen, .window) :where(h1, h2, h3, p, ul, dl, dd, figure) {
   margin: 0;
   padding: 0;
 }
 
 .screen ul { list-style: none; }
+
+/* Hebrew names are written from right to left, but in a list they start where the others do. */
+.screen li .name { text-align: left; }
 
 .stand {
   touch-action: none;

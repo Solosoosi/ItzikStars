@@ -1,0 +1,7 @@
+.git
+.github
+android
+dist
+docs
+node_modules
+tests

@@ -1,12 +1,9 @@
 // Where the game server is.
 
+import { WEBSITE } from '../../../shared/config.ts';
+import { packed } from '../phone.ts';
 import { saved } from '../store.ts';
 
-/** True inside the Android app, where the game is packed into the app itself. */
-export const inApp = 'Capacitor' in window || location.protocol === 'capacitor:' || location.protocol === 'file:';
-
-/** Set while building: the address of your website, for the app. */
-const BUILT_IN = (import.meta.env.VITE_SERVER as string | undefined) ?? '';
 /** Set while building a page that can never reach a server, such as a preview. */
 export const previewOnly = import.meta.env.VITE_PREVIEW === '1';
 
@@ -26,12 +23,23 @@ export function cleanAddress(typed: string): string {
 /** The website of the game, such as https://example.com, or null when there is none yet. */
 export function website(): string | null {
   if (previewOnly) return null;
-  const chosen = cleanAddress(saved.server) || cleanAddress(BUILT_IN);
-  if (chosen) return chosen;
-  return inApp || !location.protocol.startsWith('http') ? null : location.origin;
+  // The website plays on the server it came from. Only the app has to be told where that is.
+  if (!packed) return location.origin;
+  return cleanAddress(saved.server) || cleanAddress(WEBSITE) || null;
 }
 
 export const socketAddress = (site: string): string => `${site.replace(/^http/, 'ws')}/ws`;
+
+/** Asks a website which version of the game it has. Null when it does not answer. */
+export async function versionAt(site: string): Promise<string | null> {
+  try {
+    const answer = await fetch(`${site}/health`, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
+    const health = (await answer.json()) as { ok?: boolean; build?: string };
+    return health.ok ? (health.build ?? '') : null;
+  } catch {
+    return null;
+  }
+}
 
 /** The link you send to friends. It opens the game and the right room. */
 export function inviteLink(code: string): string {
