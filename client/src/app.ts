@@ -594,6 +594,7 @@ export class App {
       if (gameServer()) problem = 'Could not reach the game server.';
       else if (this.hosting) problem = 'Could not connect. Is the internet on?';
       else if (this.room) problem = 'The room is closed.';
+      else if (this.link instanceof OnlineLink && this.link.blocked) problem = 'The room is there, but your networks do not let you in. Try the same Wi-Fi.';
       this.goHomeWith(t(state === 'failed' ? problem : 'You opened the game in another window.'));
       return;
     }

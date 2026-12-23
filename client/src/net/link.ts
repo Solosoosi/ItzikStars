@@ -6,7 +6,7 @@ import type { ClientMessage, ServerMessage, Setup } from '../../../shared/protoc
 import type { Wire } from '../../../shared/room/host.ts';
 import { Room } from '../../../shared/room/room.ts';
 import { socketAddress } from './address.ts';
-import { NOBODY } from './peers.ts';
+import { BLOCKED, NOBODY } from './peers.ts';
 
 export interface Link {
   send(message: ClientMessage): void;
@@ -85,6 +85,8 @@ export const socketTo = (site: string) => (): Wire => new WebSocket(socketAddres
 
 export class OnlineLink implements Link {
   ping = 0;
+  /** The other side is there, but the two networks do not let each other in. */
+  blocked = false;
   private readonly dial: () => Wire;
   private readonly patience: Patience;
   private readonly hello: () => Extract<ClientMessage, { t: 'hello' }>;
@@ -180,6 +182,7 @@ export class OnlineLink implements Link {
     socket.onclose = (event) => {
       if (this.socket !== socket || this.closed) return;
       this.socket = null;
+      this.blocked = event.code === BLOCKED;
       if (event.code === 4001) return this.setState('taken-over');
       if (event.code === NOBODY && this.patience.nobody) return this.setState('failed');
       this.tryAgain();

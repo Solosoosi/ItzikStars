@@ -79,6 +79,7 @@ export class HostLink implements Link {
         else this.look(randomCode());
         return false;
       },
+      moved: () => this.options.listener.state?.('taken-over'),
       guest: (wire) => (this.host ? this.host.connect(wire) : this.early.push(wire)),
     });
   }

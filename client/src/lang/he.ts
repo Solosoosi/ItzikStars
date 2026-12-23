@@ -60,6 +60,7 @@ export const HEBREW = {
   Stay: 'להישאר',
   'This room runs on your device. Keep the game open while you play.': 'החדר רץ על המכשיר שלכם. השאירו את המשחק פתוח.',
   'The room runs on your device. When you leave, it closes for everybody.': 'החדר רץ על המכשיר שלכם. אם תצאו, הוא ייסגר לכולם.',
+  'The room is there, but your networks do not let you in. Try the same Wi-Fi.': 'החדר קיים, אבל הרשתות שלכם לא נותנות להתחבר. נסו להיות על אותו Wi-Fi.',
   'Could not reach the other players. Try again.': 'לא הצלחנו להתחבר לשחקנים האחרים. נסו שוב.',
   'Could not connect. Is the internet on?': 'לא הצלחנו להתחבר. יש אינטרנט?',
   'Game server (only if you have one)': 'שרת משחק (רק אם יש לכם)',

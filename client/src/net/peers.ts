@@ -10,6 +10,8 @@ const POINT = (import.meta.env.VITE_MEETING_POINT as string | undefined) || MEET
 
 /** Nobody waits behind this name. */
 export const NOBODY = 4404;
+/** Somebody answered, but no way leads from one network to the other. */
+export const BLOCKED = 4405;
 
 /** Seconds between two signs of life. The meeting point forgets who is quiet for a minute. */
 const HEARTBEAT = 5;
@@ -20,12 +22,30 @@ const RETRY = [0.3, 1, 2, 4, 6];
 /** The meeting point says nothing when you come back under your own name. So silence means yes. */
 const SILENT_YES = 1200;
 
+/**
+ * The meeting point belongs to the PeerJS project and only passes on what looks like a letter of
+ * their library, and hangs up on everybody else. `type` is always 'data' and `connectionId` names
+ * the call. An offer also needs the last three, which mean nothing to us.
+ */
+interface Content {
+  type: 'data';
+  connectionId: string;
+  sdp?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+  label?: string;
+  serialization?: string;
+  reliable?: boolean;
+}
+
 interface Letter {
-  type: 'OPEN' | 'ID-TAKEN' | 'OFFER' | 'ANSWER' | 'CANDIDATE' | 'EXPIRE' | 'ERROR' | 'LEAVE' | 'HEARTBEAT';
+  type: 'OPEN' | 'ID-TAKEN' | 'ID-TAKEOVER' | 'OFFER' | 'ANSWER' | 'CANDIDATE' | 'EXPIRE' | 'ERROR' | 'LEAVE' | 'HEARTBEAT';
   src?: string;
   dst?: string;
-  payload?: { call?: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit | null };
+  payload?: Partial<Content>;
 }
+
+/** The address list ends with an empty one, which nobody needs. */
+const useful = (candidate: RTCIceCandidate | null): RTCIceCandidateInit | null => (candidate?.candidate ? candidate.toJSON() : null);
 
 const secret = (): string => crypto.getRandomValues(new Uint32Array(3)).join('-');
 
@@ -37,7 +57,7 @@ class Mailbox {
   private closed = false;
 
   /** `back` means that this name was ours before. */
-  constructor(name: string, key: string, back: boolean, on: { ready(): void; taken(): void; letter(letter: Letter): void; gone(): void }) {
+  constructor(name: string, key: string, back: boolean, on: { ready(): void; taken(): void; moved?(): void; letter(letter: Letter): void; gone(): void }) {
     this.socket = new WebSocket(`${POINT}?key=peerjs&id=${encodeURIComponent(name)}&token=${key}&version=1.5.5`);
     this.heart = window.setInterval(() => this.send({ type: 'HEARTBEAT' }), HEARTBEAT * 1000);
     let ready = false;
@@ -54,6 +74,9 @@ class Mailbox {
       else if (letter.type === 'ID-TAKEN') {
         this.close();
         on.taken();
+      } else if (letter.type === 'ID-TAKEOVER') {
+        this.close();
+        on.moved?.();
       } else on.letter(letter);
     };
     this.socket.onclose = () => {
@@ -87,10 +110,15 @@ class PeerWire implements Wire {
   private readonly timer: number;
 
   constructor() {
-    this.timer = window.setTimeout(() => this.readyState === 0 && this.end(1006), PATIENCE * 1000);
+    this.timer = window.setTimeout(() => this.readyState === 0 && this.end(this.noWay()), PATIENCE * 1000);
     this.peer.onconnectionstatechange = () => {
-      if (['failed', 'closed'].includes(this.peer.connectionState)) this.end(1006);
+      if (['failed', 'closed'].includes(this.peer.connectionState)) this.end(this.noWay());
     };
+  }
+
+  /** Why the line did not come about. */
+  private noWay(): number {
+    return this.readyState === 0 && this.peer.remoteDescription ? BLOCKED : 1006;
   }
 
   get bufferedAmount(): number {
@@ -120,7 +148,7 @@ class PeerWire implements Wire {
   }
 
   /** The other side tells us one of its addresses. */
-  candidate(candidate: RTCIceCandidateInit | null | undefined): void {
+  candidate(candidate: RTCIceCandidateInit | undefined): void {
     if (!candidate || this.readyState === 3) return;
     if (this.peer.remoteDescription) void this.peer.addIceCandidate(candidate).catch(() => {});
     else this.early.push(candidate);
@@ -147,15 +175,18 @@ export class CallingWire extends PeerWire {
 
   constructor(name: string) {
     super();
-    const call = secret();
-    const from = `guest-${call}`;
-    this.mail = new Mailbox(from, secret(), false, {
+    const connectionId = secret();
+    const write = (type: 'OFFER' | 'CANDIDATE', what: Partial<Content>) => this.mail.send({ type, dst: name, payload: { type: 'data', connectionId, ...what } });
+    this.mail = new Mailbox(`guest-${connectionId}`, secret(), false, {
       ready: () => {
-        this.peer.onicecandidate = ({ candidate }) => this.mail.send({ type: 'CANDIDATE', dst: name, payload: { call, candidate: candidate?.toJSON() ?? null } });
+        this.peer.onicecandidate = (event) => {
+          const candidate = useful(event.candidate);
+          if (candidate) write('CANDIDATE', { candidate });
+        };
         this.use(this.peer.createDataChannel('game'));
         void this.peer
           .setLocalDescription()
-          .then(() => this.mail.send({ type: 'OFFER', dst: name, payload: { call, sdp: this.peer.localDescription?.toJSON() } }))
+          .then(() => write('OFFER', { sdp: this.peer.localDescription?.toJSON(), label: connectionId, serialization: 'json', reliable: true }))
           .catch(() => this.end(1006));
       },
       taken: () => this.end(1006),
@@ -182,13 +213,16 @@ export class CallingWire extends PeerWire {
 }
 
 class AnsweringWire extends PeerWire {
-  async answer(sdp: RTCSessionDescriptionInit, send: (payload: Letter['payload'], type: 'ANSWER' | 'CANDIDATE') => void): Promise<void> {
+  async answer(sdp: RTCSessionDescriptionInit, write: (type: 'ANSWER' | 'CANDIDATE', what: Partial<Content>) => void): Promise<void> {
     this.peer.ondatachannel = ({ channel }) => this.use(channel);
-    this.peer.onicecandidate = ({ candidate }) => send({ candidate: candidate?.toJSON() ?? null }, 'CANDIDATE');
+    this.peer.onicecandidate = (event) => {
+      const candidate = useful(event.candidate);
+      if (candidate) write('CANDIDATE', { candidate });
+    };
     try {
       await this.remote(sdp);
       await this.peer.setLocalDescription();
-      send({ sdp: this.peer.localDescription?.toJSON() }, 'ANSWER');
+      write('ANSWER', { sdp: this.peer.localDescription?.toJSON() });
     } catch {
       this.end(1006);
     }
@@ -200,6 +234,8 @@ export interface DoorEvents {
   open(): void;
   /** Somebody else has this name. Return true to keep trying. */
   taken(): boolean;
+  /** Another window with our secret is here now. */
+  moved(): void;
   guest(wire: Wire): void;
 }
 
@@ -243,6 +279,11 @@ export class Door {
         this.mail = null;
         if (this.on.taken()) this.later();
       },
+      moved: () => {
+        this.mail = null;
+        this.close();
+        this.on.moved();
+      },
       gone: () => {
         this.mail = null;
         this.later();
@@ -257,8 +298,8 @@ export class Door {
   }
 
   private read({ type, src, payload }: Letter): void {
-    if (!src || !payload?.call) return;
-    const { call } = payload;
+    const call = payload?.connectionId;
+    if (!src || !call) return;
     const known = this.calls.get(call);
     if (type === 'CANDIDATE') {
       // Letters can overtake each other.
@@ -271,7 +312,7 @@ export class Door {
     // Whoever takes the wire hears about its end first. We only clean up behind them.
     setTimeout(() => this.calls.delete(call), 60_000);
     wire.onopen = () => this.on.guest(wire);
-    void wire.answer(payload.sdp, (more, kind) => this.mail?.send({ type: kind, dst: src, payload: { call, ...more } }));
+    void wire.answer(payload.sdp, (kind, what) => this.mail?.send({ type: kind, dst: src, payload: { type: 'data', connectionId: call, ...what } }));
   }
 
   /** Nobody new can come. Lines that already stand are not touched. */
