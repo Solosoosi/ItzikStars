@@ -31,7 +31,7 @@ const outside = () =>
   [...document.querySelectorAll('.screen button, .screen input, .hud > button')]
     .filter((n) => {
       const b = n.getBoundingClientRect();
-      return b.width && !n.closest('.cards, .rules, .teams') && (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > visualViewport.height + 1);
+      return b.width && !n.closest('.cards, .maps, .rules, .teams') && (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > visualViewport.height + 1);
     })
     .map((n) => n.className)
     .join();
@@ -71,7 +71,22 @@ async function tour(browser, shape, phone, brawler) {
   await page.locator('.cards .card', { hasText: brawler }).first().tap();
   await page.waitForTimeout(1500);
   await picture('2-brawlers');
-  await page.tap('.brawlers > .btn');
+  await page.tap('.brawlers .decide .btn.ink');
+  check(`${shape}: the training ground opens`, await until(page, () => document.querySelector('.hud.training'), 40));
+  await page.waitForTimeout(2500);
+  await picture('3-training');
+  await page.tap('.exit');
+  check(`${shape}: back to the brawlers without a question`, await until(page, () => document.querySelector('.brawlers'), 20));
+  await page.tap('.brawlers .decide .btn.sun');
+  await until(page, () => document.querySelector('.launch'), 20);
+
+  await page.tap('.match-card');
+  check(`${shape}: you can choose a map`, await until(page, () => document.querySelector('.matches .map-card:nth-child(2)'), 20));
+  await page.tap('.kinds button:nth-child(2)');
+  await page.tap('.map-card:nth-child(2)');
+  await picture('4-maps');
+  check(`${shape}: every button is on the screen where you choose`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
+  await page.tap('.matches > .btn');
   await until(page, () => document.querySelector('.launch'), 20);
 
   await page.tap('.launch .btn.ink');
@@ -85,11 +100,11 @@ async function tour(browser, shape, phone, brawler) {
   await thumb(page, 12, 'down', w * 0.88, h * 0.62);
   await thumb(page, 12, 'move', w * 0.88, h * 0.62 - 45);
   check(`${shape}: the right thumb aims at the same time`, await until(page, () => document.querySelector('.walk.held') && document.querySelector('.attack.held'), 10));
-  await picture('3-aim');
+  await picture('5-aim');
   await thumb(page, 12, 'up', w * 0.88, h * 0.62 - 45);
   await page.waitForTimeout(2500);
   await thumb(page, 11, 'up', w * 0.2, h * 0.75 - 45);
-  await picture('4-match');
+  await picture('6-match');
   check(`${shape}: there is one button for a super and none for gadgets`, (await page.locator('.match .super').count()) === 1 && (await page.locator('.match .gadget').count()) === 0);
 
   await page.tap('.exit');

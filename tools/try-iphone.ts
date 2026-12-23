@@ -119,7 +119,7 @@ async function warmUp(): Promise<void> {
 /** Buttons that stick out of the part of the page you can see. */
 const outside = `[...document.querySelectorAll('.screen button, .screen input, .hud > button')].filter((n) => {
   const b = n.getBoundingClientRect();
-  return b.width && !n.closest('.cards, .rules, .teams') && (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > visualViewport.height + 1);
+  return b.width && !n.closest('.cards, .maps, .rules, .teams') && (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > visualViewport.height + 1);
 }).map((n) => n.className).join()`;
 
 async function tour(shape: string): Promise<void> {
@@ -139,7 +139,7 @@ async function tour(shape: string): Promise<void> {
   check(`${shape}: the brawlers open`, await press('.sign', "document.querySelector('.cards')"));
   await pause(1.2);
   picture(`${shape}-3-brawlers`);
-  await press('.brawlers > .btn', "document.querySelector('.launch')");
+  await press('.brawlers .decide .btn.sun', "document.querySelector('.launch')");
 
   await until("document.querySelector('.launch')", 15);
   await pause(0.5);
