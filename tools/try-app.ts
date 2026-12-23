@@ -183,7 +183,11 @@ try {
       await tap('.player .your-name');
       await pause(3);
     }
-    if (!(await ask<string>("document.querySelector('.your-name').value"))) adb('shell', 'input', 'text', 'Dana');
+    // Take away what is there already, and then one letter after the other.
+    const there = (await ask<string>("document.querySelector('.your-name').value")).length;
+    if (there) adb('shell', 'input', 'keyevent', 'MOVE_END', ...Array<string>(there).fill('DEL'));
+    if (!i) adb('shell', 'input', 'text', 'Dana');
+    else for (const letter of 'Dana') adb('shell', 'input', 'text', letter);
     await pause(1);
     adb('shell', 'input', 'keyevent', 'ENTER');
     typed = await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 5);

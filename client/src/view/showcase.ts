@@ -76,9 +76,16 @@ export class Showcase {
   private spin = 0;
   /** The element on the page the brawler stands in. */
   private place: HTMLElement | null = null;
+  /** Seconds since the last picture, and the longest wait in between. */
+  private since = 0;
+  private slowest = 0;
+  /** The picture has to be drawn again right now. */
+  private stale = true;
 
   constructor(screen: Screen) {
     this.screen = screen;
+    // A new size empties the picture.
+    screen.onChange(() => (this.stale = true));
     ({ scene: this.scene, sun: this.sun } = studio());
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -95,6 +102,7 @@ export class Showcase {
   /** Puts a brawler on the stage, and after a match their team next to them. */
   show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = []): void {
     this.mood = mood;
+    this.stale = true;
     const same = friends.length === this.friends.length && friends.every((f, i) => f === this.friends[i].def);
     if (!same) {
       for (const friend of this.friends) friend.dispose();
@@ -142,6 +150,7 @@ export class Showcase {
 
   /** Shows the brawler inside this part of the page. */
   standIn(place: HTMLElement): void {
+    this.stale = true;
     this.place = place;
     let from = 0;
     let startTurn = 0;
@@ -171,7 +180,22 @@ export class Showcase {
     this.nextShow = 6;
   }
 
-  frame(dt: number): void {
+  /**
+   * Weak phones, and everybody who is typing, get fewer pictures here. A phone that is busy
+   * drawing all the time has no time left for buttons and for the keyboard.
+   */
+  private rests(seconds: number): boolean {
+    this.since += seconds;
+    this.slowest = Math.max(this.slowest, seconds);
+    const wait = document.activeElement instanceof HTMLInputElement ? 0.4 : this.slowest > 0.09 ? Math.min(0.5, this.slowest * 2) : 0;
+    return this.since < wait && !this.stale;
+  }
+
+  frame(seconds: number): void {
+    if (this.rests(seconds)) return;
+    const dt = Math.min(0.25, this.since);
+    this.since = this.slowest = 0;
+    this.stale = false;
     const { renderer, width, height } = this.screen;
     const { character, place, camera } = this;
     renderer.setClearColor(0x000000, 0);
