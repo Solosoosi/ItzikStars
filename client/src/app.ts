@@ -19,6 +19,7 @@ import { reloadFor, rememberedRoom, rememberRoom } from './net/seat.ts';
 import { claimToken } from './net/token.ts';
 import { inApp, packed, phone, websiteFailed } from './phone.ts';
 import type { Sound, SoundName } from './sound.ts';
+import { addMatch } from './stats.ts';
 import { save, saved } from './store.ts';
 import { brawlersScreen } from './ui/brawlers.ts';
 import { el } from './ui/dom.ts';
@@ -27,12 +28,13 @@ import { homeScreen } from './ui/home.ts';
 import { lobbyScreen } from './ui/lobby.ts';
 import { button, windowBox } from './ui/parts.ts';
 import { resultsScreen } from './ui/results.ts';
+import { statsScreen } from './ui/stats.ts';
 import { waitingScreen } from './ui/waiting.ts';
 import type { Portraits } from './view/portraits.ts';
 import type { Mood, Showcase } from './view/showcase.ts';
 import type { Quality, Screen } from './view/stage.ts';
 
-export type Place = 'home' | 'brawlers' | 'lobby' | 'waiting' | 'match' | 'results';
+export type Place = 'home' | 'brawlers' | 'lobby' | 'waiting' | 'match' | 'results' | 'stats';
 
 const SCREENS = {
   home: homeScreen,
@@ -40,6 +42,7 @@ const SCREENS = {
   lobby: lobbyScreen,
   waiting: waitingScreen,
   results: resultsScreen,
+  stats: statsScreen,
 };
 
 const PROBLEMS: Record<ErrorCode, Text> = {
@@ -215,6 +218,7 @@ export class App {
     else if (this.place === 'home') return false;
     else if (this.place === 'match') this.askToLeave();
     else if (this.place === 'brawlers') this.leavePicker();
+    else if (this.place === 'stats') this.go('home');
     else this.leaveRoom();
     return true;
   }
@@ -653,7 +657,10 @@ export class App {
         return;
       case 'end':
         this.results = message.results;
-        if (this.won(message.results)) save({ wins: saved.wins + 1 });
+        {
+          const won = this.won(message.results);
+          save({ wins: saved.wins + Number(won), stats: addMatch(saved.stats, message.results, won, !!findMode(message.results.mode)?.teams) });
+        }
         this.game?.finish(message.results);
         this.closeWindow();
         this.resultsTimer = window.setTimeout(() => this.go('results'), DANCE);

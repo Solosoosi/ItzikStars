@@ -27,7 +27,7 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
 - `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
 - `client/src/lang/`: Hebrew. `t('Play again')` says a text in the chosen language, `he.ts` has the Hebrew for it
-- `client/src/ui/`: menus. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
+- `client/src/ui/`: menus. `client/src/stats.ts` counts your matches on the device, for the statistics page. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
 
 The place where the room runs decides everything: the server, or the `Host` of whoever made the room. Never let a guest decide damage, positions or wins.
 

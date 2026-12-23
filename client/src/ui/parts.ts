@@ -19,6 +19,9 @@ export const MODE_COLORS: Record<ModeId, string> = { starGrab: '#9a45f5', footba
 
 export const GEAR_ICONS: Record<GearId, IconName> = { shield: 'shield', healing: 'heart', damage: 'fist', reload: 'clock', super: 'bolt', grass: 'grass', eyes: 'eye', boots: 'boot' };
 
+/** 12345 is 12k and 1234567 is 1.2M. */
+export const short = (n: number): string => (n >= 999_500 ? `${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(n >= 9950 ? 0 : 1)}k` : String(n));
+
 export type Look = 'sun' | 'blue' | 'green' | 'red' | 'ink';
 
 export function button(

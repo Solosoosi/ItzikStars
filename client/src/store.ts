@@ -6,6 +6,7 @@ import { MODES } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { BotSetting } from '../../shared/protocol.ts';
 import { phone } from './phone.ts';
+import { noStats, type Stats } from './stats.ts';
 import type { Quality } from './view/stage.ts';
 
 export interface Saved {
@@ -21,6 +22,8 @@ export interface Saved {
   sound: boolean;
   /** Matches won on this device. */
   wins: number;
+  /** Everything else that is counted, see `stats.ts`. */
+  stats: Stats;
   quality: Quality;
   /** Missing until somebody chooses one: then it follows the phone. */
   language?: 'en' | 'he';
@@ -45,12 +48,13 @@ function load(): Saved {
     bots: 'normal',
     sound: true,
     wins: 0,
+    stats: noStats(Date.now()),
     quality: 'auto',
     server: '',
   };
   try {
     const known = JSON.parse((phone ? phone.load() : localStorage.getItem(KEY)) || '{}') as Partial<Saved>;
-    const saved = { ...fresh, ...known };
+    const saved = { ...fresh, ...known, stats: { ...fresh.stats, ...known.stats } };
     // A brawler or mode may have been removed since the last visit.
     if (!findBrawler(saved.brawler)) saved.brawler = fresh.brawler;
     if (!MODES.some((m) => m.id === saved.mode)) saved.mode = fresh.mode;

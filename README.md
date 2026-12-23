@@ -5,9 +5,9 @@
 A fast arena game for you and your friends, in the browser and on Android. Two teams of three, or everybody against everybody. Make a room, send the link, play. Bots fill the empty places.
 
 - **23 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
-- **4 game modes**: Star Grab, Football, Team Fight and Last One Standing
+- **6 game modes**: Star Grab, Football, Team Fight, and Last One Standing alone, in duos or in trios
 - **2 star powers for everybody** and **8 blue add-ons**, like a shield that grows back. Choose them on the page of a brawler
-- **16 maps**, and [you can draw more](docs/draw-a-map.md)
+- **25 maps**, and [you can draw more](docs/draw-a-map.md)
 - Works on iPhones, Android phones, tablets and computers, all in the same room
 - In English and **Hebrew**. The button at the top of the start page changes it
 

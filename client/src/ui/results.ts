@@ -5,9 +5,7 @@ import type { MatchResults, ResultRow } from '../../../shared/protocol.ts';
 import type { App } from '../app.ts';
 import { ordinal, playerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { button, face } from './parts.ts';
-
-const short = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(n >= 9950 ? 0 : 1)}k` : String(n));
+import { button, face, short } from './parts.ts';
 
 function row(app: App, results: MatchResults, player: ResultRow, teams: boolean): HTMLElement {
   const partner = !teams && player.id !== results.you && player.team === results.rows.find((r) => r.id === results.you)?.team;

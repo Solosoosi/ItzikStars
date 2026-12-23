@@ -49,7 +49,7 @@ export function homeScreen(app: App): HTMLElement {
         { class: 'player' },
         face(app, brawler.id),
         nameField(app),
-        el('span', { class: 'wins', attrs: { title: t('Wins'), 'aria-label': `${t('Wins')}: ${saved.wins}` } }, icon('cup'), String(saved.wins)),
+        el('button', { class: 'wins', tap: () => app.go('stats'), attrs: { title: t('Statistics'), 'aria-label': `${t('Wins')}: ${saved.wins}. ${t('Statistics')}` } }, icon('cup'), String(saved.wins)),
       ),
     ),
     el(
@@ -79,6 +79,7 @@ export function homeScreen(app: App): HTMLElement {
         tap: () => app.setLanguage(hebrew() ? 'en' : 'he'),
         attrs: { 'aria-label': hebrew() ? 'English' : 'עברית', lang: hebrew() ? 'en' : 'he' },
       }),
+      iconButton('chart', t('Statistics'), () => app.go('stats')),
       iconButton('gear', t('Settings'), () => app.open(settingsWindow(app))),
     ),
     el(
