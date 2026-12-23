@@ -112,6 +112,8 @@ export class Showcase {
     if (this.character?.def === def) return;
     this.character?.dispose();
     this.character = new Character(def, { shadow: true, outline: 0.012, detail: 2 });
+    // Big ones are a bit bigger here, too.
+    this.character.root.scale.setScalar(1 + ((def.size ?? 1) - 1) * 0.45);
     this.holder.add(this.character.root);
     this.entry = 0;
     this.nextShow = 4;

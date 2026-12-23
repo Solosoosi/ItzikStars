@@ -2,7 +2,7 @@
 // Nothing in here knows about screens or networks. It runs on the server for
 // online matches and inside the browser for matches against bots.
 
-import type { Bullet as BulletSpec, HitEffects, Pool as PoolSpec, SummonAbility, ThrowAbility } from '../brawlers/types.ts';
+import type { Bullet as BulletSpec, DashAbility, HitEffects, Pool as PoolSpec, SummonAbility, ThrowAbility } from '../brawlers/types.ts';
 import {
   BODY_RADIUS,
   BUSH_SIGHT,
@@ -21,7 +21,7 @@ import {
   ticks,
 } from '../config.ts';
 import type { GameMap, Point } from '../maps/types.ts';
-import { angleDelta, clamp, createRandom, distance, distanceToSegment, headingTo, toRad, wrapDeg } from '../math.ts';
+import { angleDelta, clamp, createRandom, distance, distanceToSegment, headingTo, toDeg, toRad, wrapDeg } from '../math.ts';
 import type { ModeDef, ModeRules } from '../modes/types.ts';
 import { castAbility, hopOn } from './abilities.ts';
 import type { GameEvent, PickupKind, Source } from './events.ts';
@@ -38,6 +38,9 @@ import {
   walkingSpeed,
 } from './fighter.ts';
 import { blocksClimbing, blocksShots, blocksWalking, Grid, isBreakable, slide, teleportSpot, Tile } from './grid.ts';
+
+/** How far apart two people in a hug stand, in tiles. */
+const HUG_REACH = 0.8;
 
 /** A power box, or a helper placed by a brawler. */
 export interface Structure {
@@ -315,9 +318,44 @@ export class World {
     }
   }
 
+  private hug(f: Fighter, target: Fighter, ability: DashAbility, slot: Slot): void {
+    const { seconds, squeezes } = ability.hugs ?? { seconds: 1, squeezes: 1 };
+    f.facing = toDeg(Math.atan2(target.y - f.y, target.x - f.x));
+    f.motion = { kind: 'hug', target, until: this.tick + ticks(seconds), next: this.tick + ticks(seconds / squeezes), left: squeezes, ability, slot };
+    this.stepHug(f, f.motion);
+  }
+
+  /** Nobody gets out of this one, unless somebody else shoves the hugger away. */
+  private stepHug(f: Fighter, hug: Extract<Motion, { kind: 'hug' }>): void {
+    const { target, ability, slot } = hug;
+    if (!target.alive || this.rules.result) {
+      f.motion = null;
+      return;
+    }
+    const heading = toRad(f.facing);
+    const [dx, dy] = [Math.cos(heading), Math.sin(heading)];
+    target.motion = null;
+    target.climbUntil = 0;
+    target.ride = null;
+    target.facing = wrapDeg(f.facing + 180);
+    this.stun(target, 0.1);
+    // Arm in arm, as far as walls allow.
+    Object.assign(target, slide(this.grid, f.x, f.y, dx * HUG_REACH, dy * HUG_REACH, BODY_RADIUS));
+    if (this.tick < hug.next) return;
+    hug.left--;
+    hug.next += ticks((ability.hugs?.seconds ?? 1) / (ability.hugs?.squeezes ?? 1));
+    const last = hug.left <= 0 || this.tick >= hug.until;
+    if (last) f.motion = null;
+    this.strike(f, slot, target, ability.damage / (ability.hugs?.squeezes ?? 1), last ? ability.effects : undefined, dx, dy);
+  }
+
   private stepMotion(f: Fighter): void {
     const motion = f.motion;
     if (!motion) return;
+    if (motion.kind === 'hug') {
+      this.stepHug(f, motion);
+      return;
+    }
     if (motion.kind === 'jump') {
       this.hunt(f, motion);
       const t = clamp((this.tick - motion.start) / (motion.until - motion.start), 0, 1);
@@ -343,6 +381,11 @@ export class World {
       for (const enemy of this.enemiesOf(f.team)) {
         if (motion.hit.has(enemy.id) || distance(f.x, f.y, enemy.x, enemy.y) > BODY_RADIUS + enemy.radius + 0.15) continue;
         motion.hit.add(enemy.id);
+        if (motion.ability.hugs && enemy.kind === 'fighter') {
+          if (enemy.immuneUntil > this.tick) continue;
+          this.hug(f, enemy, motion.ability, motion.slot);
+          return;
+        }
         this.strike(f, motion.slot, enemy, motion.ability.damage, motion.ability.effects, motion.dx, motion.dy);
       }
     }
@@ -488,7 +531,7 @@ export class World {
 
   private stun(f: Fighter, seconds: number): void {
     f.stunUntil = Math.max(f.stunUntil, this.tick + ticks(seconds));
-    if (f.motion?.kind === 'dash') f.motion = null;
+    if (f.motion?.kind === 'dash' || f.motion?.kind === 'hug') f.motion = null;
     this.rules.dropBall?.(f);
   }
 

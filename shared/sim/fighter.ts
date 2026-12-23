@@ -27,6 +27,7 @@ export interface Command {
 export type Motion =
   | { kind: 'push'; dx: number; dy: number; until: number }
   | { kind: 'dash'; dx: number; dy: number; until: number; ability: DashAbility; slot: Slot; hit: Set<number> }
+  | { kind: 'hug'; target: Fighter; until: number; next: number; left: number; ability: DashAbility; slot: Slot }
   | {
       kind: 'jump';
       fromX: number;
@@ -119,7 +120,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     bot,
     x: 0,
     y: 0,
-    radius: HIT_RADIUS,
+    radius: HIT_RADIUS * (def.size ?? 1),
     facing: 0,
     hp: def.hp,
     maxHp: def.hp,

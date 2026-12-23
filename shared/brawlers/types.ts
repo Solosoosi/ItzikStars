@@ -191,6 +191,8 @@ export interface DashAbility extends AbilityText {
   sits?: boolean;
   /** Flies feet first and kicks with both legs instead of running. */
   kick?: boolean;
+  /** Holds on to the first enemy it reaches and hugs them hard. `damage` is for all squeezes together. */
+  hugs?: { seconds: number; squeezes: number };
   /** Size of the hit around you when you land, in tiles. */
   radius?: number;
   breaksWalls?: boolean;
@@ -473,6 +475,8 @@ export interface BrawlerDef {
   color: Color;
   /** Health. Weak is 4000, normal is 5000, tank is 8000. */
   hp: number;
+  /** Bigger than the others, and easier to hit. 1.3 is 30% bigger. */
+  size?: number;
   speed: keyof typeof SPEEDS;
   /** Seconds to get one attack back. Fast is 1, normal is 1.6, slow is 2.2. */
   reload: number;

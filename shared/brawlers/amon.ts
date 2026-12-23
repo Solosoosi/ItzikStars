@@ -14,7 +14,7 @@ export const amon: BrawlerDef = {
     kind: 'shoot',
     name: 'Joy of Life',
     description: 'A smiling sun that goes through everyone. Some of the joy comes back as health.',
-    damage: 1040,
+    damage: 1120,
     range: 7.6,
     speed: 10.5,
     size: 0.4,

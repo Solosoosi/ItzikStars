@@ -99,6 +99,8 @@ export const Flag = {
   Riding: 2048,
   /** Hits harder and attacks faster. */
   Pumped: 4096,
+  /** Has somebody in their arms. */
+  Hugging: 8192,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */

@@ -6,11 +6,11 @@
 //   4. Run `npm test`. It tells you if something is missing or far too strong
 //
 // Swap `attack` and `super` for any other kind. Look at these for examples:
-//   shoot   halias (fan), rotem (burst), shaglil (sniper), yuval (wave), yotkay (bouncing)
-//   throw   avinoam, yam, regevinho
-//   punch   omrezi, avner
-//   dash    odex (run), omrezi (jump)
-//   buff    ili, nitzan
+//   shoot   halias (fan), rotem (burst), shaglil (sniper), yotkay (goes through everyone), heiblum (bouncing)
+//   throw   avinoam, yam, yuval
+//   punch   omrezi, avner, tima
+//   dash    tima (run), odex, omrezi (jump)
+//   buff    amon, yotkay, nitzan
 //   summon  nir
 //
 // Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the

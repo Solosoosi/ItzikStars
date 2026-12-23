@@ -111,10 +111,10 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'embrace';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
-  if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : 'dash';
+  if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
   if (ability.kind === 'punch') return grip === 'fists' ? 'punch' : 'swing';
   if (ability.kind === 'throw') return 'throw';
   // Without a gun, lasers come out of the muscles.
@@ -139,6 +139,8 @@ export interface Motion {
   seated?: boolean;
   /** Stands on a scooter. */
   riding?: boolean;
+  /** Holds somebody tight. */
+  hugging?: boolean;
   dizzy?: boolean;
   cheering?: boolean;
   sad?: boolean;
@@ -290,6 +292,10 @@ export class Character {
   private flat = 0;
   /** 0 on foot, 1 on a scooter. */
   private ride = 0;
+  /** 0 for free arms, 1 with somebody in them. */
+  private embrace = 0;
+  /** Seconds for one punch. */
+  private jab = 0.12;
   /** Seconds of shaking before the throw. */
   private shaking = 0;
   /** From 0 to 1 while sitting down. */
@@ -384,9 +390,11 @@ export class Character {
           : ability.kind === 'dash'
             ? ability.range / ability.speed
             : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING }[this.move];
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, embrace: 0.6 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
+    // A single punch is a big one.
+    this.jab = ability.kind === 'punch' && !ability.hits ? 0.24 : 0.12;
     this.bounce.kick(this.big ? 5 : 2.2);
   }
 
@@ -553,6 +561,17 @@ export class Character {
       left.blend(ride, 0.17, c * 0.5, 0.36, 0, -0.2);
       twist *= 1 - ride;
     }
+    this.embrace = MathUtils.damp(this.embrace, motion.hugging ? 1 : 0, 18, dt);
+    if (this.embrace > 0.01) {
+      // Rocks from side to side and squeezes twice a second.
+      const squeeze = max(0, sin(time * 12.6)) * 0.035;
+      const rock = sin(time * 6.3) * 0.1 * this.embrace;
+      right.blend(this.embrace, -0.16 + squeeze, c * 0.86, 0.42 + deep - squeeze, 0, 0.9);
+      left.blend(this.embrace, 0.16 - squeeze, c * 0.62, 0.42 + deep - squeeze, 0, -0.9);
+      chest.rotation.set(0.1 * this.embrace, 0, rock);
+      head.rotation.set(0.04, 0.35 * this.embrace, rock * 1.4);
+      twist *= 1 - this.embrace;
+    }
     if (joy > 0.01) this.celebrate(chest, head, hips);
     if (motion.sad) {
       head.rotation.set(0.4 + sin(time * 1.6) * 0.03, sin(time * 1.6) * 0.22, 0);
@@ -632,7 +651,7 @@ export class Character {
         return 0;
       }
       case 'punch': {
-        const beat = age / 0.12;
+        const beat = age / this.jab;
         const jab = snap(MathUtils.clamp((beat % 1) * 2.2, 0, 1)) * (1 - ease((beat % 1) - 0.45, 0.55)) * out;
         const first = Math.floor(beat) % 2 === 0;
         const [hit, guard] = first ? [right, left] : [left, right];
@@ -684,6 +703,14 @@ export class Character {
         left.blend(out, h + 0.16, c * 0.62, -0.2, 2.6, -0.3);
         chest.rotation.x += 0.5 * out;
         return 0;
+      case 'embrace': {
+        // Arms wide open. Everybody knows what comes now.
+        const open = snap(MathUtils.clamp(age / 0.14, 0, 1)) * out;
+        right.blend(open, -h - 0.27, c * 0.85, 0.16, -0.3, 0.5);
+        left.blend(open, h + 0.27, c * 0.85, 0.16, -0.3, -0.5);
+        chest.rotation.x += 0.12 * open;
+        return 0;
+      }
       case 'kick': {
         // Both knees up first, then both feet out, lying in the air.
         const { bones } = this;

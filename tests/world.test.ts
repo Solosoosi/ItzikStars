@@ -442,3 +442,20 @@ test('a pumped brawler hits harder, attacks faster, and stops being pumped', () 
   world.strike(me, 0, foe, 100, undefined, 1, 0);
   expect(later - foe.hp).toBe(100);
 });
+
+test('a hug holds one enemy, squeezes and then throws them back', () => {
+  const special = { kind: 'dash', name: 'Hug', description: '', charge: 1000, damage: 900, range: 6, speed: 10, hugs: { seconds: 1.5, squeezes: 3 }, effects: { knockback: 1.5 }, color: '#ffffff' } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  me.charge = 1;
+  foe.x = me.x + 2.5;
+  foe.y = me.y;
+  world.command(me, superAttack(0));
+  run(world, 0.6);
+  expect(me.motion?.kind).toBe('hug');
+  expect(foe.stunUntil).toBeGreaterThan(world.tick);
+  expect(foe.x - me.x).toBeCloseTo(0.8, 1);
+  run(world, 2);
+  expect(me.motion).toBeNull();
+  expect(foe.maxHp - foe.hp).toBe(900);
+  expect(foe.x - me.x).toBeGreaterThan(1.5);
+});

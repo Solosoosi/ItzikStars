@@ -89,14 +89,19 @@ export class FighterView {
     this.dust = options.dust;
     this.character = new Character(options.def, { shadow: true, outline: 0.02, detail: FAR * 0.85 });
     this.character.lean(-LEAN * options.side);
-    this.character.root.scale.setScalar(SIZE);
+    this.character.root.scale.setScalar(SIZE * this.size);
     this.character.root.visible = false;
     this.plate.show(false);
   }
 
+  /** 1 for everybody except the really big ones. */
+  get size(): number {
+    return this.def.size ?? 1;
+  }
+
   /** Top of the head above the ground, in tiles. */
   get height(): number {
-    return this.character.height * SIZE + this.standing;
+    return this.character.height * SIZE * this.size + this.standing;
   }
 
   get color(): string {
@@ -198,6 +203,7 @@ export class FighterView {
     character.update(dt, {
       speed: this.hop || this.has(Flag.Riding) ? 0 : speed,
       riding: this.has(Flag.Riding),
+      hugging: this.has(Flag.Hugging),
       heading: this.heading,
       lift,
       seated: this.seated > 0,
@@ -213,16 +219,16 @@ export class FighterView {
     const { x, y, fade } = this;
     if (this.has(Flag.SuperReady)) {
       const pulse = Math.sin(this.time * 6);
-      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.025, size: 1.25 + pulse * 0.08, color: '#ffc01e', alpha: 0.9 * fade });
-      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: floor + 0.03, size: 0.76 + pulse * 0.03, color: '#ffd23f', alpha: fade });
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.025, size: 1.25 * this.size + pulse * 0.08, color: '#ffc01e', alpha: 0.9 * fade });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: floor + 0.03, size: 0.76 * this.size + pulse * 0.03, color: '#ffd23f', alpha: fade });
     }
-    particles.draw({ shape: Shape.Puff, flat: true, x, y, z: floor + 0.03, size: 0.42, color: '#1b1430', alpha: 0.26 * fade });
-    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: floor + 0.035, size: 0.55, color: this.color, alpha: 0.95 * fade });
+    particles.draw({ shape: Shape.Puff, flat: true, x, y, z: floor + 0.03, size: 0.42 * this.size, color: '#1b1430', alpha: 0.26 * fade });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: floor + 0.035, size: 0.55 * this.size, color: this.color, alpha: 0.95 * fade });
 
     if (this.has(Flag.Immune)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 + lift, size: 1.02, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: 1.02 * this.size, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 + lift, size: 1.04, color: '#ffc93c', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: 1.04 * this.size, color: '#ffc93c', alpha: 0.95 * fade });
     }
     if (this.has(Flag.Pumped)) {
       // Sparks fly up around them for as long as it lasts.

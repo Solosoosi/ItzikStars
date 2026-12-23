@@ -253,5 +253,6 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.climbUntil) flags |= Flag.Climbing;
   if (f.ride) flags |= Flag.Riding;
   if (f.pump && f.pump.until > tick) flags |= Flag.Pumped;
+  if (f.motion?.kind === 'hug') flags |= Flag.Hugging;
   return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power];
 }
