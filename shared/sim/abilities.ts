@@ -118,6 +118,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
     case 'buff': {
       world.events.push({ t: 'buff', id: f.id, slot });
       const { tick } = world;
+      if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
       for (const mate of world.fighters) {
         if (!mate.alive || mate.team !== f.team) continue;
         if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;

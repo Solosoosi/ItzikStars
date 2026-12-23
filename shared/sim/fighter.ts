@@ -1,4 +1,4 @@
-import type { BrawlerDef, DashAbility } from '../brawlers/types.ts';
+import type { BrawlerDef, DashAbility, HitEffects } from '../brawlers/types.ts';
 import { HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
 
 /** 0 is the normal attack, 1 is the super. */
@@ -97,6 +97,8 @@ export interface Fighter {
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
   /** Walks on top of walls until then. */
   climbUntil: number;
+  /** On a scooter. `hit` says when each enemy can be run over again. */
+  ride: { damage: number; effects?: HitEffects; slot: Slot; until: number; hit: Map<number, number> } | null;
   motion: Motion | null;
   lastHurt: number;
   lastAttack: number;
@@ -137,6 +139,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     guard: null,
     burn: null,
     climbUntil: 0,
+    ride: null,
     motion: null,
     lastHurt: -9999,
     lastAttack: -9999,

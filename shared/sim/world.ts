@@ -276,6 +276,7 @@ export class World {
     if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + DT / f.def.reload);
     if (f.climbUntil && !isClimbing(f, tick) && !f.motion) this.climbDown(f);
     if (f.motion) this.stepMotion(f);
+    if (f.ride) this.stepRide(f, f.ride);
     if (f.burn && tick >= f.burn.next) {
       const burn = f.burn;
       burn.next = tick + PULSE;
@@ -288,6 +289,19 @@ export class World {
     else if (f.hp < f.maxHp && tick >= f.nextRegen) {
       f.nextRegen = tick + TICK_RATE;
       this.heal(f, f.maxHp * REGEN_SHARE, null);
+    }
+  }
+
+  /** Runs over whoever is in the way, but not the same one again right away. */
+  private stepRide(f: Fighter, ride: NonNullable<Fighter['ride']>): void {
+    if (this.tick >= ride.until) {
+      f.ride = null;
+      return;
+    }
+    for (const enemy of [...this.enemiesOf(f.team)]) {
+      if (this.tick < (ride.hit.get(enemy.id) ?? 0) || distance(f.x, f.y, enemy.x, enemy.y) > BODY_RADIUS + enemy.radius + 0.2) continue;
+      ride.hit.set(enemy.id, this.tick + ticks(0.9));
+      this.strike(f, ride.slot, enemy, ride.damage, ride.effects, enemy.x - f.x, enemy.y - f.y);
     }
   }
 
@@ -382,6 +396,7 @@ export class World {
     f.y = free.y;
     f.alive = true;
     f.climbUntil = 0;
+    f.ride = null;
     f.respawnAt = -1;
     f.hp = f.maxHp;
     f.ammo = MAX_AMMO;

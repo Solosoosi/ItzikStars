@@ -53,6 +53,24 @@ export function boxModel(): BufferGeometry {
 }
 
 /** A turret that stays, or a little robot dog that walks. Looks along +z. */
+/** A scooter for grown-up kids. It looks along +z, like everything else. */
+export function scooterModel(): BufferGeometry {
+  const model = new Sculpture();
+  const metal = '#c9d2e0';
+  model.add(0, block(0.24, 0.05, 0.72, 0.024), '#23232b', { at: [0, 0.14, -0.06], shine: 0.4 });
+  model.add(0, block(0.17, 0.02, 0.56, 0.008), '#ff9f1c', { at: [0, 0.17, -0.08] });
+  for (const z of [-0.42, 0.42]) {
+    model.add(0, tube(0.1, 0.1, 0.07, 18), '#1b1430', { at: [0, 0.1, z], turn: [0, 0, 90] });
+    model.add(0, tube(0.05, 0.05, 0.085, 12), '#ff5f9e', { at: [0, 0.1, z], turn: [0, 0, 90] });
+  }
+  model.add(0, block(0.1, 0.03, 0.2, 0.012), metal, { at: [0, 0.22, -0.42], turn: [14, 0, 0], shine: 0.7 });
+  model.add(0, tube(0.028, 0.034, 0.78, 10), metal, { at: [0, 0.5, 0.36], turn: [-10, 0, 0], shine: 0.8 });
+  model.add(0, tube(0.024, 0.024, 0.5, 10), metal, { at: [0, 0.88, 0.3], turn: [0, 0, 90], shine: 0.8 });
+  for (const side of [-1, 1]) model.add(0, tube(0.036, 0.036, 0.14, 10), '#e5384b', { at: [side * 0.21, 0.88, 0.3], turn: [0, 0, 90] });
+  model.add(0, ball(0.05, 10), '#fff3c4', { at: [0, 0.78, 0.38], shine: 0.9 });
+  return model.build();
+}
+
 export function helperModel(color: string, walks: boolean): BufferGeometry {
   const model = new Sculpture();
   const metal = '#4b5468';

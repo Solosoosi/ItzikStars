@@ -251,5 +251,6 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.charge >= 1) flags |= Flag.SuperReady;
   if (f.hasBall) flags |= Flag.HasBall;
   if (f.climbUntil) flags |= Flag.Climbing;
+  if (f.ride) flags |= Flag.Riding;
   return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power];
 }

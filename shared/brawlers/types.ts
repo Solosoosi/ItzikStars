@@ -205,6 +205,8 @@ export interface BuffAbility extends AbilityText {
   shield?: { percent: number; seconds: number };
   /** Walk faster. `percent: 30` means 30% faster. */
   speed?: { percent: number; seconds: number };
+  /** Rides a scooter as long as `speed` lasts, and runs over everybody in the way. */
+  ride?: { damage: number; effects?: HitEffects };
   color: Color;
 }
 

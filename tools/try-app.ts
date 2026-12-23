@@ -175,9 +175,20 @@ try {
   await tap('.player .your-name');
   await pause(2);
   picture('4-typing');
-  adb('shell', 'input', 'text', 'Dana');
-  adb('shell', 'input', 'keyevent', 'ENTER');
-  check('a name can be typed', await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 15));
+  // A very slow phone loses keys that come before the field is ready for them.
+  let typed = false;
+  for (let i = 0; i < 4 && !typed; i++) {
+    if (i) {
+      console.log('      typing again');
+      await tap('.player .your-name');
+      await pause(3);
+    }
+    if (!(await ask<string>("document.querySelector('.your-name').value"))) adb('shell', 'input', 'text', 'Dana');
+    await pause(1);
+    adb('shell', 'input', 'keyevent', 'ENTER');
+    typed = await until("JSON.parse(ItzikApp.load()).name === 'Dana'", 5);
+  }
+  check('a name can be typed', typed);
 
   // -------------------------------------------- the website and playing online
   site = await website('newer');

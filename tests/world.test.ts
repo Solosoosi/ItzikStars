@@ -404,3 +404,18 @@ test('a super can hop many times, from enemy to enemy', () => {
   expect(foe.maxHp - foe.hp).toBe(900);
   expect(me.motion).toBeNull();
 });
+
+test('a scooter runs over enemies, but not again right away', () => {
+  const special = { kind: 'buff', name: 'Ride', description: '', charge: 1000, speed: { percent: 50, seconds: 2 }, ride: { damage: 400 }, color: '#ffffff' } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  me.charge = 1;
+  foe.x = me.x + 0.9;
+  foe.y = me.y;
+  world.command(me, superAttack(0));
+  run(world, 0.5);
+  expect(foe.maxHp - foe.hp).toBe(400);
+  run(world, 1);
+  expect(foe.maxHp - foe.hp).toBe(800);
+  run(world, 1);
+  expect(me.ride).toBeNull();
+});

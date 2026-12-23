@@ -122,6 +122,9 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   return 'raise';
 };
 
+/** How high the feet are on a scooter. */
+const DECK = 0.13;
+
 export interface Motion {
   /** Walking speed in tiles per second. */
   speed: number;
@@ -131,6 +134,8 @@ export interface Motion {
   lift?: number;
   /** Sits, with the back to where they were looking. */
   seated?: boolean;
+  /** Stands on a scooter. */
+  riding?: boolean;
   dizzy?: boolean;
   cheering?: boolean;
   sad?: boolean;
@@ -280,6 +285,8 @@ export class Character {
   private headSize = 1;
   /** From 0 to 1 while lying in the air, feet first. */
   private flat = 0;
+  /** 0 on foot, 1 on a scooter. */
+  private ride = 0;
   /** Seconds of shaking before the throw. */
   private shaking = 0;
   /** From 0 to 1 while sitting down. */
@@ -362,7 +369,8 @@ export class Character {
     if ((ability.kind === 'shoot' || ability.kind === 'throw') && ability.look.shape === 'head') {
       this.headless = MathUtils.clamp(ability.range / (ability.speed ?? 9), 0.4, 1.1);
     }
-    this.move = moveFor(ability, this.grip);
+    // A bat for table tennis is good for fanning smoke, too.
+    this.move = ability.kind === 'shoot' && ability.look.shape === 'cloud' && this.def.look.item?.style === 'paddle' ? 'swing' : moveFor(ability, this.grip);
     this.big = ability === this.def.super;
     this.moveAge = 0;
     const seconds =
@@ -525,6 +533,23 @@ export class Character {
       left.blend(seat, h + 0.1, c * 0.2, 0.27, 0.35, -0.2);
       twist *= 1 - seat;
     }
+    this.ride = MathUtils.damp(this.ride, motion.riding ? 1 : 0, 16, dt);
+    const { ride } = this;
+    if (ride > 0.01) {
+      // One foot on the deck, the other one pushes now and then.
+      const push = max(0, sin(time * 7)) * ride;
+      hips.rotation.set(0.1 * ride, 0, 0);
+      hips.position.y -= 0.03 * ride;
+      chest.rotation.set(0.26 * ride, 0, 0);
+      head.rotation.set(-0.3 * ride, 0, 0);
+      legL.rotation.set(-0.28 * ride, 0, -0.03);
+      shinL.rotation.x = 0.35 * ride;
+      legR.rotation.set((0.15 + push * 0.75) * ride, 0, -0.06);
+      shinR.rotation.x = (0.3 + (1 - push) * 0.25) * ride;
+      right.blend(ride, -0.17, c * 0.5, 0.36, 0, 0.2);
+      left.blend(ride, 0.17, c * 0.5, 0.36, 0, -0.2);
+      twist *= 1 - ride;
+    }
     if (joy > 0.01) this.celebrate(chest, head, hips);
     if (motion.sad) {
       head.rotation.set(0.4 + sin(time * 1.6) * 0.03, sin(time * 1.6) * 0.22, 0);
@@ -565,7 +590,7 @@ export class Character {
     // ------------------------------------------------------ the whole body
     const squash = MathUtils.clamp(this.bounce.update(0, dt), -0.35, 0.35);
     const gone = motion.falling ?? 0;
-    this.body.position.set(0, lift + arch(gone) * 0.75 + this.flat * 0.62 - seat * (this.rest[Bone.Hips].y - 0.13), this.flat * 0.5);
+    this.body.position.set(0, lift + this.ride * DECK + arch(gone) * 0.75 + this.flat * 0.62 - seat * (this.rest[Bone.Hips].y - 0.13), this.flat * 0.5);
     this.body.rotation.set(-gone * 1.5 - this.flat * 1.28, gone * 7 + seat * PI, 0);
     const size = 1 - gone ** 3;
     this.body.scale.set((1 + squash * 0.45) * size, (1 - squash * 0.6) * size, (1 + squash * 0.45) * size);

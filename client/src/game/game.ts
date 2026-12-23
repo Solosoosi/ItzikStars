@@ -42,7 +42,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, helperModel, powerModel, starModel } from '../view/things.ts';
+import { boxModel, helperModel, powerModel, scooterModel, starModel } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -862,6 +862,10 @@ export class Game {
       }
     }
 
+    for (const view of this.fighters) {
+      if (!view.present || !view.has(Flag.Riding)) continue;
+      this.batch('scooter', scooterModel, 0.03).put({ x: view.x, y: view.y, z: view.floor, size: 1, heading: view.heading });
+    }
     this.drawBall(dt, step);
     for (const batch of this.batches.values()) batch.end();
   }

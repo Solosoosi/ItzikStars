@@ -195,7 +195,8 @@ export class FighterView {
     character.root.position.set(this.x, floor, this.y);
     character.fade = this.fade;
     character.update(dt, {
-      speed: this.hop ? 0 : speed,
+      speed: this.hop || this.has(Flag.Riding) ? 0 : speed,
+      riding: this.has(Flag.Riding),
       heading: this.heading,
       lift,
       seated: this.seated > 0,

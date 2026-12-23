@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Ten things at once, all of them bouncing. Then a flying kick, because why not. */
+/** Forgets the barbecue, but not the smoke. And then there is the scooter. */
 export const yotkay: BrawlerDef = {
   id: 'yotkay',
   name: 'Yotkay',
@@ -12,28 +12,25 @@ export const yotkay: BrawlerDef = {
   reload: 1.5,
   attack: {
     kind: 'shoot',
-    name: 'Ping Pong Brain',
-    description: 'Three balls that bounce everywhere. Nobody knows where they end up.',
-    damage: 580,
+    name: 'Barbecue Smoke',
+    description: 'Fans the barbecue. Big clouds of smoke go through everyone and slow them down.',
+    damage: 470,
     bullets: 3,
-    spread: 36,
-    range: 9.5,
-    speed: 12.5,
-    size: 0.2,
-    bounces: 4,
-    look: { shape: 'ball', color: '#ffbf3f' },
+    spread: 34,
+    range: 7,
+    speed: 9,
+    size: 0.38,
+    pierce: true,
+    effects: { slow: { percent: 22, seconds: 1 } },
+    look: { shape: 'cloud', color: '#aeb4bf' },
   },
   super: {
-    kind: 'dash',
-    name: 'Both Feet',
-    description: 'Forgets everything else, takes off and kicks everyone in the way with both legs.',
-    charge: 5200,
-    damage: 1500,
-    range: 6.5,
-    speed: 13,
-    kick: true,
-    radius: 1.2,
-    effects: { knockback: 3, stun: 0.5 },
+    kind: 'buff',
+    name: 'Scooter Ride',
+    description: 'Rides a scooter, very fast, and runs over everyone in the way.',
+    charge: 5400,
+    speed: { percent: 70, seconds: 3.5 },
+    ride: { damage: 800, effects: { knockback: 1.8, stun: 0.3 } },
     color: '#ff9f1c',
   },
   look: {
@@ -55,7 +52,7 @@ export const yotkay: BrawlerDef = {
   hebrew: {
     name: 'יותקיי',
     title: 'רגע, מה עשיתי עכשיו?',
-    attack: { name: 'מוח פינג פונג', description: 'שלושה כדורים שקופצים לכל מקום. אף אחד לא יודע לאן.' },
-    super: { name: 'בעיטה כפולה', description: 'שוכח מהכול, ממריא ובועט עם שתי הרגליים בכל מי שבדרך.' },
+    attack: { name: 'עשן של מנגל', description: 'מנפנף על המנגל. ענני עשן גדולים עוברים דרך כולם ומאטים אותם.' },
+    super: { name: 'קורקינט', description: 'נוסע בקורקינט, ממש מהר, ודורס את כל מי שבדרך.' },
   },
 };

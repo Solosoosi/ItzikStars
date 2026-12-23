@@ -95,6 +95,8 @@ export const Flag = {
   HasBall: 512,
   /** On top of the walls, with a gadget. */
   Climbing: 1024,
+  /** On a scooter. */
+  Riding: 2048,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
