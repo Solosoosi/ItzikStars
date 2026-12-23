@@ -52,6 +52,9 @@ interface Part {
   shots: Shot[];
 }
 
+/** Holding a phone keeps the arms out of the picture. */
+const DOWN = { style: 'phone', color: '#2b2b38' } as const;
+
 const PARTS: Part[] = [
   {
     id: 'hair',
@@ -113,7 +116,7 @@ const PARTS: Part[] = [
       jacket: '#33405e', jersey: '#2f7bff', suit: '#2b2b38', apron: '#ffffff',
     }).map(([style, color]) => ({
       name: style,
-      look: { ...plain, shirt: { style, color, accent: style === 'apron' ? '#e5484d' : '#ffffff', text: style === 'jersey' ? '10' : undefined } },
+      look: { ...plain, item: DOWN, shirt: { style, color, accent: style === 'apron' ? '#e5484d' : '#ffffff', text: style === 'jersey' ? '10' : undefined } },
     })),
   },
   {
@@ -123,7 +126,7 @@ const PARTS: Part[] = [
     view: 'person',
     shots: all<PantsStyle>({ long: '#3a4260', shorts: '#ffffff', skirt: '#ff5fa2' }).map(([style, color]) => ({
       name: style,
-      look: { ...plain, pants: { style, color } },
+      look: { ...plain, item: DOWN, pants: { style, color } },
     })),
   },
   {
@@ -145,7 +148,7 @@ const PARTS: Part[] = [
       backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c',
     }).map(([extra, extrasColor]) => ({
       name: extra,
-      look: { ...plain, extras: [extra], extrasColor },
+      look: { ...plain, item: DOWN, extras: [extra], extrasColor },
       view: extra === 'backpack' || extra === 'cape' ? 'person' : 'head',
     })),
   },

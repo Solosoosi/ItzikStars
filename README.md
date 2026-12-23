@@ -7,7 +7,8 @@ A fast arena game for you and your friends, in the browser and on Android. Two t
 - **7 brawlers to start with**, and [your friends can be next](docs/add-a-friend.md)
 - **4 game modes**: Star Grab, Football, Team Fight and Last One Standing
 - **6 maps**, and [you can draw more](docs/draw-a-map.md)
-- Works on phones, tablets and computers, all in the same room
+- Works on iPhones, Android phones, tablets and computers, all in the same room
+- In English and **Hebrew**. The button at the top of the start page changes it
 
 ## Put it online
 
@@ -32,6 +33,10 @@ You can play against bots right away. To play with friends, the game has to be o
 
 GitHub builds the app after every change. It is signed with a key that everybody can see in this project. That is fine for sharing it with friends. For the Play Store you would need your own secret key.
 
+## Play on an iPhone
+
+Open your website in Safari, press the share button, then **Add to Home Screen**. After that the game opens from its own icon and fills the whole screen. A real iPhone app would need a paid Apple developer account, so the website is the way to go.
+
 ## Play on your computer
 
 You need [Node.js](https://nodejs.org) 24 or newer. Download this project (green **Code** button, **Download ZIP**), unpack it, open a terminal in the folder and type:
@@ -51,6 +56,7 @@ Then open <http://localhost:3000>. Friends on the same Wi-Fi can join with the o
 | draw a map | [docs/draw-a-map.md](docs/draw-a-map.md) |
 | change how long a match takes or how it is won | [shared/modes](shared/modes) |
 | change how fast everybody walks or heals | [shared/config.ts](shared/config.ts) |
+| change a Hebrew text | [client/src/lang/he.ts](client/src/lang/he.ts) |
 
 ## For people who write code
 
@@ -63,6 +69,6 @@ One language (TypeScript) and one set of rules for everything. The server decide
 | `client` | The website: 3D with three.js, menus, sounds, controls |
 | `android` | The Android app. It carries the website and moves to the online one when that is newer |
 | `tests` | `npm run check` runs all of them |
-| `tools` | `try-app.ts` plays the Android app on a simulated phone |
+| `tools` | `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone |
 
 `npm run build` makes the website, `npm start` runs it. There is a `Dockerfile` as well.

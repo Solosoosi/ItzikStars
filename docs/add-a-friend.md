@@ -37,6 +37,8 @@ You can do all of this on github.com. You don't have to install anything.
      title: 'Late again',
    ```
 
+   At the bottom of the file, `hebrew` has the same words for players who use the game in Hebrew. Leave out what you don't need.
+
 4. Pick a look from the pictures below, and change the attack and the super.
 5. Press **Commit changes**.
 6. Now put your friend on the list. Open [`shared/brawlers/index.ts`](../shared/brawlers/index.ts), press the pencil, and add two things:

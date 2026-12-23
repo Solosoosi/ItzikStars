@@ -21,8 +21,9 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `shared/room/`: rooms and matches, used by the server and for solo games in the browser
 - `shared/config.ts`: numbers for the whole game, the website address and the app download
 - `server/`: HTTP files, `/ws`, `/health`
-- `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets
+- `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
 - `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
+- `client/src/lang/`: Hebrew. `t('Play again')` says a text in the chosen language, `he.ts` has the Hebrew for it
 - `client/src/ui/`: menus. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
 
 The server decides everything. Never let the client decide damage, positions or wins.
@@ -44,8 +45,9 @@ An `id` never changes later: players' saved choices use it.
 - Names can be Hebrew. Show them with `nameOf()` from `client/src/ui/dom.ts`, and check long names.
 - Everything has to work with thumbs on a small sideways phone (844 × 390) and upright (390 × 800).
 - New things on the screen need a look at the cost: no new lights, no shadows from small things, share geometry through `Batch`.
-- Texts are short and simple.
+- Texts are short and simple. Every text goes through `t()`, and the type check fails while its Hebrew is missing. Brawlers, modes and maps have their Hebrew in their own files (`hebrew`).
+- In Hebrew the menus run from right to left. In CSS say `start` and `end`, not `left` and `right`. The match itself is the same in both languages.
 
 ## Publishing
 
-Every push to the default branch updates the website (Render, `render.yaml`) and the Android app (GitHub Actions, `build.yml`, Releases page). `try-app.yml` plays the app on a simulated phone when something about it changes.
+Every push to the default branch updates the website (Render, `render.yaml`) and the Android app (GitHub Actions, `build.yml`, Releases page). `try-app.yml` plays the app on a simulated Android phone and `try-iphone.yml` plays the website on a simulated iPhone when something about them changes. Their logs hold small pictures (lines with `PICTURE`, base64).

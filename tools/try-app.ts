@@ -92,6 +92,8 @@ let site: GameServer | null = null;
 try {
   adb('install', '-r', apk);
   adb('logcat', '-c');
+  // Android explains full screen apps once, right on top of the game.
+  adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
 
   // ---------------------------------------------- the copy inside the app
   const began = Date.now();
@@ -106,7 +108,8 @@ try {
   check('it remembers things', (await ask<string>('ItzikApp.load()')).includes('token'));
   check('the phone draws WebGL', await ask<boolean>("document.querySelector('#view').getContext('webgl2') !== null"));
 
-  await tap('.launch .btn', 'Against bots');
+  // Without a website the app has only one button, and it starts a match against bots.
+  await tap('.launch .btn.ink, .launch .btn.sun');
   check('a match against bots starts', await until("document.querySelector('.match')", 20));
   await pause(5);
   // Walk with the left thumb, then attack with the right one.

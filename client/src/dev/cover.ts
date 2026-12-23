@@ -20,7 +20,7 @@ const find = (id: string) => document.getElementById(id) as HTMLElement;
 document.head.append(
   Object.assign(document.createElement('style'), {
     textContent: `
-      body { margin: 0; overflow: hidden; --world: #ff8a3d; background: var(--world); }
+      body { margin: 0; overflow: hidden; --world: #ffb347; }
       #view { position: fixed; inset: 0; width: 100%; height: 100%; }
       #title { position: fixed; inset: 5vw 0 auto; display: grid; justify-items: center; }
       #title .logo { grid-area: auto; font-size: 14.5vw; --edge: 0.045em; margin: 0; rotate: -3deg; }
@@ -38,7 +38,7 @@ const spikes = Array.from({ length: 40 }, (_, i) => {
 find('paper').insertAdjacentHTML(
   'beforeend',
   `<svg id="burst" viewBox="0 0 1200 630" preserveAspectRatio="xMidYMid slice" stroke="#1b1430" stroke-width="7" stroke-linejoin="round">
-    <polygon points="${spikes}" fill="#1b1430" transform="translate(12 16)"/><polygon points="${spikes}" fill="#ffd9c4"/></svg>`,
+    <polygon points="${spikes}" fill="#1b1430" transform="translate(12 16)"/><polygon points="${spikes}" fill="#ffd84a"/></svg>`,
 );
 find('title').append(logo());
 
