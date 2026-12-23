@@ -50,4 +50,10 @@ export const scout: BrawlerDef = {
     extras: ['scarf'],
     extrasColor: '#e2553d',
   },
+  hebrew: {
+    name: 'סקאוט',
+    title: 'רואים אותך מכאן',
+    attack: { name: 'ירייה ארוכה', description: 'ירייה חזקה אחת שעפה רחוק מאוד.' },
+    super: { name: 'כיבוי אורות', description: 'עוברת דרך קירות ויריבים ומהממת את כל מי שנפגע.' },
+  },
 };

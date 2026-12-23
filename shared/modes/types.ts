@@ -68,6 +68,7 @@ export interface ModeDef {
   name: string;
   /** One line that tells a new player how to win. */
   goal: string;
+  hebrew: { name: string; goal: string };
   /** Two teams, or everyone for themselves. */
   teams: boolean;
   /** Seconds until a knocked out player is back. `null` means they are out. */

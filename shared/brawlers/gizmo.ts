@@ -52,4 +52,10 @@ export const gizmo: BrawlerDef = {
     extras: ['backpack'],
     extrasColor: '#e2553d',
   },
+  hebrew: {
+    name: 'גיזמו',
+    title: 'במוסך שלי זה עבד',
+    attack: { name: 'כדור קופץ', description: 'קופץ מהקירות, ככה אפשר לפגוע גם מעבר לפינה.' },
+    super: { name: 'רובו־חבר', description: 'בונה תותח שיורה בכל מי שמתקרב.' },
+  },
 };

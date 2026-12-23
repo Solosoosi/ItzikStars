@@ -9,8 +9,8 @@ import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { el, icon } from '../ui/dom.ts';
 
-/** How far a stick can be pulled, in pixels. */
-const PULL = 54;
+/** How far a stick can be pulled, compared to its size. */
+const PULL = 0.44;
 /** Smaller movements than this share of the way do not count. */
 const DEAD = 0.22;
 
@@ -44,9 +44,10 @@ class Stick {
   private readonly knob = el('i', { class: 'knob' });
   pointer = -1;
   pulled = false;
-  /** Direction and strength of the pull, in screen pixels ÷ PULL. */
+  /** Direction and strength of the pull, 0 to 1. */
   x = 0;
   y = 0;
+  private reach = 50;
   private startX = 0;
   private startY = 0;
 
@@ -67,6 +68,7 @@ class Stick {
 
   grab(event: PointerEvent, jump: boolean): void {
     const home = this.home;
+    this.reach = this.node.offsetWidth * PULL;
     this.pointer = event.pointerId;
     this.pulled = false;
     this.startX = jump ? event.clientX : home.x;
@@ -77,15 +79,15 @@ class Stick {
   }
 
   pull(event: PointerEvent): void {
-    this.x = (event.clientX - this.startX) / PULL;
-    this.y = (event.clientY - this.startY) / PULL;
+    this.x = (event.clientX - this.startX) / this.reach;
+    this.y = (event.clientY - this.startY) / this.reach;
     const long = Math.hypot(this.x, this.y);
     if (long > 1) {
       this.x /= long;
       this.y /= long;
     }
     if (this.strength > DEAD * 1.3) this.pulled = true;
-    this.knob.style.transform = `translate(${this.x * PULL}px, ${this.y * PULL}px)`;
+    this.knob.style.transform = `translate(${this.x * this.reach}px, ${this.y * this.reach}px)`;
     this.node.classList.toggle('cancel', this.pulled && this.strength < DEAD);
   }
 
@@ -227,7 +229,7 @@ export class Controls {
     }
     this.node.setPointerCapture(e.pointerId);
     const special = this.special.home;
-    if (this.special.pointer < 0 && Math.hypot(e.clientX - special.x, e.clientY - special.y) < 46) {
+    if (this.special.pointer < 0 && Math.hypot(e.clientX - special.x, e.clientY - special.y) < this.special.node.offsetWidth / 2 + 9) {
       if (this.options.superReady()) this.special.grab(e, false);
       return;
     }

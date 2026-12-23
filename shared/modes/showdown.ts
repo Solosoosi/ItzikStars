@@ -12,6 +12,7 @@ export const showdown: ModeDef = {
   id: 'showdown',
   name: 'Last One Standing',
   goal: 'Break crates to get stronger, stay out of the storm and be the last one left',
+  hebrew: { name: 'האחרון שנשאר', goal: 'שוברים ארגזים כדי להתחזק, בורחים מהסערה ונשארים אחרונים' },
   teams: false,
   respawn: null,
 

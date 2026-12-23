@@ -18,7 +18,9 @@ export const RELATION_COLORS: Record<Relation, string> = {
 };
 
 /** How far a character leans back, so you see a face and not only a hat. */
-const LEAN = 0.24;
+const LEAN = 0.32;
+/** Characters are a bit bigger than life, so you can tell them apart on a small phone. */
+const SIZE = 1.2;
 
 export class FighterView {
   readonly player: PlayerView;
@@ -72,10 +74,16 @@ export class FighterView {
     this.particles = options.particles;
     this.effects = options.effects;
     this.dust = options.dust;
-    this.character = new Character(options.def, { shadow: true, outline: 0.03 });
+    this.character = new Character(options.def, { shadow: true, outline: 0.02 });
     this.character.lean(-LEAN * options.side);
+    this.character.root.scale.setScalar(SIZE);
     this.character.root.visible = false;
     this.plate.show(false);
+  }
+
+  /** Top of the head above the ground, in tiles. */
+  get height(): number {
+    return this.character.height * SIZE;
   }
 
   get color(): string {
@@ -172,14 +180,14 @@ export class FighterView {
     particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.55, color: this.color, alpha: 0.95 * fade });
 
     if (this.has(Flag.Immune)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: 0.62 + lift, size: 0.86, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 + lift, size: 1.02, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: 0.62 + lift, size: 0.88, color: '#ffc93c', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 + lift, size: 1.04, color: '#ffc93c', alpha: 0.95 * fade });
     }
     if (this.has(Flag.Stunned)) {
       for (const offset of [0, 2.1, 4.2]) {
         const turn = this.time * 5 + offset;
-        particles.draw({ shape: Shape.Twinkle, x: x + Math.cos(turn) * 0.34, y: y + Math.sin(turn) * 0.2, z: character.height + 0.12, size: 0.15, color: '#ffd84a' });
+        particles.draw({ shape: Shape.Twinkle, x: x + Math.cos(turn) * 0.34, y: y + Math.sin(turn) * 0.2, z: this.height + 0.12, size: 0.15, color: '#ffd84a' });
       }
     }
     if (this.has(Flag.Burning) && this.time > this.nextFlame) {

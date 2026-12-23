@@ -3,7 +3,7 @@
 import { findMode } from '../../../shared/modes/index.ts';
 import type { MatchResults, ResultRow } from '../../../shared/protocol.ts';
 import type { App } from '../app.ts';
-import { ordinal } from '../game/game.ts';
+import { ordinal } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { button, face } from './parts.ts';
 

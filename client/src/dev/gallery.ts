@@ -1,6 +1,7 @@
 // A page for whoever adds brawlers: shows everyone from the front, from the side
 // and the way they look during a match. Open /gallery.html while `npm run dev` runs.
-//   /gallery.html?id=boomer   shows a single brawler, big
+//   /gallery.html?id=boomer        shows a single brawler, big
+//   /gallery.html?id=boomer,luna   or some of them
 //   /gallery.html?view=game   only the in-match angle
 
 import '@fontsource/lilita-one';
@@ -10,8 +11,8 @@ import { BRAWLERS } from '../../../shared/brawlers/index.ts';
 import { Character } from '../view/character.ts';
 
 const query = new URLSearchParams(location.search);
-const id = query.get('id');
-const everyone = [...BRAWLERS, template].filter((b) => !id || b.id === id);
+const ids = query.get('id')?.split(',');
+const everyone = [...BRAWLERS, template].filter((b) => !ids || ids.includes(b.id));
 const inGame = query.get('view') === 'game';
 
 await document.fonts.load('40px "Lilita One"');
@@ -27,11 +28,29 @@ const sun = new DirectionalLight('#fff4dc', 1.75);
 sun.position.set(-3, 7, 6);
 scene.add(sun);
 
+const close = ids !== undefined && !inGame;
+const columns = everyone.length > 3 ? 2 : 1;
+const lines = Math.ceil(everyone.length / columns);
+
+/** One brawler, big: from the front, running, from the back, and moving their arms. */
+function closeUp(def: (typeof everyone)[number], n: number) {
+  const [column, line] = [n % columns, Math.floor(n / columns)];
+  return [70, 25, 262].map((degrees, i) => {
+    const character = new Character(def, { outline: 0.01, fine: true });
+    character.root.position.x = (i - 1 + (column - (columns - 1) / 2) * 3.1) * 1.25;
+    character.root.position.y = ((lines - 1) / 2 - line) * 1.95;
+    character.face((degrees * Math.PI) / 180);
+    scene.add(character.root);
+    return { character, heading: (degrees * Math.PI) / 180, row: i };
+  });
+}
+
 const cast = everyone.flatMap((def, i) => {
+  if (close) return closeUp(def, i);
   const x = (i - (everyone.length - 1) / 2) * 1.35;
   const angles = inGame ? [90, 20, 250] : [90, 35, 250];
   return angles.map((degrees, row) => {
-    const character = new Character(def, { outline: inGame ? 0.028 : 0.014 });
+    const character = new Character(def, { outline: 0.016 });
     character.root.position.set(x, inGame ? 0 : (1 - row) * 1.95, inGame ? (row - 1) * 2 : 0);
     character.face((degrees * Math.PI) / 180);
     scene.add(character.root);
@@ -40,9 +59,9 @@ const cast = everyone.flatMap((def, i) => {
 });
 
 const camera = new PerspectiveCamera(inGame ? 32 : 24, innerWidth / innerHeight, 0.1, 100);
-const span = Math.max(everyone.length * 1.35, inGame ? 7 : 6.2);
+const span = close ? 3.7 * columns : Math.max(everyone.length * 1.35, inGame ? 7 : 6.2);
 const tan = Math.tan((camera.fov * Math.PI) / 360);
-const distance = Math.max(span / 2 / tan / camera.aspect, (inGame ? 2.7 : 3.0) / tan);
+const distance = Math.max(span / 2 / tan / camera.aspect, (close ? lines : inGame ? 2.7 : 3.0) / tan);
 if (inGame) {
   const pitch = (56 * Math.PI) / 180;
   camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);

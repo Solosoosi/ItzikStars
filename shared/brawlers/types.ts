@@ -289,4 +289,14 @@ export interface BrawlerDef {
   attack: Ability;
   super: SuperAbility;
   look: Look;
+  /**
+   * The same words for players who use the game in Hebrew. Everything here can be left out,
+   * then they see the English (or whatever you wrote above).
+   */
+  hebrew?: {
+    name?: string;
+    title?: string;
+    attack?: { name: string; description: string };
+    super?: { name: string; description: string };
+  };
 }

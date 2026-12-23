@@ -5,12 +5,15 @@ import type { MatchView, PlayerView } from '../../../shared/protocol.ts';
 import { EMOTES } from '../../../shared/protocol.ts';
 import { findMode } from '../../../shared/modes/index.ts';
 import type { ModeState } from '../../../shared/modes/types.ts';
+import { playerName, t } from '../lang/index.ts';
 import type { Portraits } from '../view/portraits.ts';
 import { el, icon, type IconName, nameOf } from './dom.ts';
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold';
 
 const SCORE_ICONS: Record<string, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'people' };
+/** Knockouts in the corner: how many at once. */
+const LINES = 3;
 
 export class Hud {
   readonly node = el('div', { class: 'hud' });
@@ -25,7 +28,7 @@ export class Hud {
   private readonly theirs = el('b');
   private readonly holding = el('div', { class: 'holding' });
   private readonly emotes = el('div', { class: 'emotes' });
-  private readonly signal = el('div', { class: 'signal' }, icon('wifi'), el('span', { text: 'Reconnecting…' }));
+  private readonly signal = el('div', { class: 'signal' }, icon('wifi'), el('span', { text: t('Reconnecting…') }));
   private bannerTimer = 0;
   private readonly myTeam: number;
   private readonly match: MatchView;
@@ -59,7 +62,7 @@ export class Hud {
           this.clock,
           el('div', { class: 'side theirs' }, this.theirs, icon(sign)),
         )
-      : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon('people'), this.mine, el('small', { text: 'left' })));
+      : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon('people'), this.mine, el('small', { text: t('left') })));
 
     for (const [i, emoji] of EMOTES.entries()) {
       this.emotes.append(
@@ -81,10 +84,10 @@ export class Hud {
       this.banner,
       this.back,
       this.eyes,
-      el('button', { class: 'round exit', tap: options.leave, attrs: { 'aria-label': 'Leave the match' } }, icon('door')),
+      el('button', { class: 'round exit', tap: options.leave, attrs: { 'aria-label': t('Leave the match') } }, icon('door')),
       el(
         'button',
-        { class: 'round talk', tap: () => this.emotes.classList.toggle('open'), attrs: { 'aria-label': 'Send an emoji' } },
+        { class: 'round talk', tap: () => this.emotes.classList.toggle('open'), attrs: { 'aria-label': t('Send an emoji') } },
         icon('smile'),
       ),
       this.emotes,
@@ -96,8 +99,8 @@ export class Hud {
     const teams = findMode(this.match.mode)?.teams;
     const score = teams && this.myTeam === 1 ? [state.score[1], state.score[0]] : state.score;
     const outOf = state.target ? `/${state.target}` : '';
-    this.mine.textContent = teams ? `${score[0]}${outOf}` : String(score[0]);
-    this.theirs.textContent = `${score[1]}${outOf}`;
+    this.mine.textContent = String(score[0]) + (teams ? outOf : '');
+    this.theirs.textContent = String(score[1]) + outOf;
     if (state.time >= 0) {
       const seconds = String(state.time % 60).padStart(2, '0');
       this.clock.textContent = `${Math.floor(state.time / 60)}:${seconds}`;
@@ -108,13 +111,13 @@ export class Hud {
     this.holding.hidden = holder < 0;
     if (state.countdown) {
       this.holding.className = `holding ${mine ? 'mine' : 'theirs'}`;
-      this.holding.textContent = `${mine ? 'Hold on!' : 'Stop them!'} ${state.countdown.seconds}`;
+      this.holding.textContent = `${t(mine ? 'Hold on!' : 'Stop them!')} ${state.countdown.seconds}`;
     }
     if (holder >= 0 && holder !== this.lastHolder) this.onHold(mine);
     this.lastHolder = holder;
   }
 
-  /** A big message in the middle of the screen. */
+  /** A big message in the upper part of the screen, so it never covers your brawler. */
   say(text: string, options: { tone?: Tone; small?: string; seconds?: number } = {}): void {
     clearTimeout(this.bannerTimer);
     this.banner.replaceChildren(
@@ -132,13 +135,14 @@ export class Hud {
 
   private person(player: PlayerView): HTMLElement {
     const side = player.id === this.match.you ? 'me' : player.team === this.myTeam ? 'mate' : 'enemy';
-    return el('span', { class: `who ${side}` }, el('img', { attrs: { src: this.portraits.get(player.brawler), alt: '' } }), nameOf(player.name));
+    return el('span', { class: `who ${side}` }, el('img', { attrs: { src: this.portraits.get(player.brawler), alt: '' } }), nameOf(playerName(player)));
   }
 
   knockout(victim: PlayerView, by: PlayerView | null): void {
     const line = el('div', { class: 'line' }, by && this.person(by), icon('burst'), this.person(victim));
     this.feedList.append(line);
-    while (this.feedList.children.length > 4) this.feedList.firstChild?.remove();
+    if (by?.id === this.match.you) line.classList.add('yours');
+    while (this.feedList.children.length > LINES) this.feedList.firstChild?.remove();
     setTimeout(() => line.classList.add('gone'), 3600);
     setTimeout(() => line.remove(), 4000);
   }
@@ -155,7 +159,7 @@ export class Hud {
     if (player === this.watched) return;
     this.watched = player;
     this.eyes.hidden = !player;
-    this.eyes.replaceChildren(...(player ? ['Watching', this.person(player)] : []));
+    this.eyes.replaceChildren(...(player ? [t('Watching'), this.person(player)] : []));
   }
 
   hurt(): void {

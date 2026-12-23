@@ -4,11 +4,13 @@ import {
   Bone as SceneBone,
   type BufferGeometry,
   CanvasTexture,
+  Euler,
   Group,
   MathUtils,
+  Matrix4,
   Mesh,
-  MeshToonMaterial,
-  PlaneGeometry,
+  type MeshToonMaterial,
+  Quaternion,
   Skeleton,
   SkinnedMesh,
   SRGBColorSpace,
@@ -16,67 +18,90 @@ import {
 } from 'three';
 import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { angleDelta } from '../../../shared/math.ts';
-import { buildBody } from './looks/body.ts';
-import { buildHead } from './looks/head.ts';
-import { buildItem, type Grip, gripOf } from './looks/items.ts';
-import { type Body, Bone, HEAD } from './looks/parts.ts';
-import { INK, outlineMaterial, skinMaterial } from './materials.ts';
-import { Sculpture } from './sculpt.ts';
+import { buildBody, shirtPatch } from './looks/body.ts';
+import { buildHead, HEAD_MIDDLE, LIDS, tailSpot } from './looks/head.ts';
+import { buildItem, type Grip, gripOf, SECOND_HAND } from './looks/items.ts';
+import { type Body, Bone, HEAD, PARENTS, TORSO_DEPTH } from './looks/parts.ts';
+import { decalMaterial, depthOnly, INK, outlineMaterial, skinMaterial } from './materials.ts';
+import { Sculpture, withDetail } from './sculpt.ts';
 
 interface Model {
   geometry: BufferGeometry;
   /** Resting places of the bones. */
   origins: Vector3[];
   height: number;
+  half: number;
+  chest: number;
+  arm: number;
 }
 
-const PARENTS = [-1, Bone.Hips, Bone.Chest, Bone.Chest, Bone.Chest, Bone.Hips, Bone.Hips];
 const models = new Map<string, Model>();
 
-/** Builds the model once. Everyone who plays this brawler shares it. */
-function modelOf(def: BrawlerDef): Model {
-  const known = models.get(def.id);
+/** Builds the model once. Everyone who plays this brawler shares it. `fine` is rounder, for close-ups. */
+function modelOf(def: BrawlerDef, fine: boolean): Model {
+  const key = `${def.id}${fine ? '+' : ''}`;
+  const known = models.get(key);
   if (known) return known;
-  const { look } = def;
-  const height = look.height ?? 1;
-  const width = look.width ?? 1;
-  const legs = 0.35 * height;
-  const chest = 0.4 * height;
-  const half = 0.215 * width;
-  const arms = 0.31 * (0.5 + height / 2);
-  const hips = legs + 0.03;
-  const shoulder = hips + chest * 0.84;
-  const origins = [
-    new Vector3(0, hips, 0),
-    new Vector3(0, hips, 0),
-    new Vector3(0, hips + chest + 0.03, 0.01),
-    new Vector3(-half - 0.045, shoulder, 0),
-    new Vector3(half + 0.045, shoulder, 0),
-    new Vector3(-half * 0.52, hips, 0),
-    new Vector3(half * 0.52, hips, 0),
-  ];
-  const model = new Sculpture(origins);
-  const body: Body = { look, model, half, chest, legs, arms, origins };
-  buildBody(body);
-  buildHead(body);
-  buildItem(body);
-  const built = { geometry: model.build(), origins, height: hips + chest + HEAD * 2 };
-  models.set(def.id, built);
+  const built = withDetail(fine ? 2 : 1, (): Model => {
+    const { look } = def;
+    const height = look.height ?? 1;
+    const width = look.width ?? 1;
+    /** The leg joints sit a bit below the waist, hidden by the shirt. */
+    const drop = 0.05;
+    const legs = 0.36 * height - drop;
+    const chest = 0.39 * height;
+    const half = 0.212 * width;
+    const arm = 0.17 * (0.5 + height / 2);
+    const hips = legs + drop + 0.022;
+    const shoulder = hips + chest * 0.8;
+    const wide = half + 0.026;
+    const neck: [number, number, number] = [0, hips + chest + 0.045, 0.012];
+    const spot = (x: number, y: number, z = 0) => new Vector3(x, y, z);
+    const fromNeck = ([x, y, z]: [number, number, number]) => spot(neck[0] + x, neck[1] + y, neck[2] + z);
+    const origins = [
+      spot(0, hips),
+      spot(0, hips),
+      spot(...neck),
+      spot(-wide, shoulder),
+      spot(wide, shoulder),
+      spot(-half * 0.47, hips - drop),
+      spot(half * 0.47, hips - drop),
+      spot(-wide, shoulder - arm),
+      spot(wide, shoulder - arm),
+      spot(-wide, shoulder - arm * 1.9 - 0.045),
+      spot(wide, shoulder - arm * 1.9 - 0.045),
+      spot(-half * 0.47, hips - drop - legs / 2),
+      spot(half * 0.47, hips - drop - legs / 2),
+      fromNeck(LIDS),
+      fromNeck(tailSpot(look)),
+      spot(0, hips + chest),
+    ];
+    const model = new Sculpture(origins);
+    const body: Body = { look, model, half, chest, legs, arm, origins };
+    buildBody(body);
+    buildHead(body);
+    buildItem(body);
+    return { geometry: model.build(), origins, height: neck[1] + HEAD_MIDDLE + HEAD, half, chest, arm };
+  });
+  models.set(key, built);
   return built;
 }
 
 /** Forget a model, so it is built again after its look changed. */
 export const forgetModel = (id: string): void => {
-  models.get(id)?.geometry.dispose();
-  models.delete(id);
+  for (const key of [id, `${id}+`]) {
+    models.get(key)?.geometry.dispose();
+    models.delete(key);
+  }
 };
 
-type Move = 'recoil' | 'punch' | 'throw' | 'raise';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
-  if (ability.kind === 'punch') return grip === 'fists' ? 'punch' : 'throw';
+  if (ability.kind === 'dash') return ability.jump ? 'raise' : 'dash';
+  if (ability.kind === 'punch') return grip === 'fists' ? 'punch' : 'swing';
   if (ability.kind === 'throw') return 'throw';
-  if (ability.kind === 'shoot') return grip === 'aim' ? 'recoil' : 'throw';
+  if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : 'throw';
   return 'raise';
 };
 
@@ -89,7 +114,107 @@ export interface Motion {
   lift?: number;
   dizzy?: boolean;
   cheering?: boolean;
+  sad?: boolean;
+  /** 0 to 1 while being knocked out. */
+  falling?: number;
 }
+
+/** A weight on a spring: hair, capes and the bounce of the whole body. */
+class Spring {
+  value = 0;
+  private speed = 0;
+  private readonly pull: number;
+  private readonly drag: number;
+  constructor(pull: number, drag: number) {
+    this.pull = pull;
+    this.drag = drag;
+  }
+  kick(speed: number): void {
+    this.speed += speed;
+  }
+  update(goal: number, dt: number): number {
+    // Small steps, so it stays calm on slow phones.
+    for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      this.speed += ((goal - this.value) * this.pull - this.speed * this.drag) * step;
+      this.value += this.speed * step;
+    }
+    return this.value;
+  }
+}
+
+/** Where a hand is and which way it points, seen from the hips and turned like the chest. */
+class HandGoal {
+  readonly at = new Vector3();
+  readonly turn = new Quaternion();
+  private readonly nextAt = new Vector3();
+  private readonly nextTurn = new Quaternion();
+  private readonly angles = new Euler(0, 0, 0, 'YXZ');
+
+  /** `pitch` up is minus, `yaw` turns to the character's left. All in radians. */
+  aim(x: number, y: number, z: number, pitch: number, yaw = 0, roll = 0): void {
+    this.nextAt.set(x, y, z);
+    this.nextTurn.setFromEuler(this.angles.set(pitch, yaw, roll));
+  }
+
+  /** Mixes in another pose. */
+  blend(share: number, x: number, y: number, z: number, pitch: number, yaw = 0, roll = 0): void {
+    this.nextAt.lerp(blendAt.set(x, y, z), share);
+    this.nextTurn.slerp(blendTurn.setFromEuler(this.angles.set(pitch, yaw, roll)), share);
+  }
+
+  /** Turns the whole goal around the body, for when the chest is twisted. */
+  around(yaw: number): void {
+    blendTurn.setFromAxisAngle(UP, yaw);
+    this.nextAt.applyQuaternion(blendTurn);
+    this.nextTurn.premultiply(blendTurn);
+  }
+
+  settle(speed: number, dt: number): void {
+    const share = dt === 0 ? 1 : 1 - Math.exp(-dt * speed);
+    this.at.lerp(this.nextAt, share);
+    this.turn.slerp(this.nextTurn, share);
+  }
+}
+
+const UP = new Vector3(0, 1, 0);
+const blendAt = new Vector3();
+const blendTurn = new Quaternion();
+const [dir, across, elbow, along, side, back] = Array.from({ length: 6 }, () => new Vector3());
+const basis = new Matrix4();
+const q = new Quaternion();
+
+/** Bends an arm so that the hand gets to its goal. */
+function reach(upper: SceneBone, fore: SceneBone, hand: SceneBone, goal: HandGoal, a: number, b: number, outward: number): void {
+  const shoulder = upper.position;
+  dir.copy(goal.at).sub(shoulder);
+  const far = MathUtils.clamp(dir.length(), Math.abs(a - b) + 0.01, a + b - 0.002);
+  dir.normalize();
+  // Elbows point down, out and a little back.
+  across.set(outward * 0.75, -1, -0.45);
+  across.addScaledVector(dir, -across.dot(dir)).normalize();
+  const angle = Math.acos(MathUtils.clamp((a * a + far * far - b * b) / (2 * a * far), -1, 1));
+  elbow.copy(dir).multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle));
+  along.copy(dir).multiplyScalar(far).addScaledVector(elbow, -a).normalize();
+  const bendAngle = Math.acos(MathUtils.clamp(elbow.dot(along), -1, 1));
+  // The upper arm hangs along -y, and the elbow bends it towards +z.
+  back.copy(along).addScaledVector(elbow, -along.dot(elbow));
+  if (back.lengthSq() < 1e-6) back.copy(across).negate();
+  back.normalize();
+  elbow.negate();
+  side.crossVectors(elbow, back);
+  upper.quaternion.setFromRotationMatrix(basis.makeBasis(side, elbow, back));
+  fore.quaternion.setFromAxisAngle(AXIS_X, -bendAngle);
+  // The hand turns on its own.
+  hand.quaternion.copy(q.copy(upper.quaternion).multiply(fore.quaternion).invert()).multiply(goal.turn);
+}
+const AXIS_X = new Vector3(1, 0, 0);
+
+const { sin, cos, max, abs, exp, PI } = Math;
+/** From 0 to 1 and back to 0. */
+const arch = (t: number): number => (t <= 0 || t >= 1 ? 0 : sin(t * PI));
+/** Shoots a bit too far and comes back. */
+const snap = (t: number): number => (t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
 
 export class Character {
   readonly root = new Group();
@@ -98,27 +223,39 @@ export class Character {
   private readonly spin = new Group();
   /** Top of the head, for name plates. */
   readonly height: number;
+  private readonly model: Model;
   private readonly bones: SceneBone[];
   private readonly rest: Vector3[];
   private readonly skin = skinMaterial();
-  private readonly line = outlineMaterial(0.02);
+  private readonly line: ReturnType<typeof outlineMaterial>;
+  private readonly depth = depthOnly();
+  private readonly veil: SkinnedMesh;
   private readonly body = new Group();
   private readonly grip: Grip;
   private readonly labels: MeshToonMaterial[] = [];
+  private readonly right = new HandGoal();
+  private readonly left = new HandGoal();
 
   private time = Math.random() * 10;
   private stride = 0;
   private run = 0;
   private turn = 0;
+  private joy = 0;
   private move: Move = 'recoil';
+  private big = false;
   private moveAge = 9;
   private moveLength = 0.3;
-  private squash = 0;
+  private nextBlink = 1 + Math.random() * 3;
+  private readonly bounce = new Spring(420, 17);
+  private readonly tail = new Spring(120, 9);
+  private readonly tailSide = new Spring(120, 8);
+  private readonly cape = new Spring(70, 9);
 
-  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number } = {}) {
+  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number; fine?: boolean } = {}) {
     this.def = def;
     this.grip = gripOf(def.look.item?.style);
-    const model = modelOf(def);
+    const model = modelOf(def, options.fine ?? false);
+    this.model = model;
     this.height = model.height;
 
     this.bones = model.origins.map(() => new SceneBone());
@@ -128,21 +265,28 @@ export class Character {
       if (PARENTS[i] >= 0) this.bones[PARENTS[i]].add(bone);
     });
 
+    this.line = outlineMaterial(options.outline ?? 0.016);
     const mesh = new SkinnedMesh(model.geometry, this.skin);
     const outline = new SkinnedMesh(model.geometry, this.line);
-    this.line.thickness.value = options.outline ?? 0.02;
+    this.veil = new SkinnedMesh(model.geometry, this.depth);
+    this.veil.visible = false;
     mesh.castShadow = options.shadow ?? false;
-    // The model never leaves its spot by much, so skip the expensive size checks.
-    mesh.frustumCulled = outline.frustumCulled = false;
-    this.body.add(this.bones[0], mesh, outline);
+    mesh.receiveShadow = options.fine ?? false;
+    // Characters are drawn before smoke and other see-through things.
+    this.veil.renderOrder = -3;
+    mesh.renderOrder = outline.renderOrder = -2;
+    this.body.add(this.bones[0], this.veil, mesh, outline);
     this.body.updateMatrixWorld(true);
     const skeleton = new Skeleton(this.bones);
-    mesh.bind(skeleton);
-    outline.bind(skeleton);
+    for (const part of [this.veil, mesh, outline]) {
+      // The model never leaves its spot by much, so skip the expensive size checks.
+      part.frustumCulled = false;
+      part.bind(skeleton);
+    }
     this.root.add(this.spin);
     this.spin.add(this.body);
     this.addLabel();
-    this.update(0, { speed: 0, heading: Math.PI / 2 });
+    this.update(0, { speed: 0, heading: PI / 2 });
   }
 
   /** The number or word on the shirt. */
@@ -151,23 +295,23 @@ export class Character {
     const text = look.shirt.text;
     if (!text) return;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
+    canvas.width = 256;
+    canvas.height = 224;
     const pen = canvas.getContext('2d');
     if (!pen) return;
     pen.fillStyle = look.shirt.accent ?? '#ffffff';
-    pen.font = `${text.length > 2 ? 54 : 92}px "Lilita One", "Rubik", sans-serif`;
+    pen.font = `900 ${text.length > 3 ? 78 : text.length > 2 ? 104 : 176}px "Lilita One", "Rubik", sans-serif`;
     pen.textAlign = 'center';
     pen.textBaseline = 'middle';
-    pen.fillText(text, 64, 70, 120);
+    pen.fillText(text, 128, 122, 230);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
-    const half = 0.215 * (look.width ?? 1);
-    const chest = 0.4 * (look.height ?? 1);
-    for (const side of [1, -1]) {
-      const material = new MeshToonMaterial({ map, transparent: true, depthWrite: false });
-      const label = new Mesh(new PlaneGeometry(half * 1.35, half * 1.35), material);
-      label.position.set(0, chest * 0.5, side * (half * 0.66 + 0.012));
-      if (side < 0) label.rotation.y = Math.PI;
+    map.anisotropy = 4;
+    for (const behind of [false, true]) {
+      const material = decalMaterial(map);
+      const label = new Mesh(shirtPatch(this.model.half, this.model.chest, behind), material);
+      label.scale.z = TORSO_DEPTH;
+      label.renderOrder = -1;
       this.labels.push(material);
       this.bones[Bone.Chest].add(label);
     }
@@ -176,25 +320,36 @@ export class Character {
   /** Plays the movement for an ability. */
   act(ability: Ability): void {
     this.move = moveFor(ability, this.grip);
+    this.big = ability === this.def.super;
     this.moveAge = 0;
     const seconds =
       ability.kind === 'shoot'
         ? (ability.bursts ?? 1) * (ability.burstDelay ?? 0.1)
         : ability.kind === 'punch'
           ? (ability.hits ?? 1) * (ability.hitDelay ?? 0.12)
-          : 0;
-    this.moveLength = Math.max(this.move === 'punch' ? 0.2 : 0.3, seconds);
+          : ability.kind === 'dash'
+            ? ability.range / ability.speed
+            : 0;
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2 }[this.move];
+    this.moveLength = max(shortest, seconds);
+    this.bounce.kick(this.big ? 5 : 2.2);
   }
 
   hurt(): void {
-    this.skin.flash.value = 0.75;
-    this.squash = 1;
+    this.skin.flash.value = 0.7;
+    this.bounce.kick(4.5);
+  }
+
+  /** A bounce, for landing or popping up. */
+  land(): void {
+    this.bounce.kick(7);
   }
 
   /** 1 is solid, lower is see-through. */
   set fade(value: number) {
-    this.skin.fade.value = value;
-    this.line.fade.value = value;
+    this.skin.opacity = value;
+    this.line.opacity = value;
+    this.veil.visible = value < 0.99;
     for (const label of this.labels) label.opacity = value;
   }
 
@@ -210,124 +365,243 @@ export class Character {
 
   /** Turns at once instead of smoothly. */
   face(heading: number): void {
-    this.turn = Math.PI / 2 - heading;
+    this.turn = PI / 2 - heading;
   }
 
   update(dt: number, motion: Motion): void {
     this.time += dt;
     this.moveAge += dt;
-    this.skin.flash.value = Math.max(0, this.skin.flash.value - dt * 5);
-    this.squash = Math.max(0, this.squash - dt * 6);
+    this.skin.flash.value = max(0, this.skin.flash.value - dt * 5);
 
-    const target = Math.PI / 2 - motion.heading;
-    this.turn += angleDelta(this.turn, target) * (1 - Math.exp(-dt * 18));
+    const turned = angleDelta(this.turn, PI / 2 - motion.heading) * (1 - exp(-dt * 18));
+    this.turn += turned;
     this.spin.rotation.y = this.turn;
 
-    this.run = MathUtils.damp(this.run, motion.speed > 0.2 ? 1 : 0, 14, dt);
-    this.stride += dt * (4 + motion.speed * 3.1);
-    const { run, time, stride } = this;
-    const swing = Math.sin(stride) * run;
-    const breath = Math.sin(time * 2.4) * (1 - run);
+    this.run = MathUtils.damp(this.run, motion.speed > 0.2 ? 1 : 0, 13, dt);
+    this.joy = MathUtils.damp(this.joy, motion.cheering ? 1 : 0, 9, dt);
+    this.stride += dt * (4.4 + motion.speed * 3);
+    const { run, time, stride, joy, bones, model } = this;
+    const { chest: c, half: h, arm } = model;
+    const s = sin(stride) * run;
+    const k = cos(stride) * run;
+    const calm = 1 - run;
+    const breath = sin(time * 2.3) * calm;
     const lift = motion.lift ?? 0;
 
-    const [hips, chest, head, armR, armL, legR, legL] = this.bones;
-    hips.position.y = this.rest[0].y + Math.abs(Math.cos(stride)) * 0.055 * run + breath * 0.006;
-    hips.rotation.set(0, swing * 0.12, Math.sin(stride) * 0.035 * run);
-    chest.rotation.set(0.15 * run + breath * 0.015, -swing * 0.2, 0);
-    // Look up a little: the camera is above.
-    head.rotation.set(-0.17 - 0.08 * run + breath * 0.015, swing * 0.1, 0);
-    legR.rotation.x = swing * 0.95;
-    legL.rotation.x = -swing * 0.95;
+    const [hips, chest, head, armR, armL, legR, legL, foreR, foreL, handR, handL, shinR, shinL, lids, tail, cape] = bones;
+    const aiming = this.grip === 'aim';
+    /** How far the upper body is turned sideways, left shoulder first. */
+    let twist = aiming ? -0.52 : this.grip === 'fists' ? -0.3 : 0;
 
+    // ------------------------------------------------------------- walking
+    hips.position.copy(this.rest[Bone.Hips]);
+    hips.position.y += abs(k) * 0.06 - run * 0.012 + breath * 0.004 - calm * 0.008;
+    // Standing still, the hips turn a little with the shoulders.
+    const stance = twist * 0.4 * calm;
+    hips.rotation.set(run * 0.06, stance + s * 0.16, -k * 0.05);
+    chest.rotation.set(0.16 * run + breath * 0.018 + 0.03, twist - stance - s * 0.2, k * 0.04);
+    legR.rotation.set(-s * 0.98 - run * 0.12 + calm * (aiming ? 0.2 : 0.02), 0, -0.07 * calm);
+    legL.rotation.set(s * 0.98 - run * 0.12 - calm * (aiming ? 0.24 : 0.06), 0, 0.07 * calm);
+    shinR.rotation.x = run * 0.22 + max(0, k) * 1.35 + calm * 0.08;
+    shinL.rotation.x = run * 0.22 + max(0, -k) * 1.35 + calm * 0.12;
+    // Looks up a little, because the camera is above. The face stays forward.
+    head.rotation.set(-0.15 - 0.12 * run + breath * 0.012, -twist * 0.92 + s * 0.05 + sin(time * 0.55) * 0.1 * calm, sin(time * 0.8) * 0.025 * calm);
+
+    // ---------------------------------------------------------------- arms
+    const { right, left } = this;
     switch (this.grip) {
       case 'aim':
-        armR.rotation.set(-1.42 + breath * 0.03 + Math.abs(swing) * 0.05, 0, 0.1);
-        armL.rotation.set(-1.32 + breath * 0.03, 0, -0.78);
+      case 'carry': {
+        const [ox, oy, oz] = SECOND_HAND[this.def.look.item?.style ?? 'blaster'] ?? [0.05, 0, 0.14];
+        const x = aiming ? -0.085 : -ox / 2 - 0.01;
+        const y = c * (aiming ? 0.62 : 0.48) + breath * 0.008 + abs(k) * 0.012;
+        const z = (aiming ? 0.17 : 0.27) + h * 0.2;
+        right.aim(x, y, z, -0.03 + breath * 0.02 + abs(s) * 0.05, s * 0.05);
+        left.aim(x + ox, y + oy, z + oz, aiming ? 0.1 : 0, aiming ? -0.3 : 0, aiming ? 0.5 : 0);
         break;
+      }
       case 'fists':
-        armR.rotation.set(-0.95 * (1 - run * 0.4) - swing * 0.75 + breath * 0.05, 0, 0.26);
-        armL.rotation.set(-0.95 * (1 - run * 0.4) + swing * 0.75 - breath * 0.05, 0, -0.26);
+        right.aim(-0.1 - run * 0.1, c * (0.8 - run * 0.28) + breath * 0.012, 0.24 - s * 0.2 - run * 0.06, -0.55 + run * 0.4, 0.35 - run * 0.3);
+        left.aim(0.13 + run * 0.08, c * (0.76 - run * 0.26) - breath * 0.012, 0.29 + s * 0.2 - run * 0.1, -0.55 + run * 0.4, -0.35 + run * 0.3);
         break;
       case 'hold':
-        armR.rotation.set(-1.02 + swing * 0.22 + breath * 0.04, 0, -0.06);
-        armL.rotation.set(swing * 0.9 - 0.1 + breath * 0.04, 0, 0.18);
+        right.aim(-h - 0.075, c * 0.46 + breath * 0.01 + abs(k) * 0.012, 0.2 - s * 0.09, -0.12 + s * 0.12, 0.12);
+        left.aim(h + 0.09, c * (0.16 + run * 0.24) + breath * 0.008, 0.045 + s * 0.23 + run * 0.03, 1.25 - run * 1.0, 0, 0);
         break;
     }
-    armR.position.copy(this.rest[Bone.ArmR]);
-    armL.position.copy(this.rest[Bone.ArmL]);
-    if (this.moveAge < this.moveLength + 0.12) this.playMove(armR, armL, chest);
 
-    if (motion.cheering) {
-      const hop = Math.abs(Math.sin(time * 6.5));
-      hips.position.y += hop * 0.16;
-      armR.rotation.set(-2.85 + Math.sin(time * 13) * 0.2, 0, -0.25);
-      armL.rotation.set(-2.85 - Math.sin(time * 13) * 0.2, 0, 0.25);
-      legR.rotation.x = -hop * 0.35;
-      legL.rotation.x = hop * 0.35;
+    const acting = this.moveAge < this.moveLength + 0.14;
+    if (acting) twist += this.playMove(chest, hips);
+    if (lift > 0) {
+      legR.rotation.set(-1.15, 0, -0.12);
+      legL.rotation.set(-0.5, 0, 0.12);
+      shinR.rotation.x = 1.5;
+      shinL.rotation.x = 1.1;
+      chest.rotation.x = 0.4;
+    }
+    if (joy > 0.01) this.celebrate(chest, head, hips);
+    if (motion.sad) {
+      head.rotation.set(0.4 + sin(time * 1.6) * 0.03, sin(time * 1.6) * 0.22, 0);
+      chest.rotation.set(0.2, 0, 0);
+      twist = 0;
+      right.aim(-h - 0.07, c * 0.02, 0.1, 1.45);
+      left.aim(h + 0.07, c * 0.02, 0.1, 1.45);
     }
     if (motion.dizzy) {
-      head.rotation.z = Math.sin(time * 7) * 0.24;
-      chest.rotation.z = Math.sin(time * 7 + 0.6) * 0.09;
+      head.rotation.z = sin(time * 7) * 0.26;
+      head.rotation.x = cos(time * 7) * 0.12;
+      chest.rotation.z = sin(time * 7 + 0.6) * 0.11;
+      right.aim(-h - 0.12, c * 0.3 + sin(time * 7) * 0.05, 0.1, 1.1);
+      left.aim(h + 0.12, c * 0.3 - sin(time * 7) * 0.05, 0.1, 1.1);
     }
-    if (lift > 0) {
-      legR.rotation.x = -0.9;
-      legL.rotation.x = -0.35;
-      chest.rotation.x = 0.35;
+    // Weapons keep pointing forward while the shoulders are turned.
+    if (twist && joy < 0.5) {
+      right.around(-twist);
+      left.around(-twist);
     }
-    this.body.position.y = lift;
-    this.body.scale.set(1 + this.squash * 0.07, 1 - this.squash * 0.09, 1 + this.squash * 0.07);
+    const speed = acting ? 42 : joy > 0.1 ? 20 : 24;
+    right.settle(speed, dt);
+    left.settle(speed, dt);
+    const reachB = arm * 0.9 + 0.045;
+    reach(armR, foreR, handR, right, arm, reachB, -1);
+    reach(armL, foreL, handL, left, arm, reachB, 1);
+
+    // ----------------------------------------------------- eyes, hair, cape
+    this.nextBlink -= dt;
+    if (this.nextBlink < -0.13) this.nextBlink = Math.random() < 0.18 ? 0.09 : 1.6 + Math.random() * 3.6;
+    const shut = motion.falling ? 1 : this.nextBlink < 0 ? arch(-this.nextBlink / 0.13) : 0;
+    lids.scale.set(1, max(0.04, shut), shut > 0.05 ? 1 : 0.6);
+
+    const rate = dt > 0 ? MathUtils.clamp(turned / dt, -9, 9) : 0;
+    tail.rotation.set(this.tail.update(run * 0.5 + breath * 0.03 + abs(k) * 0.16 + lift * 0.3, dt), 0, this.tailSide.update(-rate * 0.09 + s * 0.16, dt));
+    cape.rotation.set(max(-0.05, this.cape.update(0.1 + run * 0.72 + sin(time * 6) * 0.05 * run + sin(time * 1.4) * 0.025 + abs(rate) * 0.03 + lift * 0.4, dt)), 0, s * 0.06);
+
+    // ------------------------------------------------------ the whole body
+    const squash = MathUtils.clamp(this.bounce.update(0, dt), -0.35, 0.35);
+    const gone = motion.falling ?? 0;
+    this.body.position.set(0, lift + arch(gone) * 0.75, 0);
+    this.body.rotation.set(-gone * 1.5, gone * 7, 0);
+    const size = 1 - gone ** 3;
+    this.body.scale.set((1 + squash * 0.45) * size, (1 - squash * 0.6) * size, (1 + squash * 0.45) * size);
   }
 
-  private playMove(armR: SceneBone, armL: SceneBone, chest: SceneBone): void {
-    const { moveAge: age, moveLength: length } = this;
-    const fadeOut = MathUtils.clamp(1 - (age - length) / 0.12, 0, 1);
+  /** Attack poses. Returns how much further the upper body turns. */
+  private playMove(chest: SceneBone, hips: SceneBone): number {
+    const { moveAge: age, moveLength: length, right, left, big } = this;
+    const { chest: c, half: h } = this.model;
+    const out = MathUtils.clamp(1 - (age - length) / 0.14, 0, 1);
+    const power = big ? 1.4 : 1;
     switch (this.move) {
       case 'recoil': {
         // Shakes for as long as a burst lasts.
-        const kick = length > 0.32 ? Math.abs(Math.sin(age * 32)) * 0.6 * fadeOut : Math.exp(-age * 11);
-        armR.position.z -= kick * 0.09;
-        armL.position.z -= kick * 0.09;
-        armR.rotation.x -= kick * 0.3;
-        armL.rotation.x -= kick * 0.3;
-        chest.rotation.x -= kick * 0.12;
-        return;
+        const kick = (length > 0.32 ? 0.35 + abs(sin(age * 30)) * 0.65 : exp(-age * 10)) * out * power;
+        const x = this.grip === 'aim' ? -0.085 : -0.1;
+        const up = this.grip === 'aim' ? 0.64 : 0.52;
+        right.aim(x, c * up + kick * 0.035, 0.2 + h * 0.2 - kick * 0.13, -kick * 0.42);
+        const [ox, oy, oz] = SECOND_HAND[this.def.look.item?.style ?? 'blaster'] ?? [0.05, 0, 0.14];
+        left.aim(x + ox, c * up + oy + kick * 0.06, 0.2 + h * 0.2 + oz - kick * 0.13, 0.1 - kick * 0.42, -0.3, 0.5);
+        chest.rotation.x -= kick * 0.2;
+        hips.position.z -= kick * 0.05;
+        return 0;
       }
       case 'punch': {
         const beat = age / 0.12;
-        const reach = Math.sin((beat % 1) * Math.PI) * fadeOut;
-        const right = Math.floor(beat) % 2 === 0;
-        const [front, back] = right ? [armR, armL] : [armL, armR];
-        front.rotation.set(-1.55, 0, (right ? 1 : -1) * 0.18);
-        front.position.z += reach * 0.34;
-        back.rotation.set(-1.75, 0, (right ? -1 : 1) * 0.42);
-        chest.rotation.y = (right ? 1 : -1) * reach * 0.42;
-        return;
+        const jab = snap(MathUtils.clamp((beat % 1) * 2.2, 0, 1)) * (1 - ease((beat % 1) - 0.45, 0.55)) * out;
+        const first = Math.floor(beat) % 2 === 0;
+        const [hit, guard] = first ? [right, left] : [left, right];
+        const sign = first ? -1 : 1;
+        hit.aim(sign * (0.12 - jab * 0.09), c * 0.78, 0.22 + jab * 0.3 * power, -0.1, sign * -0.1);
+        guard.aim(-sign * 0.13, c * 0.86, 0.17, -0.8, sign * 0.4);
+        chest.rotation.x += jab * 0.14;
+        hips.position.z += jab * 0.07;
+        const twist = -sign * jab * 0.55;
+        chest.rotation.y += twist;
+        return 0;
       }
       case 'throw': {
-        const t = MathUtils.clamp(age / 0.26, 0, 1);
-        // Wind up, then swing through.
-        const angle = t < 0.3 ? MathUtils.lerp(-1.4, -3.1, t / 0.3) : MathUtils.lerp(-3.1, -0.65, (t - 0.3) / 0.7);
-        armR.rotation.x = MathUtils.lerp(armR.rotation.x, angle, fadeOut);
-        chest.rotation.y = Math.sin(t * Math.PI) * 0.4 * fadeOut;
-        chest.rotation.x += Math.sin(t * Math.PI) * 0.12 * fadeOut;
-        return;
+        // Wind up, then let go.
+        const t = MathUtils.clamp(age / (0.3 * (big ? 1.15 : 1)), 0, 1);
+        const wind = ease(t, 0.3) * (1 - ease(t - 0.3, 0.22));
+        const follow = ease(t - 0.3, 0.25);
+        right.blend(out, -h - 0.05 + follow * 0.16, c * (0.5 + wind * 0.95 + follow * 0.28), 0.1 - wind * 0.24 + follow * 0.32, -0.2 - wind * 1.5 + follow * 0.75, 0.1);
+        left.blend(out * 0.8, h + 0.08, c * (0.62 + wind * 0.2), 0.2 + wind * 0.12 - follow * 0.2, -0.2);
+        const twist = (wind * -0.55 + follow * 0.4 * (1 - ease(t - 0.7, 0.3))) * out * power;
+        chest.rotation.y += twist;
+        chest.rotation.x += (follow * 0.24 - wind * 0.16) * out * power;
+        hips.position.z += (follow - wind) * 0.05 * out;
+        return 0;
       }
-      case 'raise':
-        armR.rotation.set(MathUtils.lerp(armR.rotation.x, -2.75, fadeOut), 0, -0.3 * fadeOut);
-        armL.rotation.set(MathUtils.lerp(armL.rotation.x, -2.75, fadeOut), 0, 0.3 * fadeOut);
-        return;
+      case 'swing': {
+        const t = MathUtils.clamp(age / 0.3, 0, 1);
+        const wind = ease(t, 0.25) * (1 - ease(t - 0.25, 0.1));
+        const through = ease(t - 0.25, 0.4);
+        const a = 1.9 - through * 3.4;
+        right.blend(out, -sin(a) * 0.3, c * (0.72 + wind * 0.2), cos(a) * 0.3 + 0.03, 0.55 - wind * 0.5, -a * 0.95);
+        left.blend(out * 0.8, h + 0.1, c * 0.6, 0.12, -0.3);
+        const twist = (-wind * 0.7 + through * 0.75) * out * power;
+        chest.rotation.y += twist;
+        chest.rotation.x += through * 0.16 * out;
+        return 0;
+      }
+      case 'raise': {
+        const t = MathUtils.clamp(age / 0.2, 0, 1);
+        const up = snap(t) * out;
+        right.blend(out, -h - 0.02, c * (0.6 + up * 0.92), 0.12, -1.3, 0, 0.2);
+        left.blend(out, h + 0.02, c * (0.6 + up * 0.92), 0.12, -1.3, 0, -0.2);
+        chest.rotation.x -= up * 0.2;
+        hips.position.y += arch(age / length) * 0.12 * power;
+        return 0;
+      }
+      case 'dash':
+        right.blend(out, -h - 0.16, c * 0.62, -0.2, 2.6, 0.3);
+        left.blend(out, h + 0.16, c * 0.62, -0.2, 2.6, -0.3);
+        chest.rotation.x += 0.5 * out;
+        return 0;
     }
+  }
+
+  /** The victory dance: hops, arm pumps and a spin now and then. */
+  private celebrate(chest: SceneBone, head: SceneBone, hips: SceneBone): void {
+    const { joy, time, right, left, bones } = this;
+    const { chest: c, half: h } = this.model;
+    const beat = time * 7.4;
+    const hop = abs(sin(beat / 2)) * joy;
+    const sway = sin(beat / 2) * joy;
+    const pumpR = 0.5 + 0.5 * sin(beat);
+    const pumpL = 0.5 - 0.5 * sin(beat);
+    right.blend(joy, -h - 0.06, c * (1.1 + pumpR * 0.42), 0.12, -1.35, 0.1, 0.15);
+    left.blend(joy, h + 0.06, c * (1.1 + pumpL * 0.42), 0.12, -1.35, -0.1, -0.15);
+    hips.position.y += hop * 0.15;
+    hips.rotation.z += sway * 0.1;
+    chest.rotation.y *= 1 - joy;
+    chest.rotation.z -= sway * 0.16;
+    head.rotation.y *= 1 - joy;
+    head.rotation.z += sway * 0.14;
+    head.rotation.x -= hop * 0.12;
+    const tuck = hop * 0.75;
+    bones[Bone.LegR].rotation.x = -tuck * (0.5 + 0.5 * sway) - 0.05;
+    bones[Bone.LegL].rotation.x = -tuck * (0.5 - 0.5 * sway) - 0.05;
+    bones[Bone.ShinR].rotation.x = tuck * 1.5 + 0.1;
+    bones[Bone.ShinL].rotation.x = tuck * 1.5 + 0.1;
   }
 
   dispose(): void {
     this.root.removeFromParent();
     this.skin.dispose();
     this.line.dispose();
+    this.depth.dispose();
+    for (const bone of this.bones) for (const child of bone.children) if (child instanceof Mesh) child.geometry.dispose();
     for (const label of this.labels) {
       label.map?.dispose();
       label.dispose();
     }
   }
+}
+
+/** Eases from 0 to 1 while `t` goes from 0 to `length`. */
+function ease(t: number, length: number): number {
+  const v = MathUtils.clamp(t / length, 0, 1);
+  return v * v * (3 - 2 * v);
 }
 
 export { INK };

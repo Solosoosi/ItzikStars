@@ -19,6 +19,7 @@ export const football: ModeDef = {
   id: 'football',
   name: 'Football',
   goal: `Carry or kick the ball into the other goal. First to ${GOALS_TO_WIN} goals wins`,
+  hebrew: { name: 'כדורגל', goal: `מכניסים את הכדור לשער השני. מנצחים עם ${GOALS_TO_WIN} שערים` },
   teams: true,
   respawn: 3,
 

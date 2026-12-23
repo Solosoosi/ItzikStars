@@ -20,28 +20,90 @@ import type { Theme } from './themes.ts';
 /** 'auto' starts pretty and gets simpler when the phone cannot keep up. */
 export type Quality = 'auto' | 'high' | 'low';
 
-const FOV = 32;
-const PITCH = (57 * Math.PI) / 180;
+/** A long lens from high up: near and far look the same size, and walls hide little. */
+const FOV = 20;
+const PITCH = (61 * Math.PI) / 180;
 /** Visible width × height in tiles. Keeps it fair: a wide screen does not simply see more. */
 const VISIBLE_AREA = 292;
 
-/** Sharpness and shadows, from pretty to fast. */
+/** From pretty to fast: how sharp, how many pixels at most (in millions), and how fine the shadows are. */
 const LEVELS = [
-  { sharpness: 2, shadows: 2048 },
-  { sharpness: 1.5, shadows: 1024 },
-  { sharpness: 1.1, shadows: 1024 },
-  { sharpness: 1, shadows: 0 },
-  { sharpness: 0.75, shadows: 0 },
+  { sharpness: 3, pixels: 4.2, shadows: 2048 },
+  { sharpness: 2.4, pixels: 3, shadows: 2048 },
+  { sharpness: 2, pixels: 2.2, shadows: 1024 },
+  { sharpness: 1.6, pixels: 1.5, shadows: 1024 },
+  { sharpness: 1.35, pixels: 1.1, shadows: 0 },
 ];
+const LOWEST = LEVELS.length - 1;
+
+/** Slower than this many seconds per frame feels choppy. */
+const CHOPPY = 1 / 48;
+/** Seconds of play that are measured before deciding something. */
+const LOOK = 1.4;
+
+/**
+ * Finds the prettiest picture a phone can keep up with. Some phones never draw more than 30
+ * pictures per second, for example iPhones in Low Power Mode. A blurry picture would not help
+ * them, so when a step down changes nothing, it goes back to the sharp picture.
+ */
+export class Tuner {
+  level = 0;
+  private time = 0;
+  private frames = 0;
+  /** Where the current try started, and how slow it was there. */
+  private from: { level: number; pace: number } | null = null;
+  /** As fast as this phone gets, whatever the picture looks like. */
+  private limit = 0;
+
+  /** Returns true when the level changed. */
+  frame(seconds: number): boolean {
+    // Long gaps come from switching apps, not from drawing.
+    if (seconds > 0.25) {
+      this.time = this.frames = 0;
+      return false;
+    }
+    this.time += seconds;
+    this.frames++;
+    if (this.time < LOOK) return false;
+    const pace = this.time / this.frames;
+    this.time = this.frames = 0;
+    const { from, level } = this;
+
+    if (from && pace < from.pace * 0.85) {
+      // It helped. Stay, and look again.
+      this.from = null;
+      return false;
+    }
+    if (pace < Math.max(CHOPPY, this.limit * 1.25)) {
+      this.from = null;
+      return false;
+    }
+    if (from && (level === LOWEST || level - from.level >= 3)) {
+      this.limit = from.pace;
+      this.from = null;
+      this.level = from.level;
+      return true;
+    }
+    if (level === LOWEST) return false;
+    this.from ??= { level, pace };
+    this.level++;
+    return true;
+  }
+
+  reset(level: number): void {
+    this.level = level;
+    this.time = this.frames = this.limit = 0;
+    this.from = null;
+  }
+}
 
 /** The one canvas of the game. Menus and matches take turns using it. */
 export class Screen {
   readonly renderer: WebGLRenderer;
   width = 1;
   height = 1;
-  private level = 0;
+  private readonly tuner = new Tuner();
   private quality: Quality = 'auto';
-  private slowness = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -53,13 +115,12 @@ export class Screen {
   }
 
   get shadowSize(): number {
-    return LEVELS[this.level].shadows;
+    return LEVELS[this.tuner.level].shadows;
   }
 
   setQuality(quality: Quality): void {
     this.quality = quality;
-    this.slowness = 0;
-    this.level = quality === 'low' ? 3 : 0;
+    this.tuner.reset(quality === 'low' ? LOWEST : 0);
     this.measure();
   }
 
@@ -72,28 +133,23 @@ export class Screen {
   measure(): void {
     this.width = Math.max(1, innerWidth);
     this.height = Math.max(1, innerHeight);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, LEVELS[this.level].sharpness));
+    const { sharpness, pixels } = LEVELS[this.tuner.level];
+    // Screens with big pixels get a finer picture than they can show. That makes edges smooth.
+    const wanted = Math.min(Math.max(devicePixelRatio, 1.5), sharpness);
+    this.renderer.setPixelRatio(Math.min(wanted, Math.sqrt((pixels * 1e6) / (this.width * this.height))));
     this.renderer.setSize(this.width, this.height, false);
     for (const listener of this.listeners) listener();
   }
 
   /** Tell it how long every frame took. A phone that struggles gets a simpler picture. */
   watch(frameSeconds: number): void {
-    if (this.quality !== 'auto' || this.level >= LEVELS.length - 1) return;
-    // Long gaps come from switching apps, not from drawing.
-    if (frameSeconds > 0.25) return;
-    this.slowness = Math.max(0, this.slowness + (frameSeconds > 1 / 42 ? frameSeconds : -frameSeconds * 1.5));
-    if (this.slowness > 1.6) {
-      this.slowness = 0;
-      this.level++;
-      this.measure();
-    }
+    if (this.quality === 'auto' && this.tuner.frame(frameSeconds)) this.measure();
   }
 }
 
 export class Stage {
   readonly scene = new Scene();
-  readonly camera = new PerspectiveCamera(FOV, 1, 1, 160);
+  readonly camera = new PerspectiveCamera(FOV, 1, 8, 160);
   private readonly screen: Screen;
   private readonly sun = new DirectionalLight();
   private readonly mapWidth: number;
@@ -104,11 +160,13 @@ export class Stage {
   private readonly focus = new Vector3();
   private readonly reach = { width: 1, up: 1, down: 1 };
   private distance = 20;
+  /** How many pixels wide one tile is on the page. */
+  tile = 32;
   private shake = 0;
   private time = 0;
   private readonly stopListening: () => void;
-  /** How many tiles the camera may look past the left and right edge. */
-  overlook = 1.6;
+  /** How many tiles the camera may look past the edges: left and right, and at the bottom. */
+  overlook = { side: 1.6, near: 2.2 };
 
   constructor(screen: Screen, theme: Theme, size: { width: number; height: number }, flipped: boolean) {
     this.screen = screen;
@@ -135,6 +193,7 @@ export class Stage {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     const tall = Math.sqrt(VISIBLE_AREA / aspect);
+    this.tile = this.screen.height / tall;
     const half = Math.tan((FOV * Math.PI) / 360);
     this.distance = tall / 2 / half;
     const lift = Math.sin(PITCH) * this.distance;
@@ -170,10 +229,11 @@ export class Stage {
   follow(x: number, y: number, dt: number, instantly = false): void {
     const { width: wide, up, down } = this.reach;
     const keep = (value: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(value, min, max));
-    const targetX = keep(x, wide - this.overlook, this.mapWidth - wide + this.overlook);
+    const targetX = keep(x, wide - this.overlook.side, this.mapWidth - wide + this.overlook.side);
     const [before, after] = this.side === 1 ? [up, down] : [down, up];
-    // The far half of the screen shows more ground than the near half, so look a little closer.
-    const targetZ = keep(y + this.side * 0.9, before - 2.2, this.mapHeight - after + 2.2);
+    // You stand a bit below the middle, so you see more of where the enemies come from.
+    const [top, bottom] = this.side === 1 ? [2.2, this.overlook.near] : [this.overlook.near, 2.2];
+    const targetZ = keep(y - this.side * 0.3, before - top, this.mapHeight - after + bottom);
     const pull = instantly ? 1 : 1 - Math.exp(-dt * 9);
     this.focus.x += (targetX - this.focus.x) * pull;
     this.focus.z += (targetZ - this.focus.z) * pull;

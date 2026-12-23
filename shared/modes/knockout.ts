@@ -9,6 +9,7 @@ export const knockout: ModeDef = {
   id: 'knockout',
   name: 'Team Fight',
   goal: 'Knock out the other team more times than they get you',
+  hebrew: { name: 'קרב קבוצות', goal: 'מפילים את הקבוצה השנייה יותר פעמים ממה שהיא מפילה אתכם' },
   teams: true,
   respawn: 3,
 

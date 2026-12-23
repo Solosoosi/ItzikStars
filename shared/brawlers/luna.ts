@@ -45,4 +45,10 @@ export const luna: BrawlerDef = {
     item: { style: 'speaker', color: '#2b2440', accent: '#ff4fa3' },
     extras: ['earrings'],
   },
+  hebrew: {
+    name: 'לונה',
+    title: 'תגבירו את המוזיקה',
+    attack: { name: 'גל בס', description: 'גל רחב שעובר דרך יריבים ומרפא את חברי הקבוצה שבדרך.' },
+    super: { name: 'בום בביט', description: 'מרפאה את כל מי שמסביב ועושה את הקבוצה מהירה יותר.' },
+  },
 };

@@ -6,13 +6,23 @@ import type { ItemStyle } from '../../../../shared/brawlers/types.ts';
 import { ball, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, tube } from '../sculpt.ts';
 import { Bone, type Body } from './parts.ts';
 
-/** How the arms behave: aiming with both hands, fists up, or holding something. */
-export type Grip = 'aim' | 'fists' | 'hold';
+/** How the arms behave: aiming with both hands, fists up, or holding something with one or both hands. */
+export type Grip = 'aim' | 'fists' | 'hold' | 'carry';
 
 export const gripOf = (item: ItemStyle | undefined): Grip => {
   if (item === 'blaster' || item === 'shotgun' || item === 'sniper') return 'aim';
   if (item === 'gloves' || item === 'none' || item === undefined) return 'fists';
-  return 'hold';
+  return item === 'speaker' || item === 'gamepad' || item === 'book' ? 'carry' : 'hold';
+};
+
+/** Where the left hand helps, seen from the right one. */
+export const SECOND_HAND: Partial<Record<ItemStyle, [number, number, number]>> = {
+  blaster: [0.05, 0.0, 0.14],
+  shotgun: [0.03, -0.01, 0.25],
+  sniper: [0.03, 0.0, 0.27],
+  speaker: [0.2, 0.0, 0.14],
+  gamepad: [0.2, 0.0, 0.0],
+  book: [0.17, 0.03, 0.04],
 };
 
 export function buildItem(body: Body): void {
@@ -21,7 +31,7 @@ export function buildItem(body: Body): void {
   const color = item.color ?? '#5b6472';
   const accent = item.accent ?? darker(color, 0.3);
   const held = new Sculpture();
-  const put = (shape: BufferGeometry, tint: ColorRepresentation, place?: Placement) => held.add(0, shape, tint, place);
+  const put = (shape: BufferGeometry, tint: ColorRepresentation, place?: Placement) => held.add(0, shape, tint, { shine: 0.5, ...place });
   /** Lies along the pointing direction. */
   const along: [number, number, number] = [90, 0, 0];
 
@@ -100,14 +110,13 @@ export function buildItem(body: Body): void {
       break;
   }
 
-  // The arm hangs down. Raised to the front, its own "down" points forward.
-  body.model.add(Bone.ArmR, held.build(), null, { at: [0, -body.arms - 0.03, 0], turn: [90, 0, 0] });
+  body.model.add(Bone.HandR, held.build(), null);
 }
 
 /** Shapes that fly through the air, also drawn pointing forward. */
 export function projectileShape(shape: string, color: ColorRepresentation): BufferGeometry {
   const model = new Sculpture();
-  const put = (part: BufferGeometry, tint: ColorRepresentation, place?: Placement) => model.add(0, part, tint, place);
+  const put = (part: BufferGeometry, tint: ColorRepresentation, place?: Placement) => model.add(0, part, tint, { shine: 0.5, ...place });
   switch (shape) {
     case 'laser':
       put(pill(0.75, 3.4, 8), color, { turn: [90, 0, 0] });

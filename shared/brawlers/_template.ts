@@ -61,4 +61,12 @@ export const template: BrawlerDef = {
     shoes: '#222222',
     item: { style: 'football' },
   },
+
+  // The same words in Hebrew. Leave out what you do not need.
+  hebrew: {
+    name: 'חבר שלי',
+    title: 'אומר משהו מצחיק',
+    attack: { name: 'בעיטה', description: 'כדורגל ישר אליכם.' },
+    super: { name: 'מסיבת פיצה', description: 'פיצות שעפות מעל קירות ומאטות את כולם.' },
+  },
 };

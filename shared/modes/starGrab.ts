@@ -19,6 +19,7 @@ export const starGrab: ModeDef = {
   id: 'starGrab',
   name: 'Star Grab',
   goal: `Collect ${GOAL} stars with your team and hold them for ${HOLD} seconds`,
+  hebrew: { name: 'ציד כוכבים', goal: `אוספים עם הקבוצה ${GOAL} כוכבים ומחזיקים אותם ${HOLD} שניות` },
   teams: true,
   respawn: 3,
 

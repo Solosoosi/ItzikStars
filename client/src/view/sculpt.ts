@@ -2,60 +2,177 @@
 // are melted into one mesh, so a whole character costs the phone a single draw.
 
 import {
+  type Box3,
   BufferAttribute,
   BufferGeometry,
   CapsuleGeometry,
+  CatmullRomCurve3,
   Color,
   type ColorRepresentation,
   ConeGeometry,
   CylinderGeometry,
   Euler,
+  LatheGeometry,
   Matrix4,
   Quaternion,
   SphereGeometry,
+  SplineCurve,
   TorusGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
-type Triple = [number, number, number];
+export type Triple = [number, number, number];
 
 export interface Placement {
   at?: Triple;
   /** Rotation in degrees. */
   turn?: Triple;
   size?: number | Triple;
+  /** How much it shines: 0 is cloth, 0.3 is skin, 1 is metal or a wet eye. */
+  shine?: number;
+  /** 0 draws no dark line around it. For small things like the shine in an eye. */
+  line?: number;
+  /** How much darker the lower side is painted. */
+  shade?: number;
 }
 
 // ------------------------------------------------------------------ shapes
 
-export const ball = (radius: number, detail = 14): BufferGeometry =>
-  new SphereGeometry(radius, detail, Math.max(6, Math.round(detail * 0.7)));
+let fine = 1;
+
+/** Builds something with rounder shapes than normal. 1 is for matches, 2 is for close-ups. */
+export function withDetail<T>(factor: number, build: () => T): T {
+  const before = fine;
+  fine = factor;
+  try {
+    return build();
+  } finally {
+    fine = before;
+  }
+}
+
+/** How many corners a round thing of this size needs to look round. */
+const corners = (radius: number, wanted = 0): number =>
+  Math.round(Math.min(30, Math.max(Math.min(wanted, 12), 5.6 + Math.abs(radius) * 58)) * fine);
+
+export const ball = (radius: number, detail = 0): BufferGeometry => {
+  const around = corners(radius, Math.min(detail, 18));
+  return new SphereGeometry(radius, around, Math.max(6, Math.round(around * 0.66)));
+};
 
 /** A sausage standing up. `length` is the straight part. */
-export const pill = (radius: number, length: number, detail = 10): BufferGeometry =>
-  new CapsuleGeometry(radius, length, 4, detail);
+export const pill = (radius: number, length: number, detail = 0): BufferGeometry =>
+  new CapsuleGeometry(radius, length, Math.max(2, Math.round((2 + radius * 16) * fine)), corners(radius, detail));
 
 export const block = (width: number, height: number, depth: number, round = 0.04): BufferGeometry =>
-  new RoundedBoxGeometry(width, height, depth, 2, Math.min(round, width / 2, height / 2, depth / 2));
+  new RoundedBoxGeometry(width, height, depth, Math.round((Math.max(width, height, depth) > 0.3 ? 2 : 1) * Math.max(1, fine)), Math.min(round, width / 2, height / 2, depth / 2));
 
-export const tube = (top: number, bottom: number, height: number, detail = 16): BufferGeometry =>
-  new CylinderGeometry(top, bottom, height, detail);
+export const tube = (top: number, bottom: number, height: number, detail = 0): BufferGeometry =>
+  new CylinderGeometry(top, bottom, height, corners(Math.max(top, bottom), Math.min(detail, 20)));
 
-export const cone = (radius: number, height: number, detail = 8): BufferGeometry =>
-  new ConeGeometry(radius, height, detail);
+/** `sides` of 6 or less stay sharp on purpose. */
+export const cone = (radius: number, height: number, sides = 0): BufferGeometry =>
+  new ConeGeometry(radius, height, sides && sides <= 6 ? sides : corners(radius, sides));
 
 /** A lying ring. `arc` in degrees makes it a part of a ring. */
-export const ring = (radius: number, thickness: number, arc = 360, detail = 20): BufferGeometry =>
-  new TorusGeometry(radius, thickness, 8, Math.max(6, Math.round((detail * arc) / 360)), (arc * Math.PI) / 180);
+export const ring = (radius: number, thickness: number, arc = 360, detail = 0): BufferGeometry =>
+  new TorusGeometry(radius, thickness, Math.max(4, Math.round((thickness < 0.012 ? 4 : 6) * fine)), Math.max(5, Math.round((Math.max(detail, 8 + radius * 60) * arc * fine) / 360)), (arc * Math.PI) / 180);
+
+/** Works out the light on a shape again after bending it, without a visible seam. */
+export function smooth(shape: BufferGeometry): BufferGeometry {
+  shape.deleteAttribute('uv');
+  shape.deleteAttribute('normal');
+  const merged = mergeVertices(shape, 1e-4);
+  shape.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+/** Moves every point of a shape. */
+export function bend(shape: BufferGeometry, move: (point: Vector3) => void): BufferGeometry {
+  const position = shape.getAttribute('position');
+  const point = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    move(point.fromBufferAttribute(position, i));
+    position.setXYZ(i, point.x, point.y, point.z);
+  }
+  return smooth(shape);
+}
+
+/** A shape from a potter's wheel: `profile` lists height and radius from the bottom up. */
+export function turned(profile: [number, number][], slice?: { from: number; length: number }): BufferGeometry {
+  const line = new SplineCurve(profile.map(([y, r]) => new Vector2(r, y)));
+  const points = line.getPoints(Math.round(profile.length * 1.9 * fine)).map((p) => new Vector2(Math.max(0.0001, p.x), p.y));
+  const widest = Math.max(...profile.map(([, r]) => r));
+  return new LatheGeometry(points, corners(widest), slice?.from, slice?.length);
+}
+
+/** An arm or leg: hangs down from its joint and gets thicker or thinner. Both ends are round. */
+export function limb(top: number, bottom: number, length: number, muscle = 0): BufferGeometry {
+  const profile: Vector2[] = [];
+  const round = Math.round(3 * fine);
+  const straight = Math.round((muscle ? 4 : 2) * fine);
+  for (let i = 0; i <= round; i++) {
+    const a = -Math.PI / 2 + (i / round) * (Math.PI / 2);
+    profile.push(new Vector2(Math.max(0.0001, Math.cos(a) * bottom), -length + Math.sin(a) * bottom));
+  }
+  for (let i = 1; i < straight; i++) {
+    const t = i / straight;
+    profile.push(new Vector2(bottom + (top - bottom) * t + Math.sin(t * Math.PI) * muscle, -length * (1 - t)));
+  }
+  for (let i = 0; i <= round; i++) {
+    const a = (i / round) * (Math.PI / 2);
+    profile.push(new Vector2(Math.max(0.0001, Math.cos(a) * top), Math.sin(a) * top));
+  }
+  return new LatheGeometry(profile, corners(Math.max(top, bottom)));
+}
+
+/** A lock of hair, a strap, a tail: a soft tube along a path that can get thicker, thinner and flatter. */
+export function sweep(path: Triple[], radii: number[], flat = 1): BufferGeometry {
+  const curve = new CatmullRomCurve3(path.map((p) => new Vector3(...p)), false, 'centripetal');
+  const rings = Math.round((path.length + 1) * 2.2 * fine);
+  const around = corners(Math.max(...radii));
+  const { normals, binormals } = curve.computeFrenetFrames(rings, false);
+  const thick = new SplineCurve(radii.map((r, i) => new Vector2(i / (radii.length - 1), r)));
+  const points: number[] = [];
+  const faces: number[] = [];
+  const center = new Vector3();
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings;
+    curve.getPointAt(t, center);
+    // Closes both ends with a round tip.
+    const tip = Math.sqrt(Math.max(0, 1 - Math.max(0, 1 - Math.min(t, 1 - t) * rings / 2) ** 2));
+    const radius = Math.max(0.0005, thick.getPoint(t).y * (0.02 + 0.98 * tip));
+    for (let n = 0; n < around; n++) {
+      const a = (n / around) * Math.PI * 2;
+      const [u, v] = [Math.cos(a) * radius, Math.sin(a) * radius * flat];
+      points.push(
+        center.x + normals[i].x * u + binormals[i].x * v,
+        center.y + normals[i].y * u + binormals[i].y * v,
+        center.z + normals[i].z * u + binormals[i].z * v,
+      );
+      if (i === rings) continue;
+      const [a0, a1] = [i * around + n, i * around + ((n + 1) % around)];
+      faces.push(a0, a1, a0 + around, a1, a1 + around, a0 + around);
+    }
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
 
 /**
  * A piece of a hollow ball: the part where `inside` is above zero. Good for hair,
  * hats and beards. The edge is cut cleanly where `inside` crosses zero.
  */
 export function shell(radius: number, inside: (x: number, y: number, z: number) => number, detail = 26): BufferGeometry {
-  const sphere = new SphereGeometry(1, detail, Math.round(detail * 0.7));
+  const around = Math.round(Math.max(detail, 30) * fine);
+  const sphere = new SphereGeometry(1, around, Math.round(around * 0.7));
   const position = sphere.getAttribute('position');
   const index = sphere.getIndex();
   const points: number[] = [];
@@ -115,7 +232,7 @@ export class Sculpture {
 
   /** Without a color the shape keeps the colors it already has. */
   add(bone: number, shape: BufferGeometry, color: ColorRepresentation | null, place: Placement = {}): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], size = 1 } = place;
+    const { at = [0, 0, 0], turn = [0, 0, 0], size = 1, shine = 0.16, shade = 0.2, line = 1 } = place;
     const [rx, ry, rz] = turn.map((d) => (d * Math.PI) / 180);
     const matrix = new Matrix4().compose(
       new Vector3(...at).add(this.origins[bone]),
@@ -134,14 +251,24 @@ export class Sculpture {
     const colors = new Float32Array(count * 3);
     const bones = new Uint16Array(count * 4);
     const weights = new Float32Array(count * 4);
+    // Painted light: every part is a little darker at its lower side, like in a drawing.
+    const position = part.getAttribute('position');
+    part.computeBoundingBox();
+    const { min, max } = part.boundingBox as Box3;
+    const tall = Math.max(0.0001, max.y - min.y);
     for (let i = 0; i < count; i++) {
-      colors.set([r, g, b], i * 3);
+      const paint = 1 + 0.05 - shade * (1 - ease(0, 0.75, (position.getY(i) - min.y) / tall));
+      colors.set([r * paint, g * paint, b * paint], i * 3);
       bones[i * 4] = bone;
       weights[i * 4] = 1;
     }
     const own = shape.getAttribute('color');
     part.setAttribute('color', color === null && own ? own.clone() : new BufferAttribute(colors, 3));
     shape.dispose();
+    // How much it shines, and how thick the line around it is.
+    const finished = shape.getAttribute('aFinish');
+    const finish = Float32Array.from({ length: count * 2 }, (_, i) => (i % 2 ? line : shine));
+    part.setAttribute('aFinish', color === null && finished ? finished.clone() : new BufferAttribute(finish, 2));
     if (this.origins.length > 1) {
       part.setAttribute('skinIndex', new BufferAttribute(bones, 4));
       part.setAttribute('skinWeight', new BufferAttribute(weights, 4));
@@ -152,9 +279,9 @@ export class Sculpture {
 
   /** The same shape on both sides of the body. */
   pair(bones: [number, number], shape: () => BufferGeometry, color: ColorRepresentation, place: Placement): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], size } = place;
-    this.add(bones[0], shape(), color, { at, turn, size });
-    this.add(bones[1], shape(), color, { at: [-at[0], at[1], at[2]], turn: [turn[0], -turn[1], -turn[2]], size });
+    const { at = [0, 0, 0], turn = [0, 0, 0] } = place;
+    this.add(bones[0], shape(), color, place);
+    this.add(bones[1], shape(), color, { ...place, at: [-at[0], at[1], at[2]], turn: [turn[0], -turn[1], -turn[2]] });
     return this;
   }
 

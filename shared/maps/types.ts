@@ -21,6 +21,7 @@ export type ThemeId = 'desert' | 'park' | 'night';
 export interface MapSource {
   id: string;
   name: string;
+  hebrew?: string;
   theme: ThemeId;
   /** Which game modes can be played here. */
   modes: ModeId[];
@@ -37,6 +38,7 @@ export interface Point {
 export interface GameMap {
   id: string;
   name: string;
+  hebrew?: string;
   theme: ThemeId;
   modes: ModeId[];
   width: number;

@@ -46,4 +46,10 @@ export const pepper: BrawlerDef = {
     item: { style: 'pan', color: '#3a3d4d' },
     extras: ['freckles'],
   },
+  hebrew: {
+    name: 'פפר',
+    title: 'שף של חריף אש',
+    attack: { name: 'רוטב חריף', description: 'זריקת בקבוק מעל קירות. השלולית ממשיכה לשרוף.' },
+    super: { name: 'אסון במטבח', description: 'חמישה בקבוקים בבת אחת. הכול עולה באש.' },
+  },
 };

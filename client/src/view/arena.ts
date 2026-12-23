@@ -25,12 +25,12 @@ import {
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { createRandom } from '../../../shared/math.ts';
 import { Grid, Tile } from '../../../shared/sim/grid.ts';
-import { outlineMaterial, sceneryMaterial, toon } from './materials.ts';
-import { ball, block, cone, darker, lighter, mix, Sculpture, tube } from './sculpt.ts';
+import { leafMaterial, outlineMaterial, type Part, toon } from './materials.ts';
+import { ball, block, darker, lighter, mix, Sculpture, smooth, sweep, tube, withDetail } from './sculpt.ts';
 import { TEAM_COLORS, type Theme, THEMES } from './themes.ts';
 
 /** Pixels per tile in the painted ground. */
-const PIXELS = 48;
+const PIXELS = 80;
 /** Painted ground outside the walls, in tiles. */
 const MARGIN = 14;
 /** Tiles around you where a bush turns see-through. */
@@ -51,11 +51,12 @@ export class Arena {
   private readonly batches: Batch[] = [];
   private readonly bushFade: InstancedBufferAttribute | null = null;
   private readonly bushTiles: number[] = [];
-  private readonly bushMaterial = sceneryMaterial({ sway: true, fades: true });
+  private readonly clearBushes: InstancedMesh[] = [];
+  private readonly wind = { value: 0 };
   private readonly water: ShaderMaterial | null = null;
   private readonly storm: ShaderMaterial;
   private readonly stormMesh: Mesh;
-  private readonly trash: { dispose(): void }[] = [this.bushMaterial];
+  private readonly trash: { dispose(): void }[] = [];
 
   /** `myTeam` decides which goal is blue (yours) and which is red. */
   constructor(map: GameMap, broken: number[], myTeam = 0) {
@@ -79,17 +80,28 @@ export class Arena {
       this.bushFade = new InstancedBufferAttribute(new Float32Array(this.bushTiles.length).fill(1), 1);
       this.bushFade.setUsage(DynamicDrawUsage);
       geometry.setAttribute('aFade', this.bushFade);
-      const mesh = new InstancedMesh(geometry, this.bushMaterial, this.bushTiles.length);
-      this.bushTiles.forEach((tile, i) => {
-        const size = 0.95 + random() * 0.16;
-        mesh.setMatrixAt(i, this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2) + random() * 0.5, size, 0.88 + random() * 0.28));
+      const places = this.bushTiles.map((tile) => {
+        const size = 0.97 + random() * 0.14;
+        return this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2) + random() * 0.5, size, 0.9 + random() * 0.24);
       });
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
+      // Solid bushes first. The see-through ones come last: first only their depth, so no insides
+      // show, then the leaves.
+      (['solid', 'depth', 'clear'] satisfies Part[]).forEach((part, order) => {
+        const material = leafMaterial(part, this.wind);
+        const mesh = new InstancedMesh(geometry, material, this.bushTiles.length);
+        places.forEach((place, i) => mesh.setMatrixAt(i, place));
+        mesh.castShadow = part === 'solid';
+        mesh.receiveShadow = part !== 'depth';
+        mesh.frustumCulled = false;
+        if (order) {
+          mesh.renderOrder = order;
+          this.clearBushes.push(mesh);
+        }
+        this.root.add(mesh);
+        this.trash.push(material);
+        this.batches.push({ mesh, tiles: this.bushTiles });
+      });
       this.trash.push(geometry);
-      this.batches.push({ mesh, tiles: this.bushTiles });
     }
 
     if (map.tiles.includes(Tile.Water)) this.water = this.addWater();
@@ -118,7 +130,7 @@ export class Arena {
     const fullHeight = height + MARGIN * 2;
     const canvas = document.createElement('canvas');
     // Big maps get a slightly rougher picture, so old phones can hold it.
-    const scale = Math.min(PIXELS, Math.floor(2048 / Math.max(width, height)));
+    const scale = Math.min(PIXELS, Math.floor(2560 / Math.max(width, height)));
     canvas.width = width * scale;
     canvas.height = height * scale;
     const pen = canvas.getContext('2d');
@@ -127,7 +139,7 @@ export class Arena {
     this.paint(pen);
     const texture = new CanvasTexture(canvas);
     texture.colorSpace = SRGBColorSpace;
-    texture.anisotropy = 4;
+    texture.anisotropy = 8;
     const material = new MeshLambertMaterial({ map: texture });
     const ground = new Mesh(new PlaneGeometry(width, height), material);
     ground.rotation.x = -Math.PI / 2;
@@ -153,18 +165,44 @@ export class Arena {
         pen.fillRect(x, y, 1.02, 1.02);
       }
     }
-    // Pebbles and tufts, so the floor does not look like a chess board.
-    for (let i = 0; i < width * height * 0.9; i++) {
-      const x = random() * width;
-      const y = random() * height;
-      const size = 0.03 + random() * 0.06;
-      pen.globalAlpha = 0.35 + random() * 0.4;
-      pen.fillStyle = theme.speckle[Math.floor(random() ** 1.6 * theme.speckle.length)];
-      pen.beginPath();
-      pen.ellipse(x, y, size * 1.6, size, random() * 3, 0, Math.PI * 2);
-      pen.fill();
+    // Big soft patches of light and shade, then pebbles and tufts, so the floor does not look like
+    // a chess board.
+    for (let i = 0; i < (width * height) / 9; i++) {
+      const [x, y, size] = [random() * width, random() * height, 1 + random() * 2.2];
+      const patch = pen.createRadialGradient(x, y, 0, x, y, size);
+      const tint = i % 2 ? '255,255,255' : '70,30,60';
+      patch.addColorStop(0, `rgba(${tint},0.055)`);
+      patch.addColorStop(1, `rgba(${tint},0)`);
+      pen.fillStyle = patch;
+      pen.fillRect(x - size, y - size, size * 2, size * 2);
     }
-    pen.globalAlpha = 1;
+    for (let i = 0; i < width * height * 0.32; i++) {
+      const [x, y] = [random() * width, random() * height];
+      const tint = theme.speckle[Math.floor(random() ** 1.6 * theme.speckle.length)];
+      if (i % 3) {
+        const size = 0.035 + random() * 0.05;
+        const turn = random() * 3;
+        pen.fillStyle = 'rgba(60,30,50,0.16)';
+        pen.beginPath();
+        pen.ellipse(x + 0.012, y + 0.022, size * 1.5, size, turn, 0, Math.PI * 2);
+        pen.fill();
+        pen.fillStyle = tint;
+        pen.beginPath();
+        pen.ellipse(x, y, size * 1.5, size, turn, 0, Math.PI * 2);
+        pen.fill();
+      } else {
+        // Three blades of grass.
+        pen.strokeStyle = tint;
+        pen.lineWidth = 0.034;
+        pen.lineCap = 'round';
+        pen.beginPath();
+        for (const lean of [-0.07, 0, 0.07]) {
+          pen.moveTo(x + lean * 0.4, y);
+          pen.quadraticCurveTo(x + lean * 0.5, y - 0.07, x + lean * 1.3, y - 0.12 + Math.abs(lean) * 0.5);
+        }
+        pen.stroke();
+      }
+    }
 
     this.paintGoals(pen);
     this.paintCenter(pen);
@@ -278,7 +316,7 @@ export class Arena {
       return;
     }
     const material = toon();
-    const line = outlineMaterial(0.022);
+    const line = outlineMaterial(0.016);
     const mesh = new InstancedMesh(geometry, material, tiles.length);
     const outline = new InstancedMesh(geometry, line, tiles.length);
     tiles.forEach((tile, i) => {
@@ -298,8 +336,8 @@ export class Arena {
     const { width, height } = this.map;
     const { theme } = this;
     const rock = new Sculpture()
-      .add(0, block(1.12, 1.15, 1.12, 0.2), theme.solid.side, { at: [0, 0.5, 0] })
-      .add(0, block(0.9, 0.2, 0.9, 0.1), theme.solid.top, { at: [0, 1.06, 0] })
+      .add(0, block(1.1, 1.0, 1.1, 0.22), theme.solid.side, { at: [0, 0.34, 0], shade: 0.32 })
+      .add(0, block(0.92, 0.16, 0.92, 0.08), theme.solid.top, { at: [0, 0.82, 0] })
       .build();
     const spots: [number, number][] = [];
     for (let x = -1; x <= width; x++) spots.push([x, -1], [x, height]);
@@ -312,17 +350,19 @@ export class Arena {
         new Matrix4().compose(
           new Vector3(x + 0.5, 0, y + 0.5),
           new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (random() - 0.5) * 0.25),
-          new Vector3(1, 0.85 + random() * 0.4, 1),
+          new Vector3(1, 0.9 + random() * 0.3, 1),
         ),
       );
     });
 
-    const tree = new Sculpture()
-      .add(0, tube(0.13, 0.2, 0.9, 8), '#7a4a30', { at: [0, 0.4, 0] })
-      .add(0, ball(0.85, 10), theme.bush[0], { at: [0, 1.35, 0], size: [1, 0.9, 1] })
-      .add(0, ball(0.62, 10), theme.bush[1], { at: [0.18, 1.95, 0.1], size: [1, 0.85, 1] })
-      .add(0, ball(0.36, 8), theme.bush[2], { at: [0.05, 2.4, 0.12] })
-      .build();
+    const tree = withDetail(0.7, () =>
+      new Sculpture()
+        .add(0, tube(0.13, 0.2, 0.9), '#7a4a30', { at: [0, 0.4, 0] })
+        .add(0, ball(0.85), theme.bush[0], { at: [0, 1.35, 0], size: [1, 0.9, 1], shade: 0.4 })
+        .add(0, ball(0.66), theme.bush[1], { at: [0.16, 1.8, 0.1], size: [1, 0.85, 1], shade: 0.3 })
+        .add(0, ball(0.42), theme.bush[2], { at: [0.05, 2.2, 0.12], shade: 0.2 })
+        .build(),
+    );
     const places: [number, number][] = [];
     while (places.length < (width + height) * 1.3) {
       const x = -MARGIN + random() * (width + MARGIN * 2);
@@ -369,11 +409,11 @@ export class Arena {
       const color = team === this.myTeam ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
       const tall = 1.25;
       const frame = new Sculpture()
-        .add(0, tube(0.09, 0.09, tall, 10), '#ffffff', { at: [left, tall / 2, front] })
-        .add(0, tube(0.09, 0.09, tall, 10), '#ffffff', { at: [right, tall / 2, front] })
-        .add(0, tube(0.09, 0.09, wide, 10), color, { at: [middle, tall, front], turn: [0, 0, 90] })
-        .add(0, ball(0.13, 10), color, { at: [left, tall, front] })
-        .add(0, ball(0.13, 10), color, { at: [right, tall, front] })
+        .add(0, tube(0.09, 0.09, tall), '#ffffff', { at: [left, tall / 2, front] })
+        .add(0, tube(0.09, 0.09, tall), '#ffffff', { at: [right, tall / 2, front] })
+        .add(0, tube(0.09, 0.09, wide), color, { at: [middle, tall, front], turn: [0, 0, 90] })
+        .add(0, ball(0.13), color, { at: [left, tall, front] })
+        .add(0, ball(0.13), color, { at: [right, tall, front] })
         .build();
       const posts = new Mesh(frame, postMaterial);
       posts.castShadow = true;
@@ -498,24 +538,27 @@ export class Arena {
 
   /** `eyes` are the spots where bushes should be see-through. */
   update(dt: number, eyes: { x: number; y: number }[]): void {
-    this.bushMaterial.time.value += dt;
+    this.wind.value += dt;
     if (this.water) this.water.uniforms.uTime.value += dt;
     this.storm.uniforms.uTime.value += dt;
     if (!this.bushFade) return;
     const { width } = this.map;
     const fades = this.bushFade.array as Float32Array;
     let changed = false;
+    let clear = false;
     this.bushTiles.forEach((tile, i) => {
       const x = (tile % width) + 0.5;
       const y = Math.floor(tile / width) + 0.5;
       const open = eyes.some((e) => Math.hypot(e.x - x, e.y - y) < SEE_THROUGH);
-      const next = fades[i] + ((open ? 0.42 : 1) - fades[i]) * Math.min(1, dt * 10);
+      const next = fades[i] + ((open ? 0.4 : 1) - fades[i]) * Math.min(1, dt * 10);
       if (Math.abs(next - fades[i]) > 0.002) {
         fades[i] = next;
         changed = true;
       }
+      clear ||= fades[i] < 0.99;
     });
     if (changed) this.bushFade.needsUpdate = true;
+    for (const mesh of this.clearBushes) mesh.visible = clear;
   }
 
   dispose(): void {
@@ -544,55 +587,80 @@ function netTexture(): CanvasTexture {
   return texture;
 }
 
+/** A block of cut stone: two layers with a groove, a light top and a few chips. */
 function stone({ side, top }: Theme['wall']): BufferGeometry {
   return new Sculpture()
-    .add(0, block(0.98, 0.94, 0.98, 0.12), side, { at: [0, 0.45, 0] })
-    .add(0, block(0.84, 0.16, 0.84, 0.07), top, { at: [0, 0.9, 0] })
-    .add(0, block(0.3, 0.05, 0.18, 0.02), lighter(top, 0.13), { at: [-0.16, 0.965, 0.18] })
+    .add(0, block(1, 0.44, 1, 0.07), darker(side, 0.1), { at: [0, 0.2, 0], shade: 0.4 })
+    .add(0, block(0.97, 0.46, 0.97, 0.09), side, { at: [0, 0.6, 0], shade: 0.16 })
+    .add(0, block(1, 0.2, 1, 0.085), top, { at: [0, 0.86, 0], shade: 0.12, shine: 0.3 })
+    .add(0, block(0.7, 0.05, 0.7, 0.025), lighter(top, 0.1), { at: [0, 0.95, 0], shine: 0.3 })
+    .add(0, block(0.24, 0.04, 0.12, 0.02), lighter(top, 0.28), { at: [-0.14, 0.97, 0.16], turn: [0, 8, 0] })
+    .add(0, block(0.09, 0.04, 0.09, 0.02), lighter(top, 0.28), { at: [0.06, 0.97, 0.19], turn: [0, 20, 0] })
+    .add(0, block(0.22, 0.09, 0.03, 0.014), darker(side, 0.14), { at: [0.18, 0.55, 0.485] })
+    .add(0, block(0.03, 0.09, 0.2, 0.014), darker(side, 0.14), { at: [0.485, 0.62, -0.12] })
+    .add(0, block(0.2, 0.09, 0.03, 0.014), darker(side, 0.14), { at: [-0.12, 0.6, -0.485] })
     .build();
 }
 
+/** Planks, a frame and metal corners. */
 function woodenCrate({ side, top }: Theme['crate']): BufferGeometry {
-  const box = new Sculpture().add(0, block(0.9, 0.86, 0.9, 0.04), side, { at: [0, 0.43, 0] });
+  const box = new Sculpture();
+  for (const [i, x] of [-0.29, 0, 0.29].entries()) {
+    box.add(0, block(0.27, 0.8, 0.84, 0.025), i % 2 ? side : darker(side, 0.07), { at: [x, 0.42, 0], shade: 0.3 });
+    box.add(0, block(0.84, 0.78, 0.27, 0.025), i % 2 ? darker(side, 0.07) : side, { at: [0, 0.42, x], shade: 0.3 });
+  }
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    box.add(0, block(0.16, 0.92, 0.16, 0.03), top, { at: [x * 0.4, 0.45, z * 0.4] });
+    box.add(0, block(0.16, 0.9, 0.16, 0.035), top, { at: [x * 0.4, 0.45, z * 0.4], shade: 0.3 });
+    box.add(0, block(0.13, 0.05, 0.13, 0.02), '#ffd98a', { at: [x * 0.4, 0.93, z * 0.4], shine: 0.9 });
   }
   for (const offset of [-0.4, 0.4]) {
-    box.add(0, block(0.92, 0.13, 0.15, 0.03), top, { at: [0, 0.86, offset] });
-    box.add(0, block(0.15, 0.13, 0.92, 0.03), top, { at: [offset, 0.86, 0] });
+    box.add(0, block(0.94, 0.14, 0.15, 0.035), top, { at: [0, 0.86, offset], shine: 0.25 });
+    box.add(0, block(0.15, 0.14, 0.94, 0.035), top, { at: [offset, 0.86, 0], shine: 0.25 });
+    box.add(0, block(0.7, 0.12, 0.06, 0.03), darker(top, 0.06), { at: [0, 0.4, offset * 1.06], turn: [0, 0, 38] });
+    box.add(0, block(0.06, 0.12, 0.7, 0.03), darker(top, 0.06), { at: [offset * 1.06, 0.4, 0], turn: [38, 0, 0] });
   }
-  return box.add(0, block(1.0, 0.08, 0.15, 0.02), lighter(top, 0.12), { at: [0, 0.875, 0], turn: [0, 45, 0] }).build();
+  return box.add(0, block(0.94, 0.07, 0.14, 0.03), lighter(top, 0.12), { at: [0, 0.88, 0], turn: [0, 45, 0], shine: 0.25 }).build();
 }
 
 function pillar({ side, top }: Theme['solid']): BufferGeometry {
   return new Sculpture()
-    .add(0, block(1, 1.14, 1, 0.08), side, { at: [0, 0.55, 0] })
-    .add(0, block(0.8, 0.12, 0.8, 0.05), top, { at: [0, 1.12, 0] })
-    .add(0, ball(0.09, 8), lighter(top, 0.3), { at: [0, 1.18, 0], size: [1, 0.5, 1] })
+    .add(0, block(1, 1.0, 1, 0.09), side, { at: [0, 0.48, 0], shade: 0.35 })
+    .add(0, block(0.98, 0.2, 0.98, 0.08), top, { at: [0, 0.98, 0], shine: 0.35 })
+    .add(0, block(0.62, 0.07, 0.62, 0.03), darker(top, 0.14), { at: [0, 1.07, 0], shine: 0.35 })
+    .add(0, ball(0.13), lighter(top, 0.35), { at: [0, 1.09, 0], size: [1, 0.55, 1], shine: 0.9 })
     .build();
 }
 
-/** A clump of leaves that fills one tile. */
+/** A clump of big pointed leaves that fills one tile. */
 function bush([dark, middle, light]: Theme['bush']): BufferGeometry {
   const clump = new Sculpture();
-  clump.add(0, ball(0.5, 10), dark, { at: [0, 0.3, 0], size: [1.14, 0.82, 1.14] });
-  const leaves: [number, number, number, number][] = [
-    [-0.27, 0.5, -0.24, 0.3],
-    [0.28, 0.46, -0.2, 0.28],
-    [0.0, 0.52, 0.28, 0.3],
-    [-0.32, 0.34, 0.26, 0.25],
-    [0.35, 0.36, 0.24, 0.24],
-  ];
-  leaves.forEach(([x, y, z, size], i) => clump.add(0, ball(size, 8), i % 2 ? middle : mix(middle, dark, 0.35), { at: [x, y, z], size: [1, 0.95, 1] }));
-  const tips: [number, number, number, number][] = [
-    [-0.2, 0.78, -0.16, 20],
-    [0.2, 0.74, -0.08, -22],
-    [0.02, 0.8, 0.2, 5],
-    [-0.36, 0.55, 0.12, 38],
-    [0.38, 0.55, 0.1, -38],
-  ];
-  for (const [x, y, z, turn] of tips) {
-    clump.add(0, cone(0.125, 0.34, 5), light, { at: [x, y, z], turn: [z * 60, x * 200, turn] });
-  }
+  withDetail(0.55, () => {
+    clump.add(0, ball(0.5, 18), darker(dark, 0.12), { at: [0, 0.24, 0], size: [1.1, 0.92, 1.1], shade: 0.4, shine: 0 });
+    // From the outside in: low dark leaves, higher light ones.
+    for (const [count, out, tall, tint, shift] of [
+      [9, 0.62, 0.52, dark, 0],
+      [7, 0.44, 0.8, middle, 0.4],
+      [5, 0.24, 0.98, light, 0.1],
+    ] as const) {
+      for (let i = 0; i < count; i++) {
+        const angle = ((i + shift) / count) * Math.PI * 2;
+        const lean = 1 + ((i * 5) % 3) * 0.07;
+        const [x, z] = [Math.cos(angle), Math.sin(angle)];
+        const leaf = smooth(
+          sweep(
+            [
+              [x * out * 0.35, tall * 0.35, z * out * 0.35],
+              [x * out * 0.72, tall * 0.78, z * out * 0.72],
+              [x * out * lean, tall * 0.98, z * out * lean],
+              [x * out * lean * 1.24, tall * 0.86, z * out * lean * 1.24],
+            ],
+            [0.1, 0.17, 0.13, 0.01],
+            0.42,
+          ),
+        );
+        clump.add(0, leaf, i % 2 ? tint : mix(tint, light, 0.16), { shine: 0.12, shade: 0.34 });
+      }
+    }
+  });
   return clump.build();
 }

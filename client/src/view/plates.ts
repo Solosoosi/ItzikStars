@@ -159,7 +159,7 @@ export class Plates {
         n.node.remove();
         return false;
       }
-      const at = this.stage.toScreen(n.x, 1.25, n.y);
+      const at = this.stage.toScreen(n.x, 1.5, n.y);
       n.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       return true;
     });

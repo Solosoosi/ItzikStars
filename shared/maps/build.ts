@@ -59,6 +59,7 @@ export function buildMap(source: MapSource): GameMap {
   const map: GameMap = {
     id: source.id,
     name: source.name,
+    hebrew: source.hebrew,
     theme: source.theme,
     modes: source.modes,
     width,

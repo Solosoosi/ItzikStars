@@ -26,6 +26,7 @@ import {
 import type { GameEvent } from '../../../shared/sim/events.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { Tile } from '../../../shared/sim/grid.ts';
+import { modeGoal, modeName, ordinal, playerName, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el } from '../ui/dom.ts';
 import { Hud } from '../ui/hud.ts';
@@ -122,6 +123,8 @@ export class Game {
   private watching: FighterView | null = null;
   private wasReady = false;
   private numbers = new Map<number, Tally>();
+  /** Pixels per tile that the page knows about. */
+  private tile = 0;
   /** Players still in, in a match without teams. */
   private left = 0;
 
@@ -150,7 +153,7 @@ export class Game {
         player,
         def: findBrawler(player.brawler) ?? template,
         relation,
-        plate: this.plates.add(player.name, relation),
+        plate: this.plates.add(playerName(player), relation),
         particles: this.particles,
         effects: this.effects,
         dust: theme.speckle[1],
@@ -178,13 +181,13 @@ export class Game {
     });
     this.node.append(this.plates.layer, this.controls.node, this.hud.node);
     if (!this.controls.touch) {
-      const keys = [['W A S D', 'move'], ['Click', 'attack'], ['E', 'super']];
+      const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')]];
       const hint = el('div', { class: 'keys' }, ...keys.map(([key, what]) => el('span', {}, el('kbd', { text: key }), what)));
       this.node.append(hint);
       setTimeout(() => hint.remove(), 11000);
     }
     // On a phone your thumbs cover the lower corners, so nobody should stand there.
-    if (this.controls.touch) this.stage.overlook = 5;
+    if (this.controls.touch) this.stage.overlook = { side: 6, near: 3.4 };
     this.stage.follow(map.center.x, map.center.y, 0, true);
   }
 
@@ -262,10 +265,10 @@ export class Game {
     const mine = this.me.player.team === winner;
     for (const view of this.fighters) view.cheering = winner >= 0 && view.player.team === winner;
     if (this.mode.teams) {
-      this.hud.say(winner < 0 ? 'Draw!' : mine ? 'Victory!' : 'Defeat', { tone: winner < 0 ? 'plain' : mine ? 'gold' : 'bad', seconds: Infinity });
+      this.hud.say(t(winner < 0 ? 'Draw!' : mine ? 'Victory!' : 'Defeat'), { tone: winner < 0 ? 'plain' : mine ? 'gold' : 'bad', seconds: Infinity });
     } else {
       const place = results.rows[results.you].place;
-      this.hud.say(place === 1 ? 'You won!' : `You came ${ordinal(place)}`, { tone: place === 1 ? 'gold' : 'plain', seconds: Infinity });
+      this.hud.say(place === 1 ? t('You won!') : t('{place} place', { place: ordinal(place) }), { tone: place === 1 ? 'gold' : 'plain', seconds: Infinity });
     }
     const happy = mine || (!this.mode.teams && results.rows[results.you].place <= 3);
     this.options.sound.play(happy ? 'win' : 'lose');
@@ -532,8 +535,8 @@ export class Game {
       }
       case 'goal': {
         const mine = event.team === this.me.player.team;
-        const scorer = this.fighters[event.by]?.player.name;
-        this.hud.say('Goal!', { tone: mine ? 'gold' : 'bad', small: scorer, seconds: 2.3 });
+        const scorer = this.fighters[event.by]?.player;
+        this.hud.say(t('Goal!'), { tone: mine ? 'gold' : 'bad', small: scorer && playerName(scorer), seconds: 2.3 });
         const spot = this.ball?.track.newest;
         if (spot) effects.confetti(spot.x, spot.y, 70);
         stage.bump(0.9);
@@ -593,10 +596,10 @@ export class Game {
       this.stage.bump(0.8);
       this.options.sound.play('defeated');
       if (this.mode.respawn === null) {
-        this.hud.say(`You came ${ordinal(this.left + 1)}`, { small: by ? `${by.player.name} got you` : 'The storm got you', tone: 'bad', seconds: 2.6 });
+        this.hud.say(t('{place} place', { place: ordinal(this.left + 1) }), { small: by ? t('{name} got you', { name: playerName(by.player) }) : t('The storm got you'), tone: 'bad', seconds: 2.6 });
       }
     } else if (event.by === this.match.you) {
-      this.hud.say('Knockout!', { tone: 'good', seconds: 1 });
+      if (spot) this.plates.number(spot.x, spot.y, t('K.O.!'), 'super');
       this.stage.bump(0.3);
     }
   }
@@ -650,15 +653,15 @@ export class Game {
     const count = Math.ceil(left);
     if (left <= 0) {
       this.started = true;
-      this.hud.say('Go!', { tone: 'gold', seconds: 0.8 });
+      this.hud.say(t('Go!'), { tone: 'gold', seconds: 0.8 });
       this.options.sound.play('go');
     } else if (count !== this.counted && count <= 3) {
       this.counted = count;
-      this.hud.say(String(count), { small: this.mode.goal, seconds: Infinity });
+      this.hud.say(String(count), { small: modeGoal(this.mode), seconds: Infinity });
       this.options.sound.play('beep');
     } else if (this.counted === 4) {
       this.counted = 5;
-      this.hud.say(this.mode.name, { small: this.mode.goal, seconds: Infinity });
+      this.hud.say(modeName(this.mode), { small: modeGoal(this.mode), seconds: Infinity });
     }
   }
 
@@ -689,8 +692,8 @@ export class Game {
     }
     if (this.mode.respawn !== null) {
       const left = (this.self.returnsAt - this.clock.latest(this.now)) / TICK_RATE;
-      const by = this.fighters[this.knockedBy]?.player.name;
-      this.hud.comeback(left > 0 && !this.results ? `Back in ${Math.ceil(left)}` : '', by ? `${by} got you` : '');
+      const by = this.fighters[this.knockedBy]?.player;
+      this.hud.comeback(left > 0 && !this.results ? t('Back in {n}', { n: Math.ceil(left) }) : '', by ? t('{name} got you', { name: playerName(by) }) : '');
       this.stage.follow(me.x, me.y, dt);
       return;
     }
@@ -816,13 +819,18 @@ export class Game {
   }
 
   private placePlates(): void {
+    if (this.tile !== this.stage.tile) {
+      this.tile = this.stage.tile;
+      // Names and health bars grow with the arena.
+      this.node.style.setProperty('--tile', `${this.tile.toFixed(2)}px`);
+    }
     for (const view of this.fighters) {
       if (!view.present) continue;
-      this.plates.place(view.plate, view.x, view.character.height + 0.62, view.y);
+      this.plates.place(view.plate, view.x, view.height + 0.5, view.y);
     }
     for (const { plate, track } of this.things.values()) {
       const spot = track.newest;
-      if (spot) this.plates.place(plate, spot.x, 1.25, spot.y);
+      if (spot) this.plates.place(plate, spot.x, 1.4, spot.y);
     }
   }
 
@@ -839,9 +847,4 @@ export class Game {
     this.arena.dispose();
     this.stage.dispose();
   }
-}
-
-export function ordinal(place: number): string {
-  const ending = place % 10 === 1 && place !== 11 ? 'st' : place % 10 === 2 && place !== 12 ? 'nd' : place % 10 === 3 && place !== 13 ? 'rd' : 'th';
-  return `${place}${ending}`;
 }

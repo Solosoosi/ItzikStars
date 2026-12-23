@@ -12,7 +12,7 @@ export const boomer: BrawlerDef = {
   reload: 1.5,
   attack: {
     kind: 'shoot',
-    name: 'Buckshot',
+    name: 'Scatter Blast',
     description: 'Five pellets in a wide fan. Get close to land them all.',
     damage: 350,
     bullets: 5,
@@ -47,5 +47,11 @@ export const boomer: BrawlerDef = {
     pants: { style: 'long', color: '#3a4a6b' },
     shoes: '#5a3a22',
     item: { style: 'shotgun', color: '#7a4a28' },
+  },
+  hebrew: {
+    name: 'בומר',
+    title: 'רועש וגאה בזה',
+    attack: { name: 'פיזור ענק', description: 'חמישה כדורים במניפה רחבה. מקרוב כולם פוגעים.' },
+    super: { name: 'הבום הגדול', description: 'פיצוץ ענק ששובר קירות ומעיף יריבים אחורה.' },
   },
 };

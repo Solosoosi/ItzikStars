@@ -15,6 +15,7 @@ export const sandbox = (options: Partial<ModeDef> = {}): ModeDef => ({
   id: 'knockout',
   name: 'Sandbox',
   goal: '',
+  hebrew: { name: 'Sandbox', goal: '' },
   teams: true,
   respawn: null,
   create: (): ModeRules => ({

@@ -9,6 +9,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'star-square',
     name: 'Star Square',
+    hebrew: 'כיכר הכוכבים',
     theme: 'desert',
     modes: ['starGrab', 'knockout'],
     mirror: 'turn',
@@ -35,6 +36,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'two-rivers',
     name: 'Two Rivers',
+    hebrew: 'שני נהרות',
     theme: 'park',
     modes: ['starGrab', 'knockout'],
     mirror: 'turn',
@@ -61,6 +63,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'night-shift',
     name: 'Night Shift',
+    hebrew: 'משמרת לילה',
     theme: 'night',
     modes: ['knockout', 'starGrab'],
     mirror: 'turn',
@@ -87,6 +90,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'sunday-pitch',
     name: 'Sunday Pitch',
+    hebrew: 'המגרש השכונתי',
     theme: 'park',
     modes: ['football'],
     mirror: 'turn',
@@ -113,6 +117,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'rooftop',
     name: 'Rooftop',
+    hebrew: 'על הגג',
     theme: 'night',
     modes: ['football'],
     mirror: 'turn',
@@ -139,6 +144,7 @@ const SOURCES: MapSource[] = [
   {
     id: 'dust-bowl',
     name: 'Dust Bowl',
+    hebrew: 'קערת האבק',
     theme: 'desert',
     modes: ['showdown'],
     mirror: 'quarter',

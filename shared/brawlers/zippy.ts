@@ -46,4 +46,10 @@ export const zippy: BrawlerDef = {
     shoes: '#ffffff',
     item: { style: 'blaster', color: '#e8eef2', accent: '#29c7ac' },
   },
+  hebrew: {
+    name: 'זיפי',
+    title: 'מהיר מדי בשבילך',
+    attack: { name: 'ירי מהיר', description: 'שש יריות מהירות בקו ישר. כדאי לכוון טוב!' },
+    super: { name: 'זום', description: 'זינוק קדימה שמפיל את כל מי שבדרך.' },
+  },
 };

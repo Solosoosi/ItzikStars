@@ -48,4 +48,10 @@ export const bruno: BrawlerDef = {
     shoes: '#ffd23f',
     item: { style: 'gloves', color: '#d93636' },
   },
+  hebrew: {
+    name: 'ברונו',
+    title: 'חיבוקים שכואבים',
+    attack: { name: 'ארבעה אגרופים', description: 'ארבעה אגרופים מהירים במי שעומד ממש מולו.' },
+    super: { name: 'קפיצת בטן', description: 'קופץ מעל קירות ונוחת בחבטה ששוברת דברים.' },
+  },
 };

@@ -17,6 +17,8 @@ export interface Saved {
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
   quality: Quality;
+  /** Missing until somebody chooses one: then it follows the phone. */
+  language?: 'en' | 'he';
   /** In the app: the address of the game website, if it is not the usual one. */
   server: string;
 }
