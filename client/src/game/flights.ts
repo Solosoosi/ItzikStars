@@ -2,13 +2,13 @@
 // they start and stop. The way in between is worked out right here.
 
 import type { Group } from 'three';
-import type { Ability, BrawlerDef, Bullet, DashAbility, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Bullet, DashAbility, Pool, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import { abilityOf } from '../../../shared/sim/fighter.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce, paceOf, sizeOf } from '../../../shared/sim/world.ts';
+import { bounce, glide, paceOf, sizeOf, skipsDone, splashOf } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
 import { DRINKING } from '../view/character.ts';
 import { flyingThing } from '../view/flying.ts';
@@ -25,7 +25,9 @@ interface FlyingBullet {
   y: number;
   dx: number;
   dy: number;
+  reach: number;
   left: number;
+  bend: number;
   bounces: number;
   tint: string;
   age: number;
@@ -64,7 +66,7 @@ const FACING = new Set(['sunshine']);
 /** What a brawler shoots or throws with one of their abilities, or with their helper. `bit`: a piece of it. */
 export function bulletOf(def: BrawlerDef, src: Source, bit = false): Bullet | null {
   const ability = abilityOf(def, src);
-  const whole = src === 2 ? (ability.kind === 'summon' ? ability.weapon : null) : ability.kind === 'shoot' ? ability : null;
+  const whole = src === 2 ? (ability.kind === 'summon' ? (ability.weapon ?? null) : null) : ability.kind === 'shoot' ? ability : null;
   return bit ? (whole?.splits ?? null) : whole;
 }
 
@@ -73,12 +75,25 @@ export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
   return ability.kind === 'throw' ? ability : null;
 }
 
+/** What this ability leaves on the ground, if anything. */
+export function poolOf(def: BrawlerDef, src: Source): Pool | undefined {
+  const ability = abilityOf(def, src);
+  return ability.kind === 'throw' ? ability.pool : ability.kind === 'shoot' ? ability.sticks : undefined;
+}
+
 /** The jump in a brawler's super or attack. */
 export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
   [def.super, def.attack].find((ability): ability is SuperAbility & DashAbility => ability.kind === 'dash' && !!ability.jump);
 
 /** Bullets that hurt more from far away start small and end big. */
 const growth = ({ spec, left }: FlyingBullet): number => (spec.farDamage ? 1.3 - 0.6 * (left / spec.range) : 1);
+
+/** How high something bouncy is above the floor. */
+const skipping = (b: FlyingBullet): number => {
+  const hop = ((b.reach - b.left) / b.reach) * (b.spec.skips?.times ?? 1);
+  const t = hop % 1;
+  return 4 * t * (1 - t) * 0.75 + (hop < 1 ? HAND * (1 - t) : 0);
+};
 
 /** Where the one who shot it is now, or null when they are out. */
 type Home = () => { x: number; y: number } | null;
@@ -94,6 +109,8 @@ export class Flights {
   private lobs: FlyingLob[] = [];
   private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number; use?: 'drink' | 'type' }[] = [];
   private readonly batches = new Map<string, Batch>();
+  /** Something bouncy touched the floor here. */
+  onSplash: (x: number, y: number, radius: number, color: string) => void = () => {};
   /** 1, or -1 when the camera looks from the other end of the map. */
   side = 1;
 
@@ -108,8 +125,8 @@ export class Flights {
     for (const def of defs) {
       for (const ability of [def.attack, def.super, ...(def.secondAttack ? [def.secondAttack] : [])]) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
-        if ('look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
-        if ('splits' in flies && flies.splits) this.batchFor(flies.splits.look);
+        if (flies && 'look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
+        if (flies && 'splits' in flies && flies.splits) this.batchFor(flies.splits.look);
         if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
         if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
         if (ability.kind === 'buff' && ability.hack) this.batchFor(ability.hack.look);
@@ -127,7 +144,9 @@ export class Flights {
       y: event.y,
       dx: Math.cos(heading),
       dy: Math.sin(heading),
-      left: spec.range,
+      reach: event.r ?? spec.range,
+      left: event.r ?? spec.range,
+      bend: toRad(event.c ?? 0),
       bounces: spec.bounces ?? 0,
       tint,
       age: 0,
@@ -179,6 +198,7 @@ export class Flights {
   stop(id: number): Bullet | null {
     const bullet = this.bullets.get(id);
     this.bullets.delete(id);
+    if (bullet?.spec.skips) this.splash(bullet, skipsDone(bullet));
     return bullet?.spec ?? null;
   }
 
@@ -242,6 +262,10 @@ export class Flights {
     for (const batch of this.batches.values()) batch.end();
   }
 
+  private splash({ x, y, spec, look }: FlyingBullet, done: number): void {
+    this.onSplash(x, y, splashOf(spec, done), look.color);
+  }
+
   /** Straight to the hand. Returns false when it is there. */
   private flyHome(b: FlyingBullet, dt: number): boolean {
     const home = b.home();
@@ -266,8 +290,8 @@ export class Flights {
       travel -= hop;
       const fromX = b.x;
       const fromY = b.y;
-      b.x += b.dx * hop;
-      b.y += b.dy * hop;
+      const touched = skipsDone(b);
+      glide(b, hop);
       if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(b.spec.breaksWalls && isBreakable(t)))) {
         if (b.bounces <= 0) {
           b.x = fromX;
@@ -279,6 +303,7 @@ export class Flights {
         bounce(this.grid, b, fromX, fromY);
       }
       b.left -= hop;
+      if (skipsDone(b) > touched) this.splash(b, touched);
     }
   }
 
@@ -307,9 +332,11 @@ export class Flights {
     // The camera looks down at it, so it looks up a little.
     const roll = facing ? -0.75 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
     const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    this.batchFor(look).put({ x: b.x, y: b.y, z: rolls ? size : HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
-    const length = Math.min(b.age * spec.speed, 0.5 + spec.speed * 0.085);
-    this.particles.draw({
+    const z = spec.skips ? size + skipping(b) : rolls ? size : HAND + (friend ? size * 0.5 : 0);
+    this.batchFor(look).put({ x: b.x, y: b.y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
+    // A straight line behind something that flies in a curve looks wrong when it is long.
+    const length = Math.min(b.age * spec.speed, b.bend ? 0.7 : 0.5 + spec.speed * 0.085);
+    if (!spec.skips) this.particles.draw({
       shape: Shape.Trail,
       flat: true,
       x: b.x - (b.dx * length) / 2,

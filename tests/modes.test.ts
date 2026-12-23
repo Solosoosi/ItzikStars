@@ -109,6 +109,82 @@ test('Team Fight counts knock-outs for the other team', () => {
   expect(match.world.rules.result).toEqual({ winner: 0 });
 });
 
+describe('Safe Breakers', () => {
+  test('is won by breaking the safe of the others', () => {
+    const match = start('safe', 6);
+    const { world } = match;
+    const [blue, red] = [0, 1].map((team) => world.structures.find((s) => s.kind === 'safe' && s.team === team));
+    if (!blue || !red) throw new Error('no safes');
+    const [me, foe] = world.fighters;
+    expect(world.rules.state()).toMatchObject({ score: [100, 100], percent: true });
+    world.hurt(red, red.maxHp / 2, me, true);
+    // A safe cannot run away, so it is worth less for the super.
+    expect(me.charge).toBeCloseTo((red.maxHp / 2 / me.def.super.charge) * 0.4, 1);
+    pass(match, 0.2);
+    expect(world.rules.state().score).toEqual([100, 50]);
+    expect(match.over).toBe(false);
+    world.hurt(blue, 100, foe, false);
+    world.hurt(red, 99999, me, false);
+    match.step();
+    expect(world.rules.result).toEqual({ winner: 0 });
+  });
+
+  test('goes to whoever has more left when the time is over', () => {
+    const match = start('safe', 6);
+    const { world } = match;
+    const blue = world.structures.find((s) => s.kind === 'safe' && s.team === 0);
+    if (blue) world.hurt(blue, 500, world.fighters[1], false);
+    pass(match, 149);
+    expect(match.over).toBe(false);
+    pass(match, 2);
+    expect(world.rules.result).toEqual({ winner: 1 });
+  });
+
+  test('every map has a safe for both teams, and nobody can walk through it', () => {
+    for (const map of mapsFor('safe')) {
+      expect(map.safes.every(Boolean)).toBe(true);
+      const [blue, red] = map.safes;
+      expect(blue && red && blue.y > red.y).toBe(true);
+    }
+    const { world } = start('safe', 6);
+    for (const s of world.structures) expect(world.grid.fits(s.x, s.y, 0.3)).toBe(false);
+  });
+});
+
+describe('King of the Hill', () => {
+  test('counts for the team with more people in the circle', () => {
+    const match = start('hill', 6);
+    const { world } = match;
+    const { center } = world.map;
+    const [a, b, c] = world.fighters;
+    pass(match, 1);
+    expect(world.rules.state()).toMatchObject({ score: [0, 0], zone: { team: -1 } });
+    [a.x, a.y] = [center.x, center.y];
+    pass(match, 10);
+    expect(world.rules.state()).toMatchObject({ zone: { team: 0 } });
+    const held = world.rules.state().score[0];
+    expect(held).toBeGreaterThanOrEqual(19);
+    // One of each: nobody gets anything.
+    [b.x, b.y] = [center.x + 1, center.y];
+    pass(match, 5);
+    expect(world.rules.state()).toMatchObject({ score: [held, 0], zone: { team: 2 } });
+    [c.x, c.y] = [center.x - 1, center.y];
+    pass(match, 45);
+    expect(world.rules.result).toEqual({ winner: 0 });
+  });
+
+  test('with a tie, the next lead wins', () => {
+    const match = start('hill', 6);
+    const { world } = match;
+    pass(match, 155);
+    expect(match.over).toBe(false);
+    const [, red] = world.fighters;
+    [red.x, red.y] = [world.map.center.x, world.map.center.y];
+    pass(match, 2);
+    expect(world.rules.result).toEqual({ winner: 1 });
+  });
+});
+
 test('Last One Standing gives everyone a place', () => {
   const match = start('showdown', 4);
   const [a, b, c, d] = match.world.fighters;

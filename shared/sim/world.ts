@@ -44,12 +44,14 @@ import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
 
 /** How far apart two people in a hug stand, in tiles. */
 const HUG_REACH = 0.8;
+/** How much of the damage to a safe counts for the super. */
+const SAFE_CHARGE = 0.4;
 /** Something that comes back is caught from this far away, in tiles. */
 const CATCH = 0.35;
 
-/** A power box, a helper of a brawler, or the house where the helpers come from. */
+/** A power box, a helper of a brawler, the house where the helpers come from, or the safe of a team. */
 export interface Structure {
-  kind: 'box' | 'helper' | 'house';
+  kind: 'box' | 'helper' | 'house' | 'safe';
   id: number;
   team: number;
   x: number;
@@ -84,7 +86,11 @@ export interface FlyingBullet {
   y: number;
   dx: number;
   dy: number;
+  /** How far it flies in all, and how much of that is left. */
+  reach: number;
   left: number;
+  /** Radians between where it starts to and where it ends up. 0 flies straight. */
+  bend: number;
   bounces: number;
   /** How many more enemies it can go on to. */
   leaps: number;
@@ -585,7 +591,7 @@ export class World {
     if (by && by !== target) {
       if (target.kind === 'fighter') by.stats.damage += dealt;
       by.foe = { unit: target, at: this.tick };
-      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (1 + by.edge.charge)) / by.def.super.charge);
+      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (target.kind === 'safe' ? SAFE_CHARGE : 1) * (1 + by.edge.charge)) / by.def.super.charge);
     }
     if (target.hp <= 0) this.knockOut(target, by === target ? null : by);
     else if (target.kind === 'fighter' && !target.snacked) this.snack(target);
@@ -642,11 +648,15 @@ export class World {
     const through = 1 - target.edge.tough;
     if (effects.slow && through > 0) this.slow(target, effects.slow);
     if (effects.stun && through > 0) this.stun(target, effects.stun * through);
-    if (effects.burn) {
-      const hits = Math.max(1, Math.round(ticks(effects.burn.seconds) / PULSE));
-      target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by, poison: effects.burn.poison, smoke: effects.burn.smoke };
-    }
+    if (effects.burn) this.ignite(target, effects.burn, by);
     if (effects.knockback && through > 0) this.push(target, dx, dy, effects.knockback * through);
+  }
+
+  private ignite(f: Fighter, { damage, seconds, poison, smoke }: NonNullable<HitEffects['burn']>, by: Fighter): void {
+    const hits = Math.max(1, Math.round(ticks(seconds) / PULSE));
+    // A small flame does not put out a bigger one.
+    if (f.burn && f.burn.hits * f.burn.perHit > damage) return;
+    f.burn = { perHit: damage / hits, hits, next: this.tick + PULSE, by, poison, smoke };
   }
 
   private slow(f: Fighter, { percent, seconds }: { percent: number; seconds: number }): void {
@@ -673,10 +683,15 @@ export class World {
     this.rules.dropBall?.(f);
   }
 
-  /** Turns off the supers of all enemies. */
-  hack(by: Fighter, seconds: number): void {
+  /** Turns off the supers of all enemies. Those who are close cannot move for a moment, also behind a wall. */
+  hack(by: Fighter, seconds: number, stun?: { radius: number; seconds: number }): void {
     this.events.push({ t: 'hack', id: by.id });
-    for (const f of this.fighters) if (f.alive && f.team !== by.team) f.hackedUntil = this.tick + ticks(seconds);
+    for (const f of this.fighters) {
+      if (!f.alive || f.team === by.team) continue;
+      f.hackedUntil = this.tick + ticks(seconds);
+      const reached = stun && !isAirborne(f) && f.immuneUntil <= this.tick && distance(by.x, by.y, f.x, f.y) <= stun.radius + f.radius * 0.6;
+      if (reached && f.edge.tough < 1) this.stun(f, stun.seconds * (1 - f.edge.tough));
+    }
   }
 
   /** Hits every enemy in a circle. */
@@ -762,8 +777,8 @@ export class World {
   // ------------------------------------------------------ bullets and throws
 
   /** Clouds that leave together share `hit`, so nobody is hurt by all of them at once. */
-  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number, more: { hit?: FlyingBullet['hit']; bit?: boolean; leaps?: number } = {}): void {
-    const { hit = new Map(), bit = false, leaps = spec.leaps?.times ?? 0 } = more;
+  shoot(owner: Fighter, src: Source, spec: BulletSpec, x: number, y: number, angle: number, more: { hit?: FlyingBullet['hit']; bit?: boolean; leaps?: number; bend?: number; reach?: number } = {}): void {
+    const { hit = new Map(), bit = false, leaps = spec.leaps?.times ?? 0, bend = 0, reach = spec.range } = more;
     const heading = toRad(angle);
     const bullet: FlyingBullet = {
       id: this.newId(),
@@ -775,7 +790,9 @@ export class World {
       y,
       dx: Math.cos(heading),
       dy: Math.sin(heading),
-      left: spec.range,
+      reach,
+      left: reach,
+      bend: toRad(bend),
       bounces: spec.bounces ?? 0,
       leaps,
       back: false,
@@ -793,6 +810,8 @@ export class World {
       y: round(y),
       a: Math.round(angle * 10) / 10,
       ...(bit && { bit: 1 }),
+      ...(bend && { c: Math.round(bend * 10) / 10 }),
+      ...(reach !== spec.range && { r: round(reach) }),
     });
   }
 
@@ -807,6 +826,7 @@ export class World {
   private stepBullet(b: FlyingBullet): boolean {
     if (b.back) return this.flyHome(b);
     let travel = b.stopped ? 0 : Math.min(b.left, paceOf(b.spec, b.left) * DT);
+    const hops = skipsDone(b);
     b.left -= travel;
     const size = sizeOf(b.spec, b.left);
     if (travel <= 1e-6) this.touch(b, b.x, b.y, size, 0);
@@ -816,8 +836,7 @@ export class World {
       travel -= hop;
       const fromX = b.x;
       const fromY = b.y;
-      b.x += b.dx * hop;
-      b.y += b.dy * hop;
+      glide(b, hop);
 
       if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1);
       if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy)) {
@@ -825,7 +844,10 @@ export class World {
           [b.x, b.y, b.stopped] = [fromX, fromY, true];
           break;
         }
-        if (b.bounces <= 0) return this.end(b, fromX, fromY, true);
+        if (b.bounces <= 0) {
+          if (b.spec.skips) this.splat(b, fromX, fromY, hops);
+          return this.end(b, fromX, fromY, true);
+        }
         b.bounces--;
         bounce(this.grid, b, fromX, fromY);
         // It may hit someone again after a bounce.
@@ -842,11 +864,19 @@ export class World {
         }
       }
 
+      if (b.spec.skips) {
+        const inTheWay = [...this.enemiesOf(b.owner.team)].some((o) => !b.hit.has(o.id) && distanceToSegment(o.x, o.y, fromX, fromY, b.x, b.y) <= o.radius + size);
+        if (!inTheWay) continue;
+        this.splat(b, b.x, b.y, hops);
+        return this.end(b, b.x, b.y, true);
+      }
+
       if (this.touch(b, fromX, fromY, size, travel) && !b.spec.pierce) {
         if (b.leaps > 0) this.leap(b);
         return this.end(b, b.x, b.y, true);
       }
     }
+    if (skipsDone(b) > hops) this.splat(b, b.x, b.y, hops);
     if ((!b.stopped && b.left > 1e-6) || b.stays-- > 0) return true;
     return this.end(b, b.x, b.y, false);
   }
@@ -860,6 +890,7 @@ export class World {
       return true;
     }
     if (early) this.events.push({ t: 'gone', id, x: round(x), y: round(y) });
+    if (spec.sticks && b.hit.size === 0) this.plant(owner, src, spec.sticks, x, y);
     if (spec.splits) {
       const { count } = spec.splits;
       const heading = toDeg(Math.atan2(b.dy, b.dx));
@@ -867,6 +898,25 @@ export class World {
       for (let i = 0; i < count; i++) this.shoot(owner, src, spec.splits, x, y, wrapDeg(heading + ((i + 0.5) * 360) / count), { hit: new Map(b.hit), bit: true });
     }
     return false;
+  }
+
+  /** Something bouncy touches the floor, or somebody. `done`: so many times before. */
+  private splat(b: FlyingBullet, x: number, y: number, done: number): void {
+    const radius = splashOf(b.spec, done);
+    for (const enemy of [...this.enemiesOf(b.owner.team)]) {
+      if (b.hit.has(enemy.id) || distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * 0.6 || !this.grid.clearShot(x, y, enemy.x, enemy.y)) continue;
+      b.hit.set(enemy.id, Infinity);
+      this.strike(b.owner, b.src, enemy, b.spec.damage, b.spec.effects, b.dx, b.dy);
+    }
+  }
+
+  /** What missed stays in the ground, more or less where it came down. */
+  private plant(owner: Fighter, src: Source, spec: PoolSpec & { most: number }, x: number, y: number): void {
+    const [sideX, sideY] = [x + (this.random() - 0.5) * 1.8, y + (this.random() - 0.5) * 1.8];
+    const fits = this.grid.fits(sideX, sideY, 0.2) && this.grid.clearWalk(x, y, sideX, sideY, 0.1);
+    this.addPool(owner, src, spec, fits ? sideX : x, fits ? sideY : y);
+    const mine = this.pools.filter((p) => p.spec === spec && p.owner === owner);
+    for (const old of mine.slice(0, -spec.most)) old.until = this.tick;
   }
 
   /** Over walls and right into the hand, however far its owner has run. */
@@ -958,8 +1008,15 @@ export class World {
   private stepPools(): void {
     for (const pool of this.pools) {
       if (this.tick < pool.next) continue;
-      pool.next += PULSE;
       const { spec, owner } = pool;
+      if (spec.burns) {
+        const prey = this.fighters.find((f) => f.alive && f.team !== owner.team && f.immuneUntil <= this.tick && !isAirborne(f) && distance(pool.x, pool.y, f.x, f.y) <= spec.radius + 0.2);
+        if (!prey) continue;
+        this.ignite(prey, spec.burns, owner);
+        pool.until = this.tick;
+        continue;
+      }
+      pool.next += PULSE;
       const share = PULSE / TICK_RATE;
       for (const f of this.fighters) {
         if (!f.alive || isAirborne(f) || distance(pool.x, pool.y, f.x, f.y) > spec.radius + 0.2) continue;
@@ -978,13 +1035,25 @@ export class World {
   }
 
   addBox(x: number, y: number, hp: number): void {
-    this.structures.push({
-      kind: 'box',
+    this.put('box', -1, x, y, hp, 0.5);
+  }
+
+  /** The safe of a team. Its tile is blocked from the start, or from now on. */
+  addSafe(team: number, x: number, y: number, hp: number): Structure {
+    const tile = Math.floor(y) * this.grid.width + Math.floor(x);
+    this.grid.set(tile, Tile.Box);
+    return this.put('safe', team, Math.floor(x) + 0.5, Math.floor(y) + 0.5, hp, 0.8);
+  }
+
+  /** Something that stands there and does nothing. */
+  private put(kind: 'box' | 'safe', team: number, x: number, y: number, hp: number, radius: number): Structure {
+    const thing: Structure = {
+      kind,
       id: this.newId(),
-      team: -1,
+      team,
       x,
       y,
-      radius: 0.5,
+      radius,
       hp,
       maxHp: hp,
       alive: true,
@@ -995,8 +1064,10 @@ export class World {
       nextShot: Infinity,
       inside: 0,
       buriedUntil: 0,
-    });
+    };
+    this.structures.push(thing);
     this.version.structures++;
+    return thing;
   }
 
   private openBox(box: Structure): void {
@@ -1008,13 +1079,14 @@ export class World {
     // Only one call for help at a time: the new ones replace the old ones.
     this.structures = this.structures.filter((s) => s.owner !== owner);
     const { house } = spec;
-    if (house) this.place('house', owner, spec, x, y, this.tick + ticks(spec.seconds), house.count);
+    const until = this.tick + ticks(spec.seconds ?? Infinity);
+    if (house) this.place('house', owner, spec, x, y, until, house.count);
     else {
       // Side by side, seen from whoever called them.
       const [count, heading] = [spec.count ?? 1, toRad(owner.facing)];
       for (let i = 0; i < count; i++) {
         const side = (i - (count - 1) / 2) * 1.5;
-        this.place('helper', owner, spec, x - Math.sin(heading) * side, y + Math.cos(heading) * side, this.tick + ticks(spec.seconds));
+        this.place('helper', owner, spec, x - Math.sin(heading) * side, y + Math.cos(heading) * side, until);
       }
     }
   }
@@ -1075,23 +1147,32 @@ export class World {
         continue;
       }
       if (this.tick < s.buriedUntil) continue;
+      const { weapon, heals } = s.spec;
+      if (heals && this.tick >= s.nextShot) {
+        s.nextShot = this.tick + PULSE;
+        for (const f of this.fighters) {
+          if (f.team !== s.team || isAirborne(f) || distance(s.x, s.y, f.x, f.y) > heals.radius + 0.2) continue;
+          this.heal(f, (heals.amount * PULSE * this.strength(s.owner)) / TICK_RATE, s.owner);
+        }
+      }
+      if (!weapon) continue;
       if (s.spec.house || s.spec.count) this.makeRoom(s);
-      const target = this.nearestEnemy(s, s.spec.walks ? 12 : s.spec.weapon.range);
+      const target = this.nearestEnemy(s, s.spec.walks ? 12 : weapon.range);
       if (!target) continue;
       const heading = headingTo(s.x, s.y, target.x, target.y);
       const away = distance(s.x, s.y, target.x, target.y);
       s.facing = heading;
-      if (s.spec.walks && away > s.spec.weapon.range * 0.8) {
+      if (s.spec.walks && away > weapon.range * 0.8) {
         const reach = s.spec.walks * DT;
         const next = slide(this.grid, s.x, s.y, Math.cos(toRad(heading)) * reach, Math.sin(toRad(heading)) * reach, BODY_RADIUS);
         s.x = next.x;
         s.y = next.y;
         this.version.structures++;
       }
-      if (this.tick >= s.nextShot && away <= s.spec.weapon.range && this.grid.clearShot(s.x, s.y, target.x, target.y)) {
-        s.nextShot = this.tick + ticks(s.spec.weapon.every);
+      if (this.tick >= s.nextShot && away <= weapon.range && this.grid.clearShot(s.x, s.y, target.x, target.y)) {
+        s.nextShot = this.tick + ticks(weapon.every);
         this.version.structures++;
-        this.shoot(s.owner, 2, s.spec.weapon, s.x, s.y, heading);
+        this.shoot(s.owner, 2, weapon, s.x, s.y, heading);
       }
     }
     if (this.structures.some((s) => !s.alive)) this.structures = this.structures.filter((s) => s.alive);
@@ -1224,6 +1305,27 @@ export function sizeOf(spec: BulletSpec, left: number): number {
   const { size = 0.18, cloud } = spec;
   return cloud ? cloud.size + (size - cloud.size) * (left / spec.range) : size;
 }
+
+/** Moves a bullet on by `hop` tiles, along its curve if it has one. Shared with the player's screen. */
+export function glide(b: { x: number; y: number; dx: number; dy: number; bend: number; reach: number }, hop: number): void {
+  const turn = () => {
+    const [cos, sin] = [Math.cos((-b.bend * hop) / b.reach), Math.sin((-b.bend * hop) / b.reach)];
+    [b.dx, b.dy] = [b.dx * cos - b.dy * sin, b.dx * sin + b.dy * cos];
+  };
+  if (b.bend) turn();
+  // The way around is longer, so it flies faster: everything arrives at the same moment.
+  const long = b.bend ? (hop * b.bend) / Math.sin(b.bend) : hop;
+  b.x += b.dx * long;
+  b.y += b.dy * long;
+  if (b.bend) turn();
+}
+
+/** How many times something bouncy has touched the floor. */
+export const skipsDone = ({ spec, reach, left }: { spec: BulletSpec; reach: number; left: number }): number =>
+  spec.skips ? Math.floor(((reach - left) / reach) * spec.skips.times + 1e-6) : 0;
+
+/** How far the splash of something bouncy reaches when it touched the floor `done` times before. */
+export const splashOf = ({ skips }: BulletSpec, done: number): number => (skips ? skips.splash + skips.grows * done : 0);
 
 /** Turns a bullet around on the side of the wall it touched. Shared with the player's screen. */
 export function bounce(

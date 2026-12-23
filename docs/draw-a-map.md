@@ -33,6 +33,7 @@ A map is a drawing made of letters, in [`shared/maps/index.ts`](../shared/maps/i
 | `S` | the star fountain, for Star Grab |
 | `B` | the football, for Football |
 | `G` | the goal of the red team, for Football |
+| `V` | the safe of the red team, for Safe Breakers |
 | `O` | box with a power-up, for Last One Standing |
 
 You only draw a part. The game makes the rest, so that both sides are fair:
@@ -41,7 +42,7 @@ You only draw a part. The game makes the rest, so that both sides are fair:
 - `mirror: 'quarter'`: draw the upper left quarter. The game copies it to all four corners.
 - `mirror: 'none'`: draw everything yourself.
 
-The modes are called `starGrab`, `football` and `knockout` (Team Fight), the same with a 5 at the end for 5 against 5 (`starGrab5`), and `showdown` (Last One Standing), `duos` and `trios` (the same in small teams). Good sizes: 21 letters wide for teams of three, 27 for teams of five, 40 for `showdown` and `duos`, 54 for `trios`.
+The modes are called `safe` (Safe Breakers), `hill` (King of the Hill: keep the middle free, the circle is 6 tiles wide), `starGrab`, `football` and `knockout` (Team Fight), the last three with a 5 at the end for 5 against 5 (`starGrab5`), and `showdown` (Last One Standing), `duos` and `trios` (the same in small teams). Good sizes: 21 letters wide for teams of three, 27 for teams of five, 40 for `showdown` and `duos`, 54 for `trios`.
 
 GitHub checks every map, too: all rows are equally long, everybody can walk everywhere, and nobody starts inside a wall.
 

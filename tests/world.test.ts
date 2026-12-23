@@ -134,6 +134,65 @@ describe('shooting', () => {
     expect(turns.sort((a, b) => a - b)).toEqual([90, 270]);
   });
 
+  test('something bouncy splashes three times, and every splash is bigger', () => {
+    const skips = { times: 3, splash: 0.5, grows: 0.5 };
+    // The foe stands a bit to the side: only a big splash gets there.
+    const rows = ['............', '.1..........', '............', '............'];
+    const hits = (x: number) => {
+      const { world, me, foe } = duel(rows.map((row, y) => (y === 2 ? `${row.slice(0, x)}2${row.slice(x + 1)}` : row)), { attack: shot({ range: 6, skips }) });
+      foe.y += 0.2;
+      world.command(me, attack(0));
+      run(world, 1.2);
+      return foe.hp < foe.maxHp;
+    };
+    // It touches the floor about 2.5, 4.5 and 6.5 tiles further on.
+    expect(hits(3)).toBe(false);
+    expect(hits(5)).toBe(true);
+    expect(hits(7)).toBe(true);
+    const { world, me, foe } = duel(OPEN, { attack: shot({ range: 6, skips }) });
+    world.command(me, attack(0));
+    run(world, 1.2);
+    // Right in the way: once is enough.
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+  });
+
+  test('clothes fly far apart and all arrive at the chosen spot', () => {
+    const { world, me, foe } = duel(['............', '............', '............', '.1....2.....', '............', '............', '............'], { attack: shot({ bullets: 3, spread: 110, meets: true, damage: 300 }) });
+    world.command(me, press({ fire: { slot: 0, angle: 0, distance: 5 } }));
+    let wide = 0;
+    run(world, 1, () => {
+      const across = world.bullets.map((b) => b.y);
+      wide = Math.max(wide, Math.max(...across) - Math.min(...across));
+    });
+    expect(wide).toBeGreaterThan(2);
+    expect(foe.hp).toBe(foe.maxHp - 900);
+  });
+
+  test('a carrot that misses stays in the ground and burns the first one who steps on it', () => {
+    const sticks = { radius: 0.3, seconds: 4, most: 2, burns: { damage: 300, seconds: 2 }, color: '#ff8a2b' };
+    const { world, me, foe } = duel(['..........', '.1........', '..........', '........2.'], { attack: shot({ range: 4, bursts: 3, sticks }) });
+    world.command(me, attack(0));
+    run(world, 1);
+    expect(world.pools).toHaveLength(2);
+    [me.x, me.y] = [world.pools[0].x, world.pools[0].y];
+    run(world, 0.2);
+    expect(world.pools).toHaveLength(2);
+    [foe.x, foe.y] = [world.pools[1].x, world.pools[1].y];
+    me.x = 1;
+    run(world, 0.2);
+    expect(world.pools.length).toBeLessThan(2);
+    foe.x = 9;
+    run(world, 2.5);
+    expect(foe.hp).toBe(foe.maxHp - 300);
+    run(world, 2);
+    expect(world.pools).toHaveLength(0);
+    // Whoever is hit has had enough: that one does not stay.
+    const close = duel(OPEN, { attack: shot({ sticks }) });
+    close.world.command(close.me, attack(0));
+    run(close.world, 1);
+    expect(close.world.pools).toHaveLength(0);
+  });
+
   test('a dumbbell comes back, hits whoever it missed, and only then reloads', () => {
     const rows = ['..........', '.1......2.', '..........'];
     const { world, me, foe } = duel(rows, { attack: shot({ range: 5, returns: true }), reload: 0.5, ammo: 1 });
@@ -668,6 +727,32 @@ test('helpers come out of their house one by one, and none when the house is gon
   expect(world.structures).toHaveLength(0);
 });
 
+test('a place to heal helps your team until somebody breaks it, and there is only one', () => {
+  const special = { kind: 'summon', name: '', description: '', range: 3, hp: 1000, color: '#ffffff', charge: 1000, heals: { radius: 2, amount: 200 } } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  me.charge = 1;
+  me.hp = foe.hp = 1000;
+  // They stand in it as well, but it is not for them.
+  [foe.x, foe.y] = [me.x + 1.5, me.y];
+  for (const f of [me, foe]) f.lastHurt = 99999;
+  world.command(me, superAttack(0, 1));
+  run(world, 3.6);
+  expect(me.hp).toBeGreaterThanOrEqual(1000 + 500);
+  expect(me.hp).toBeLessThanOrEqual(1000 + 800);
+  expect(foe.hp).toBe(1000);
+  run(world, 60);
+  expect(world.structures).toHaveLength(1);
+  me.charge = 1;
+  world.command(me, superAttack(0, 2));
+  run(world, 1);
+  expect(world.structures).toHaveLength(1);
+  world.hurt(world.structures[0], 99999, foe, false);
+  me.hp = 1000;
+  run(world, 3);
+  expect(world.structures).toHaveLength(0);
+  expect(me.hp).toBe(1000);
+});
+
 test('somebody who misses a lot hits only some of the time', () => {
   let hits = 0;
   const special = { kind: 'shoot', name: '', description: '', damage: 10, range: 6, speed: 20, misses: 40, cooldown: 0.05, look: { shape: 'ball', color: '#ffffff' } } as Ability;
@@ -684,6 +769,20 @@ test('somebody who misses a lot hits only some of the time', () => {
   }
   expect(hits).toBeGreaterThan(95);
   expect(hits).toBeLessThan(145);
+});
+
+test('a hack stuns whoever is close, and nobody else', () => {
+  const special = { kind: 'buff', name: '', description: '', charge: 1000, color: '#ffffff', hack: { typing: 1, seconds: 3, stun: { radius: 3, seconds: 1 }, look: { shape: 'laptop', color: '#ffffff' } } } as SuperAbility;
+  for (const [row, stunned] of [['.1..2.......', true], ['.1.....2....', false]] as const) {
+    const { world, me, foe } = duel([row], { super: special });
+    me.charge = 1;
+    world.command(me, superAttack(0));
+    run(world, 1.1);
+    expect(foe.hackedUntil).toBeGreaterThan(world.tick);
+    expect(foe.stunUntil > world.tick).toBe(stunned);
+    run(world, 1.1);
+    expect(foe.stunUntil).toBeLessThanOrEqual(world.tick);
+  }
 });
 
 test('a hack takes a second, and then enemies have no super for a while', () => {

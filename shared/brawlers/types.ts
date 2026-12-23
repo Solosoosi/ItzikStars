@@ -140,6 +140,13 @@ export interface Bullet {
   returns?: boolean;
   /** After a hit it goes on to the closest other enemy `within` so many tiles, this many `times`. */
   leaps?: { times: number; within: number };
+  /**
+   * Bounces along the floor so many `times`. Every time it touches the floor, or somebody, it splashes:
+   * first `splash` tiles wide, and `grows` tiles more each time.
+   */
+  skips?: { times: number; splash: number; grows: number };
+  /** When it hits nobody it stays in the ground, but only the last `most` of them. Goes with a pool that `burns`. */
+  sticks?: Pool & { most: number };
   /** Destroys walls and bushes on its way. */
   breaksWalls?: boolean;
   effects?: HitEffects;
@@ -157,6 +164,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   bursts?: number;
   /** Seconds between the shots of a burst. Default 0.1. */
   burstDelay?: number;
+  /** The fan opens wide and closes again: all bullets meet at the spot you aim at. */
+  meets?: boolean;
   /** Every shot of a burst is turned by this many degrees, so a fan becomes a spiral. */
   turns?: number;
   /** Something to hold only while shooting this. */
@@ -178,6 +187,8 @@ export interface Pool {
   /** Healing every second to your team standing in it. */
   heal?: number;
   slow?: { percent: number; seconds: number };
+  /** Sets the first enemy who steps on it on fire, and then it is gone. */
+  burns?: { damage: number; seconds: number };
   color: Color;
 }
 
@@ -191,7 +202,7 @@ export interface ThrowAbility extends AbilityText {
   radius: number;
   /** Tiles per second in the air. Default 9. */
   speed?: number;
-  /** Seconds to shake it over the head first. Give the ability a longer `cooldown` as well. */
+  /** Seconds to shake it over the head first, with the face to the camera. Give the ability a longer `cooldown` as well. */
   shake?: number;
   /** Throw several, landing around the target. Default 1. */
   count?: number;
@@ -273,7 +284,7 @@ export interface BuffAbility extends AbilityText {
   /** Gets red with anger for as long as `pump` lasts. */
   rage?: boolean;
   /** Types for `typing` seconds. After that no enemy can use a super for `seconds`. */
-  hack?: { typing: number; seconds: number; look: ProjectileLook };
+  hack?: { typing: number; seconds: number; stun?: { radius: number; seconds: number }; look: ProjectileLook };
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
   /**
@@ -289,14 +300,14 @@ export interface BuffAbility extends AbilityText {
   color: Color;
 }
 
-/** Places a helper that fights for you: a turret that stays, or a pet that walks. */
+/** Places a helper that fights for you: a turret that stays, or a pet that walks. Or a spot that heals. */
 export interface SummonAbility extends AbilityText {
   kind: 'summon';
   /** How far away you can place it, in tiles. */
   range: number;
   hp: number;
-  /** Seconds until it disappears. */
-  seconds: number;
+  /** Seconds until it disappears. Leave out: it stays until somebody breaks it, or until you place the next one. */
+  seconds?: number;
   /** Tiles per second for a pet that walks. Leave out for a turret. */
   walks?: number;
   /** So many come at once. Default 1. */
@@ -310,7 +321,9 @@ export interface SummonAbility extends AbilityText {
   /** A house stands there first, and `count` helpers come out of it, one every `every` seconds. */
   house?: { hp: number; count: number; every: number; sign: string };
   /** What it shoots, and how often (`every` is seconds between shots). */
-  weapon: Bullet & { every: number };
+  weapon?: Bullet & { every: number };
+  /** Everybody of your team this close (in tiles) gets so much health every second, you too. */
+  heals?: { radius: number; amount: number };
   color: Color;
 }
 

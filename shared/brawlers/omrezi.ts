@@ -13,13 +13,14 @@ export const omrezi: BrawlerDef = {
   attack: {
     kind: 'punch',
     name: 'Four Fists',
-    description: 'Four fast punches at anyone who comes too close.',
+    description: 'Four fast punches at anyone who comes too close. Each one gives him a bit of health.',
     cooldown: 0.6,
     damage: 355,
     range: 2.8,
     angle: 80,
     hits: 4,
     hitDelay: 0.12,
+    effects: { lifesteal: 0.12 },
     color: '#ffd1d8',
   },
   super: {
@@ -83,7 +84,7 @@ export const omrezi: BrawlerDef = {
   hebrew: {
     name: 'עומרזי',
     title: 'המארלון הישראלי',
-    attack: { name: 'ארבעה אגרופים', description: 'ארבעה אגרופים מהירים במי שהתקרב יותר מדי.' },
+    attack: { name: 'ארבעה אגרופים', description: 'ארבעה אגרופים מהירים במי שהתקרב יותר מדי. כל אחד מחזיר לו קצת חיים.' },
     super: { name: 'שב בנוח', description: 'קופץ עם הגב קדימה מעל קירות, ופשוט מתיישב על האויבים.' },
   },
 };

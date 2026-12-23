@@ -135,7 +135,7 @@ export const Flag = {
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups, blue shield] */
 export type WireFighter = [number, number, number, number, number, number, number, number, number, number];
 /** [id, kind (0 box, 1 helper, 2 house), team, x × 100, y × 100, health, full health, facing, owner] */
-export type WireStructure = [number, 0 | 1 | 2, number, number, number, number, number, number, number];
+export type WireStructure = [number, 0 | 1 | 2 | 3, number, number, number, number, number, number, number];
 /** [id, kind, x × 100, y × 100, from x × 100, from y × 100] */
 export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */

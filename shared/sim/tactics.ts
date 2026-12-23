@@ -5,10 +5,12 @@ import type { Ability } from '../brawlers/types.ts';
 import { POWER_DAMAGE, TICK_RATE } from '../config.ts';
 import { clamp, distance } from '../math.ts';
 import { abilityOf, type Fighter } from './fighter.ts';
-import { type FlyingBullet, type Lob, paceOf, sizeOf, type Unit, type World } from './world.ts';
+import { type FlyingBullet, type Lob, paceOf, sizeOf, skipsDone, splashOf, type Unit, type World } from './world.ts';
 
 /** A fan this wide is only good up close. */
 const WIDE = 15;
+
+const isWide = (attack: Ability): boolean => attack.kind === 'shoot' && !attack.meets && (attack.spread ?? 0) > WIDE;
 
 /** The distance from which an attack works best. */
 export function bestDistance(attack: Ability): number {
@@ -16,7 +18,7 @@ export function bestDistance(attack: Ability): number {
     case 'punch':
       return attack.range * 0.55;
     case 'shoot':
-      return (attack.spread ?? 0) > WIDE ? attack.range * 0.5 : attack.range * 0.8;
+      return isWide(attack) ? attack.range * 0.5 : attack.range * 0.8;
     case 'throw':
       return attack.range * 0.85;
     case 'dash':
@@ -34,9 +36,9 @@ export function usefulRange(ability: Ability): number {
     case 'buff':
       return ability.dance?.radius ?? 20;
     case 'summon':
-      return ability.weapon.range;
+      return ability.weapon?.range ?? 9;
     case 'shoot':
-      return (ability.spread ?? 0) > WIDE ? ability.range * 0.75 : ability.range * 0.95 + (ability.splits && ability.splits.count > 2 ? ability.splits.range * 0.4 : 0);
+      return isWide(ability) ? ability.range * 0.75 : ability.range * 0.95 + (ability.splits && ability.splits.count > 2 ? ability.splits.range * 0.4 : 0) + (ability.skips ? splashOf(ability, ability.skips.times - 1) * 0.6 : 0);
     default:
       return ability.range;
   }
@@ -51,8 +53,8 @@ export function damageOf(ability: Ability): number {
     case 'shoot': {
       const all = ability.damage * (ability.bullets ?? 1) * (ability.bursts ?? 1) * (1 - (ability.misses ?? 0) / 100);
       // One of the pieces hits somebody else, now and then.
-      const more = (ability.splits?.damage ?? 0) * 0.5 + (ability.leaps ? all * 0.2 : 0);
-      return more + (ability.cloud ? ability.damage * 2 : (ability.spread ?? 0) > WIDE ? all * 0.7 : all);
+      const more = (ability.splits?.damage ?? 0) * 0.5 + (ability.leaps ? all * 0.2 : 0) + (ability.sticks?.burns?.damage ?? 0) * 0.5;
+      return more + (ability.cloud ? ability.damage * 2 : isWide(ability) ? all * 0.7 : all);
     }
     case 'throw':
       return ability.damage + (ability.pool?.damage ?? 0) * 0.5;
@@ -61,7 +63,7 @@ export function damageOf(ability: Ability): number {
     case 'dash':
       return ability.damage * (ability.hops ?? 1);
     case 'summon':
-      return ability.weapon.damage * 4;
+      return (ability.weapon?.damage ?? 0) * 4;
     case 'buff':
       return ability.ride?.damage ?? 0;
   }
@@ -123,7 +125,7 @@ export function danger(world: World, f: Fighter, seen: Noticed, vx: number, vy: 
     // The moment when the two are closest to each other.
     const last = b.stopped ? AHEAD / 2 : Math.min(AHEAD, b.left / Math.max(1, speed));
     const t = square < 1e-6 ? 0 : clamp(-(x * wx + y * wy) / square, 0, last);
-    const gap = Math.hypot(x + wx * t, y + wy * t) - f.radius - sizeOf(b.spec, b.left - speed * t);
+    const gap = Math.hypot(x + wx * t, y + wy * t) - f.radius - (b.spec.skips ? splashOf(b.spec, skipsDone(b)) * 0.8 : sizeOf(b.spec, b.left - speed * t));
     if (gap >= CLOSE) continue;
     const weight = b.spec.damage / 1100;
     // Deeper inside is worse, so there is always a better and a worse way to go.
@@ -135,7 +137,7 @@ export function danger(world: World, f: Fighter, seen: Noticed, vx: number, vy: 
     if (gap < CLOSE) bad += (l.spec.damage / 1100) * (gap > 0 ? 1 - gap / CLOSE : 1 - gap * 0.5);
   }
   for (const p of world.pools) {
-    if (p.owner.team === f.team || !(p.spec.damage || p.spec.slow)) continue;
+    if (p.owner.team === f.team || !(p.spec.damage || p.spec.slow || p.spec.burns)) continue;
     const gap = distance(f.x + vx * 0.4, f.y + vy * 0.4, p.x, p.y) - p.spec.radius - 0.2;
     if (gap < CLOSE) bad += 0.5 * (gap > 0 ? 1 - gap / CLOSE : 1 - gap * 0.4);
   }

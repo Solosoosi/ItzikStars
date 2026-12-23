@@ -16,13 +16,15 @@ const TILE_OF: Record<string, number> = {
   B: Tile.Floor,
   G: Tile.Floor,
   g: Tile.Floor,
+  V: Tile.Box,
+  v: Tile.Box,
 };
 
 const reverse = (row: string): string => [...row].reverse().join('');
 
 /** What a letter becomes on the other team's side. */
 const swapSides = (row: string): string =>
-  row.replace(/[12Gg]/g, (letter) => ({ '1': '2', '2': '1', G: 'g', g: 'G' })[letter] as string);
+  row.replace(/[12GgVv]/g, (letter) => ({ '1': '2', '2': '1', G: 'g', g: 'G', V: 'v', v: 'V' })[letter] as string);
 
 function mirrorRows(source: MapSource): string[] {
   const { rows } = source;
@@ -70,6 +72,7 @@ export function buildMap(source: MapSource): GameMap {
     boxes: [],
     center: { x: width / 2, y: height / 2 },
     goals: [[], []],
+    safes: [null, null],
   };
   rows.forEach((row, y) => {
     [...row].forEach((letter, x) => {
@@ -82,6 +85,8 @@ export function buildMap(source: MapSource): GameMap {
       if (letter === 'S' || letter === 'B') map.center = point;
       if (letter === 'g') map.goals[0].push(point);
       if (letter === 'G') map.goals[1].push(point);
+      if (letter === 'v') map.safes[0] = point;
+      if (letter === 'V') map.safes[1] = point;
     });
   });
   return map;

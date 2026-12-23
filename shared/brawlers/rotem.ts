@@ -13,7 +13,7 @@ export const rotem: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Carrot Storm',
-    description: 'Four burning carrots in a straight line. Aim well!',
+    description: 'Four burning carrots. Those that miss stay in the ground and burn whoever steps on them.',
     cooldown: 0.65,
     damage: 410,
     bursts: 4,
@@ -22,15 +22,16 @@ export const rotem: BrawlerDef = {
     speed: 13,
     size: 0.2,
     effects: { burn: { damage: 280, seconds: 2 } },
+    sticks: { radius: 0.3, seconds: 4, most: 6, burns: { damage: 280, seconds: 2 }, color: '#ff8a2b' },
     look: { shape: 'carrot', color: '#ff8a2b' },
   },
   super: {
     kind: 'buff',
     name: 'System Hacked',
-    description: 'Types code for a second. Then no enemy can use a super for 7.5 seconds.',
+    description: 'Types code. Close enemies are stunned, and no enemy can use a super for 7.5 seconds.',
     charge: 7000,
     cooldown: 1,
-    hack: { typing: 1, seconds: 7.5, look: { shape: 'laptop', color: '#9aa6b8' } },
+    hack: { typing: 1, seconds: 7.5, stun: { radius: 3.5, seconds: 1 }, look: { shape: 'laptop', color: '#9aa6b8' } },
     color: '#4dff9a',
   },
   stars: [
@@ -38,7 +39,7 @@ export const rotem: BrawlerDef = {
       name: 'Extra Hot',
       description: 'The carrots burn longer and much hotter.',
       hebrew: { name: 'חריף אש', description: 'הגזרים בוערים יותר זמן והרבה יותר חזק.' },
-      change: { attack: { effects: { burn: { damage: 560, seconds: 3 } } } },
+      change: { attack: { effects: { burn: { damage: 560, seconds: 3 } }, sticks: { burns: { damage: 420, seconds: 3 } } } },
     },
     {
       name: 'Firewall',
@@ -75,7 +76,7 @@ export const rotem: BrawlerDef = {
   hebrew: {
     name: 'רתם',
     title: "מלך הג'ינג'ים",
-    attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים בקו ישר. כדאי לכוון טוב!' },
-    super: { name: 'פריצה למערכת', description: 'מתכנת שנייה, ואז 7.5 שניות אף יריב לא יכול להשתמש באולטי.' },
+    attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים. מי שמפספס נתקע באדמה ושורף את מי שדורך עליו.' },
+    super: { name: 'פריצה למערכת', description: 'מתכנת, ואז מי שקרוב קופא לשנייה, ואף יריב לא יכול להשתמש באולטי 7.5 שניות.' },
   },
 };

@@ -1,40 +1,34 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Nothing is urgent, except democracy. */
+/** Nothing is urgent. */
 export const yuval: BrawlerDef = {
   id: 'yuval',
   name: 'Yuval',
   title: 'The chill guy',
   role: 'Thrower',
   color: '#7cc3e0',
-  hp: 5100,
-  speed: 'normal',
-  reload: 1.6,
+  hp: 5250,
+  speed: 'fast',
+  reload: 1.8,
   attack: {
     kind: 'throw',
     name: 'Root Beer',
     description: 'Throws a shaken bottle. Whoever gets the foam is slow for a moment.',
-    damage: 970,
-    range: 5.8,
+    damage: 1240,
+    range: 6.1,
     radius: 1.7,
-    effects: { slow: { percent: 30, seconds: 1.5 } },
+    effects: { slow: { percent: 20, seconds: 1 } },
     look: { shape: 'rootbeer', color: '#7a3f1d' },
   },
   super: {
-    kind: 'shoot',
-    name: 'For Democracy',
-    description: 'Three shots from a pistol, and a very loud shout.',
-    shout: 'This is for democracy!',
-    charge: 6200,
-    cooldown: 0.9,
-    damage: 950,
-    bursts: 3,
-    burstDelay: 0.26,
-    range: 7.5,
-    speed: 16,
-    size: 0.24,
-    holds: { shape: 'pistol', color: '#4b5263' },
-    look: { shape: 'bullet', color: '#ffd23f' },
+    kind: 'summon',
+    name: 'Chill Corner',
+    description: 'A cool box under a parasol. Your team heals around it, until somebody breaks it.',
+    charge: 8000,
+    range: 3,
+    hp: 2500,
+    heals: { radius: 3, amount: 270 },
+    color: '#7cc3e0',
   },
   stars: [
     {
@@ -47,7 +41,7 @@ export const yuval: BrawlerDef = {
       name: 'Extra Foam',
       description: 'He shook it even longer: a bigger splash that slows down more.',
       hebrew: { name: 'המון קצף', description: 'ניער אפילו יותר: שפריץ גדול יותר שמאט חזק יותר.' },
-      change: { attack: { radius: 1.85, effects: { slow: { percent: 40 } } } },
+      change: { attack: { radius: 1.85, effects: { slow: { percent: 35 } } } },
     },
   ],
   look: {
@@ -68,6 +62,6 @@ export const yuval: BrawlerDef = {
     name: 'יובל',
     title: "הצ'יל גאי",
     attack: { name: 'בירה שחורה', description: 'זורק בקבוק מלא קצף (בלי אלכוהול). מי שנרטב נהיה איטי לרגע.' },
-    super: { name: 'בשביל הדמוקרטיה', description: 'שלוש יריות מאקדח, וצעקה ממש חזקה.', shout: 'זה בשביל הדמוקרטיה!' },
+    super: { name: "פינת צ'יל", description: 'צידנית מתחת לשמשייה. הקבוצה מתרפאת לידה, עד שמישהו שובר אותה.' },
   },
 };

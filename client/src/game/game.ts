@@ -5,13 +5,14 @@
 import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
-import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Look, Pool, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
+import type { GameMap } from '../../../shared/maps/types.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
-import type { ModeDef } from '../../../shared/modes/types.ts';
+import type { ModeDef, ModeState } from '../../../shared/modes/types.ts';
 import {
   type ClientMessage,
   EMOTES,
@@ -37,6 +38,7 @@ import { Batch } from '../view/batch.ts';
 import { Character } from '../view/character.ts';
 import { Effects, hackDelay } from '../view/effects.ts';
 import { FighterView, LEAN, SIZE } from '../view/fighter.ts';
+import { flyingThing } from '../view/flying.ts';
 import { projectileShape } from '../view/looks/items.ts';
 import { Particles, Shape } from '../view/particles.ts';
 import { type Plate, Plates } from '../view/plates.ts';
@@ -45,11 +47,11 @@ import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, carriageModel, helperModel, houseModel, houseSign, powerModel, scooterModel, SIGN, snowboardModel, starModel, wheelModel, WHEELS } from '../view/things.ts';
+import { boxModel, carriageModel, chillModel, helperModel, houseModel, houseSign, powerModel, safeModel, scooterModel, SIGN, snowboardModel, starModel, wheelModel, WHEELS } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
-import { bulletOf, Flights, jumpOf, throwOf } from './flights.ts';
+import { bulletOf, Flights, jumpOf, poolOf, throwOf } from './flights.ts';
 import { Self } from './self.ts';
 import { Track } from './track.ts';
 
@@ -118,6 +120,7 @@ export class Game {
   readonly match: MatchView;
   private readonly options: GameOptions;
   private readonly mode: ModeDef;
+  private readonly map: GameMap;
   private readonly stage: Stage;
   private readonly arena: Arena;
   private readonly particles = new Particles();
@@ -169,8 +172,12 @@ export class Game {
   /** Players still in, in a match without teams. */
   private left = 0;
 
-  private coding: { view: FighterView; left: number; seconds: number }[] = [];
+  private coding: { view: FighterView; left: number; seconds: number; reach: number }[] = [];
   private later: { left: number; run: () => void }[] = [];
+  /** When the next warning about our safe can come. */
+  private nextAlarm = 0;
+  /** The circle in the middle that somebody has to hold. */
+  private zone: ModeState['zone'];
 
   constructor(options: GameOptions) {
     const { match, screen } = options;
@@ -178,6 +185,7 @@ export class Game {
     this.match = match;
     this.mode = findMode(match.mode) ?? MODES[0];
     const map = findMap(match.map) ?? MAPS[0];
+    this.map = map;
     const theme = THEMES[map.theme];
     const myTeam = match.players[match.you].team;
     const side = this.mode.teams && myTeam === 1 ? -1 : 1;
@@ -189,6 +197,10 @@ export class Game {
     this.pointers = new Pointers(this.stage, options.screen);
     this.flights = new Flights(this.arena.grid, this.models, this.particles);
     this.flights.side = this.stage.side;
+    this.flights.onSplash = (x, y, radius, color) => {
+      this.effects.splat(x, y, radius, color);
+      this.noise('thud', x, y, 0.35 + radius * 0.25);
+    };
     this.aimView = new AimView(this.arena.grid, this.particles);
     this.stage.add(this.aimView.mesh);
 
@@ -266,6 +278,13 @@ export class Game {
       this.pickups = s.p.map((wire) => known.get(wire[0]) ?? { wire, age: 0 });
     }
     if (s.z) {
+      const left = new Set(s.z.map(([id]) => id));
+      for (const [id, owner, src, x, y, until] of this.pools.values()) {
+        // Gone before its time: somebody stepped on it.
+        if (left.has(id) || until <= s.k + 6 || !poolOf(this.fighters[owner].def, src)?.burns) continue;
+        this.effects.crumble(x / 100, y / 100, ['#ff8a2b', '#ffd23f']);
+        this.noise('blaze', x / 100, y / 100, 0.5);
+      }
       this.pools.clear();
       for (const pool of s.z) this.pools.set(pool[0], pool);
     }
@@ -277,6 +296,7 @@ export class Game {
       this.hud.state(s.m);
       this.left = s.m.score[0];
       this.arena.setSafeZone(s.m.safe);
+      this.zone = s.m.zone;
     }
     for (const event of s.e ?? []) this.react(event);
     this.showNumbers();
@@ -286,9 +306,9 @@ export class Game {
   private drawCoding(dt: number): void {
     this.coding = this.coding.filter((typing) => {
       typing.left -= dt;
-      const { view, left, seconds } = typing;
+      const { view, left, seconds, reach } = typing;
       if (left <= 0 || !view.alive || !view.hands()) return false;
-      this.effects.coding(view.x, view.y, this.stage.side, 1 - left / seconds, seconds, dt);
+      this.effects.coding(view.x, view.y, this.stage.side, 1 - left / seconds, seconds, dt, reach);
       return true;
     });
   }
@@ -298,7 +318,8 @@ export class Game {
     const { team } = by.player;
     // The wave needs a moment to get to everybody.
     const { x, y } = by.present ? by : this.me;
-    this.effects.hack(x, y);
+    const { super: ability } = by.def;
+    this.effects.hack(x, y, ability.kind === 'buff' ? (ability.hack?.stun?.radius ?? 0) : 0);
     this.stage.bump(0.5);
     this.noise('hack', x, y);
     for (const view of this.fighters) {
@@ -328,7 +349,8 @@ export class Game {
     for (const [id, thing] of this.things) {
       if (present.has(id)) continue;
       const spot = thing.track.newest;
-      if (spot && thing.wire[1]) this.effects.sparkle(spot.x, spot.y, thing.color, 8);
+      if (spot && thing.wire[1] === 3) this.blowUp(spot.x, spot.y);
+      else if (spot && thing.wire[1]) this.effects.sparkle(spot.x, spot.y, thing.color, 8);
       this.forget(thing);
       this.things.delete(id);
     }
@@ -341,18 +363,28 @@ export class Game {
         const color = ability?.kind === 'summon' ? ability.color : '#ffffff';
         thing = { wire, track: new Track(), plate: this.plates.add(null, relation), hurt: 0, color, age: 0, buried: kind === 1 && ability?.kind === 'summon' && !!ability.digs };
         if (ability?.kind === 'summon' && kind) this.dress(thing, this.fighters[owner].def, ability);
-        thing.plate.node.classList.add(kind === 0 ? 'box' : 'helper');
+        thing.plate.node.classList.add(kind === 0 ? 'box' : kind === 3 ? 'vault' : 'helper');
         thing.track.push(step - 1, x / 100, y / 100, facing);
         this.things.set(id, thing);
         if (thing.buried) {
           this.effects.crack(x / 100, y / 100);
           this.noise('dig', x / 100, y / 100);
-        } else if (kind) this.effects.arrive(x / 100, y / 100, color);
+        } else if (kind && kind !== 3) this.effects.arrive(x / 100, y / 100, color);
       }
       thing.wire = wire;
       thing.track.push(step, x / 100, y / 100, facing);
       thing.plate.set({ hp, maxHp });
     }
+  }
+
+  /** The end of a safe: coins everywhere. */
+  private blowUp(x: number, y: number): void {
+    const { effects } = this;
+    effects.boom(x, y, 3.2, '#ffc93c');
+    effects.crumble(x, y, ['#7c88a6', '#3b425a', '#ffc93c']);
+    effects.stars(26, x, y, '#ffd23f');
+    this.stage.bump(1);
+    this.noise('boom', x, y, 2);
   }
 
   /** Makes the model of a helper who is a person, or the sign of a house. */
@@ -465,7 +497,7 @@ export class Game {
   private perform(view: FighterView, ability: Ability, angle: number): void {
     this.flights.hold(ability, () => view.hands(), toRad(angle));
     if (ability.kind === 'buff' && ability.hack) {
-      this.coding.push({ view, left: ability.hack.typing, seconds: ability.hack.typing });
+      this.coding.push({ view, left: ability.hack.typing, seconds: ability.hack.typing, reach: ability.hack.stun?.radius ?? 0 });
       this.noise('typing', view.x, view.y);
     }
     if (ability.kind === 'buff' && ability.rage && view.present) {
@@ -486,7 +518,7 @@ export class Game {
     const facing = toDeg(this.me.heading);
     if (this.hasBall) {
       // Shoot at the other goal when it is close, otherwise kick straight ahead.
-      const goal = (findMap(this.match.map) ?? MAPS[0]).goals[1 - this.me.player.team];
+      const goal = this.map.goals[1 - this.me.player.team];
       const middle = goal[Math.floor(goal.length / 2)];
       if (middle && distance(this.me.x, this.me.y, middle.x, middle.y) < 11) {
         return { angle: (toDeg(Math.atan2(middle.y - this.me.y, middle.x - this.me.x)) + 360) % 360, distance: 9 };
@@ -652,7 +684,7 @@ export class Game {
         if (spec.look.shape !== 'flame') effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
         if (event.src === 2) {
           this.noise('shoot', event.x, event.y, 0.5);
-          if (view.def.super.kind === 'summon') this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });
+          if (view.def.super.kind === 'summon' && view.def.super.weapon) this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });
         }
         return;
       }
@@ -747,7 +779,7 @@ export class Game {
       case 'break': {
         const { grid } = this.arena;
         const kind = this.arena.breakTile(event.i);
-        const theme = THEMES[(findMap(this.match.map) ?? MAPS[0]).theme];
+        const theme = THEMES[this.map.theme];
         const colors =
           kind === Tile.Bush ? [theme.bush[1], theme.bush[2]] : kind === Tile.Crate ? [theme.crate.top, theme.crate.side] : [theme.wall.top, theme.wall.side];
         const [x, y] = [(event.i % grid.width) + 0.5, Math.floor(event.i / grid.width) + 0.5];
@@ -816,6 +848,7 @@ export class Game {
     else {
       const thing = this.things.get(event.id);
       if (thing) thing.hurt = 1;
+      if (thing?.wire[1] === 3 && thing.wire[2] === this.me.player.team) this.alarm(thing);
       thing?.body?.hurt();
     }
     if (!byMe && !atMe) return;
@@ -840,6 +873,14 @@ export class Game {
     spree.damage += damage;
     spree.last = now;
     this.hud.measure(spree.damage, spree.damage / Math.max(1, now - spree.since));
+  }
+
+  /** Somebody is at our safe, and you may not see it from where you are. */
+  private alarm(safe: ThingView): void {
+    const spot = safe.track.newest;
+    if (!spot || this.now < this.nextAlarm || distance(spot.x, spot.y, this.me.x, this.me.y) < 8) return;
+    this.nextAlarm = this.now + 12;
+    this.hud.say(t('Our safe!'), { tone: 'bad', small: t('Somebody is breaking it'), seconds: 1.8 });
   }
 
   private onKnockout(event: Extract<GameEvent, { t: 'ko' }>): void {
@@ -975,6 +1016,12 @@ export class Game {
   private placePointers(): void {
     const { me, ball, match } = this;
     const from = me.alive ? me : (this.watching ?? this.partner ?? me);
+    for (const { wire, track } of this.things.values()) {
+      if (wire[1] !== 3) continue;
+      const side = wire[2] === me.player.team ? 'mine' : 'theirs';
+      this.pointers.point(`${side} vault`, from, track.newest ?? null, () => icon('safe'));
+    }
+    if (this.zone) this.pointers.point('zone', from, this.map.center, () => icon('flag'));
     if (ball) this.pointers.point('ball', from, ball.track.newest && ball.holder !== match.you ? ball : null, () => icon('ball'));
     if (!this.mode.group) return;
     for (const mate of this.fighters) {
@@ -1054,9 +1101,54 @@ export class Game {
     return batch;
   }
 
+  /** Something burning that stands in the ground, with its tip down. */
+  private drawStuck(id: number, ability: Ability, x: number, y: number, alpha: number, team: string, { radius, color }: Pool): void {
+    if (!('look' in ability)) return;
+    const { particles, now } = this;
+    const param = (id * 0.37) % 1;
+    const flicker = 1 + Math.sin(now * 11 + id * 2) * 0.12;
+    this.batch(`stuck ${ability.look.shape} ${ability.look.color}`, () => flyingThing(ability.look, FAR), 0.1).put({ x, y, z: 0.16 * alpha, size: 0.21, heading: id * 2.4, roll: 1.25 });
+    particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.034, size: radius * 1.5 * flicker, color, alpha: 0.4 * alpha });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.05, x, y, z: 0.036, size: radius + 0.1, color: team, alpha: 0.8 * alpha });
+    particles.draw({ shape: Shape.Fire, param, x, y: y - this.stage.side * 0.02, z: 0.6, size: 0.17 * flicker * alpha, color, alpha });
+  }
+
+  /** The circle on the floor, in the color of whoever has it. */
+  private drawZone({ radius, team }: NonNullable<ModeState['zone']>): void {
+    const { particles, now } = this;
+    const { x, y } = this.map.center;
+    const color = team === 2 ? '#ffd23f' : team < 0 ? '#ffffff' : team === this.me.player.team ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
+    const busy = team >= 0;
+    particles.draw({ shape: Shape.Area, flat: true, param: 0.045, x, y, z: 0.028, size: radius, color, alpha: busy ? 1 : 0.6 });
+    particles.draw({ shape: Shape.Dashes, flat: true, param: 0.045, x, y, z: 0.03, size: radius * 0.86, color, alpha: busy ? 0.55 + Math.sin(now * 6) * 0.25 : 0.35 });
+    // While somebody holds it, waves run to the middle.
+    if (team === 0 || team === 1) for (const shift of [0, 0.5]) {
+      const t = (now * 0.55 + shift) % 1;
+      particles.draw({ shape: Shape.Ring, flat: true, param: 0.03, x, y, z: 0.029, size: radius * (1 - t * 0.9), color, alpha: 0.6 * Math.sin(t * Math.PI) });
+    }
+  }
+
+  /** The spot where a team gets better, with a circle that shows how far it reaches. */
+  private drawHealing(thing: ThingView, x: number, y: number, radius: number, color: string, dt: number): void {
+    const { particles, now } = this;
+    const t = Math.min(1, thing.age / 0.35);
+    const size = 1 + (t - 1) ** 3 + Math.sin(t * Math.PI) * 0.18 + thing.hurt * 0.05;
+    this.batch(`chill ${thing.color}`, () => chillModel(thing.color), 0.028).put({ x, y, z: 0, size: size * 1.1, heading: (this.stage.side * Math.PI) / 2 });
+    particles.draw({ shape: Shape.Area, flat: true, param: 0.03, x, y, z: 0.026, size: radius * t, color: '#4fe08a', alpha: 0.75 });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.025, x, y, z: 0.027, size: radius * t, color, alpha: 0.9 });
+    const wave = (now * 0.5) % 1;
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.02, x, y, z: 0.028, size: radius * wave, color: '#5dff8f', alpha: 0.7 * (1 - wave) });
+    if (Math.random() < dt * 7) {
+      const turn = Math.random() * Math.PI * 2;
+      const reach = Math.sqrt(Math.random()) * radius * 0.9;
+      particles.emit({ shape: Shape.Twinkle, x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach, z: 0.1, size: 0.13, grow: 0, color: '#5dff8f', life: 0.8, dz: 0.9 });
+    }
+  }
+
   private drawThings(dt: number, step: number): void {
     for (const batch of this.batches.values()) batch.begin();
     const { particles, now } = this;
+    if (this.zone) this.drawZone(this.zone);
 
     for (const [id, thing] of this.things) {
       const { wire, track } = thing;
@@ -1069,6 +1161,14 @@ export class Game {
       }
       thing.age += dt;
       const color = wire[2] === this.me.player.team ? TEAM_COLORS.mine : TEAM_COLORS.theirs;
+      if (wire[1] === 3) {
+        this.batch(`safe ${color}`, () => safeModel(color), 0.03).put({ x: spot.x + shake, y: spot.y, z: 0, size: 1 + thing.hurt * 0.04, heading: (this.stage.side * Math.PI) / 2 });
+        particles.draw({ shape: Shape.Ring, flat: true, param: 0.07, x: spot.x, y: spot.y, z: 0.035, size: 1.3, color, alpha: 0.9 });
+        // The less is left, the more it smokes.
+        const broken = 1 - wire[5] / wire[6];
+        if (broken > 0.4 && Math.random() < dt * 9 * broken) particles.emit({ shape: Shape.Puff, x: spot.x + (Math.random() - 0.5) * 0.9, y: spot.y, z: 1.6, size: 0.12, grow: 0.42, color: broken > 0.75 ? '#4a4458' : '#8d879c', alpha: 0.8, life: 1.1, dz: 1.3 });
+        continue;
+      }
       if (wire[1] === 2) {
         // Jumps out of the ground, a bit too high at first.
         const t = Math.min(1, thing.age / 0.4);
@@ -1098,6 +1198,10 @@ export class Game {
         continue;
       }
       const ability = this.fighters[wire[8]]?.def.super;
+      if (ability?.kind === 'summon' && ability.heals) {
+        this.drawHealing(thing, spot.x + shake, spot.y, ability.heals.radius, color, dt);
+        continue;
+      }
       const walks = ability?.kind === 'summon' && ability.walks !== undefined;
       const moving = Math.hypot(spot.dx, spot.dy) > 0.01;
       const hop = walks && moving ? Math.abs(Math.sin(now * 13 + id)) * 0.09 : 0;
@@ -1122,11 +1226,15 @@ export class Game {
 
     for (const [id, owner, src, x, y, until] of this.pools.values()) {
       const view = this.fighters[owner];
-      const pool = view && throwOf(view.def, src)?.pool;
+      const pool = view && poolOf(view.def, src);
       if (!pool) continue;
       const left = (until - step) / TICK_RATE;
       const alpha = clamp(left * 2, 0, 1);
       const [px, py] = [x / 100, y / 100];
+      if (pool.burns) {
+        this.drawStuck(id, abilityOf(view.def, src), px, py, alpha, view.color, pool);
+        continue;
+      }
       const size = pool.radius * (1 + Math.sin(now * 3 + id) * 0.02);
       particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x: px, y: py, z: 0.032, size, color: pool.color, alpha: alpha * 1.4 });
       particles.draw({ shape: Shape.Ring, flat: true, param: 0.035, x: px, y: py, z: 0.034, size, color: view.color, alpha });
@@ -1213,7 +1321,7 @@ export class Game {
     for (const { plate, track, wire, body } of this.things.values()) {
       const spot = track.newest;
       if (spot && wire[1] === 0) this.plates.placeFixed(plate, spot.x, 1.4, spot.y);
-      else if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
+      else if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : wire[1] === 3 ? 2 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
     }
   }
 

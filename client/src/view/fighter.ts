@@ -66,6 +66,8 @@ export class FighterView {
   /** From 0 to 1 while falling over, or -1. */
   private fallen = -1;
   private hop: { age: number; seconds: number; height: number; flip: boolean } | null = null;
+  /** Seconds left to shake something, with the face to the camera. */
+  private posing = 0;
   /** Seconds left to sit. */
   private seated = 0;
   private time = Math.random() * 10;
@@ -179,6 +181,7 @@ export class FighterView {
 
   act(ability: Ability): void {
     this.drilling = ability.kind === 'dash' && ability.drill ? ability.range / ability.speed + 0.1 : 0;
+    this.posing = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.character.act(ability);
   }
 
@@ -238,6 +241,7 @@ export class FighterView {
     }
 
     const speed = Math.hypot(this.dx, this.dy);
+    this.posing -= dt;
     this.seated -= dt;
     // Getting up early to walk is fine.
     if (!this.hop && speed > 1) this.seated = 0;
@@ -259,8 +263,8 @@ export class FighterView {
       driving: this.driving,
       flip: this.hop?.flip ? Math.min(1, this.hop.age / this.hop.seconds) : 0,
       hugging: this.has(Flag.Hugging),
-      // A dance is for the audience.
-      heading: this.has(Flag.Dancing) ? this.front : this.heading,
+      // A dance is for the audience, and so is the shaking before a big throw.
+      heading: this.has(Flag.Dancing) || this.posing > 0 ? this.front : this.heading,
       lift,
       seated: this.seated > 0,
       dizzy: this.has(Flag.Stunned),

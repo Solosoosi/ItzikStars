@@ -13,11 +13,12 @@ import {
   type Snapshot,
   type WireCommand,
   type WireFighter,
+  type WireStructure,
 } from '../protocol.ts';
 import { Bot, type BotLevel } from '../sim/bots.ts';
 import { DummyBot } from '../sim/dummies.ts';
 import { canWalk, type Command, createFighter, type Fighter, isStunned, walkingSpeed } from '../sim/fighter.ts';
-import { World } from '../sim/world.ts';
+import { type Structure, World } from '../sim/world.ts';
 
 export interface Seat {
   name: string;
@@ -48,6 +49,9 @@ interface Sent {
   mode: string;
   ball: string;
 }
+
+/** What the numbers in the news mean: 0 is a box, 1 a helper, 2 a house, 3 a safe. */
+const KINDS: Structure['kind'][] = ['box', 'helper', 'house', 'safe'];
 
 const NOTHING_SENT: Sent = { structures: 0, pools: 0, pickups: 0, mode: '', ball: '' };
 
@@ -193,7 +197,7 @@ export class Match {
       sent.structures = world.version.structures;
       snapshot.s = world.structures.map((s) => [
         s.id,
-        s.kind === 'box' ? 0 : s.kind === 'helper' ? 1 : 2,
+        KINDS.indexOf(s.kind) as WireStructure[1],
         s.team,
         cents(s.x),
         cents(s.y),

@@ -12,6 +12,11 @@ import type { World } from './world.ts';
 export const airTime = (jump: DashAbility, away: number): number =>
   Math.max(0.45, 0.42 * Math.sqrt(jump.height ?? 0), away / jump.speed);
 
+/** Shots start this far from the middle of the body, in tiles. */
+const MUZZLE = 0.45;
+/** Shots that meet fly at least this far. */
+const MEETS_FROM = 2.2;
+
 /** A jump that hunts looks this far around the chosen spot, in tiles. */
 const HUNTING = 3;
 
@@ -68,14 +73,25 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       // All clouds of one attack count as one, also when they leave one after the other.
       const hit = ability.cloud && new Map<number, number>();
       const volley = (n: number) => {
+        if (ability.meets) {
+          const ahead = toRad(angle);
+          const clear = !world.grid.cast(f.x, f.y, f.x + Math.cos(ahead) * MUZZLE, f.y + Math.sin(ahead) * MUZZLE, blocksShots);
+          const start = clear ? MUZZLE : 0;
+          const reach = Math.min(ability.range, Math.max(MEETS_FROM, away - start + 0.35));
+          for (let i = 0; i < count; i++) {
+            const bend = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
+            world.shoot(f, slot, ability, f.x + Math.cos(ahead) * start, f.y + Math.sin(ahead) * start, angle + bend, { bend, reach });
+          }
+          return;
+        }
         for (let i = 0; i < count; i++) {
           const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
           const missed = ability.misses && world.random() * 100 < ability.misses;
           const aim = angle + offset + n * (ability.turns ?? 0) + (missed ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
           const heading = toRad(aim);
           // Start at the edge of the body, but never on the far side of a wall.
-          const x = f.x + Math.cos(heading) * 0.45;
-          const y = f.y + Math.sin(heading) * 0.45;
+          const x = f.x + Math.cos(heading) * MUZZLE;
+          const y = f.y + Math.sin(heading) * MUZZLE;
           const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
           world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, { hit });
         }
@@ -129,7 +145,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       if (dance) f.dance = { ...dance, slot, until: tick + ticks(dance.seconds), next: tick + ticks(0.3) };
       if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
       const { hack } = ability;
-      if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds));
+      if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds, hack.stun));
       for (const mate of world.fighters) {
         if (!mate.alive || mate.team !== f.team) continue;
         if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;

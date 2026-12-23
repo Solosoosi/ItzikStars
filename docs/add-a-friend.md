@@ -68,7 +68,7 @@ Every attack and every super has a `kind`. You can use any kind for both.
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place), `nitzan.ts` (screams everybody away) |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `odex.ts` (backflip, and a corkscrew), `ili.ts` (four jumps in a row) |
 | `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage), `yam.ts` (snowboard, twice as many snowballs), `shabota.ts` (runs with a ball), `asif.ts` (dances, and hits everybody close by) |
-| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a whole house of helpers) |
+| `summon` | Puts down a robot or a pet that fights along, or a place to heal | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a whole house of helpers), `yuval.ts` (a cool box that heals the team) |
 
 Add `effects` to make it special:
 
@@ -94,6 +94,9 @@ Too many brawlers who shoot the same way are boring. These make a shot special. 
 splits: { count: 6, damage: 340, range: 2.4, speed: 10, look: { shape: 'snowball', color: '#f2f8ff' } }, // bursts into a circle where it ends. 2 go left and right
 returns: true,                                               // flies back into the hand, and only then it reloads
 leaps: { times: 1, within: 4 },                              // goes on to the next enemy after a hit
+skips: { times: 3, splash: 0.6, grows: 0.3 },                // bounces along the floor, with a bigger splash each time
+sticks: { radius: 0.3, seconds: 4, most: 6, burns: { damage: 280, seconds: 2 }, color: '#ff7a1f' }, // stays in the ground after a miss, and burns whoever steps on it
+meets: true,                                                 // several bullets spread out wide and come back together at one point
 ```
 
 And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. With 6, every attack is about half as strong and comes back twice as fast. With a lot of them, `stream: true` in the attack keeps it coming for as long as the button is held.

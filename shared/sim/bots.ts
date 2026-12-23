@@ -213,6 +213,8 @@ export class Bot {
       const helpers = this.mates.filter((m) => m.foe?.unit === unit && world.tick - m.foe.at < ticks(HELPING)).length;
       // Every box counts for the whole team, so everybody takes another one.
       if (unit.kind === 'box') score += 6 + helpers * 3;
+      // It does not run away, so people come first.
+      else if (unit.kind === 'safe') score = away * 0.6 + Math.max(0, away - reach) * 0.6 + 3.5;
       else if (unit.kind !== 'fighter') score += 2;
       else {
         if (unit.hasBall) score -= 5;
@@ -256,6 +258,10 @@ export class Bot {
       best = { x, y };
     };
     judge(f.x, f.y, 0);
+    // Where the team gets better.
+    for (const s of world.structures) {
+      if (s.alive && s.team === f.team && s.spec?.heals && distance(s.x, s.y, f.x, f.y) < 10) judge(s.x, s.y + (home && home.y < s.y ? -0.9 : 0.9), 5);
+    }
     if (this.mood === 'hide' && this.goal) judge(this.goal.x, this.goal.y, 0.8);
     for (const reach of [2.5, 4.5, 6.5]) {
       for (let i = 0; i < 8; i++) {
@@ -429,8 +435,12 @@ export class Bot {
 
   private superAttack(): Fire | undefined {
     const { fighter: f, foes, target } = this;
-    if (foes.length === 0) return undefined;
     const ability = f.def.super;
+    if (ability.kind === 'summon' && ability.heals) return this.camp(ability.heals.radius);
+    if (foes.length === 0) {
+      const helps = ability.kind !== 'buff' || ability.pump || ability.double;
+      return target?.kind === 'safe' && helps && this.mood !== 'hide' ? this.aimAt(target, ability, 1) : undefined;
+    }
     const near = distance(f.x, f.y, foes[0].x, foes[0].y);
     const now: Fire = { slot: 1, angle: f.facing, distance: 0 };
 
@@ -455,6 +465,19 @@ export class Bot {
       if (fire) return fire;
     }
     return undefined;
+  }
+
+  /** Puts down a place to heal when somebody needs it, on the side that is away from the enemies. */
+  private camp(radius: number): Fire | undefined {
+    const { world, fighter: f, foes, mates } = this;
+    const near = foes.length > 0 ? distance(f.x, f.y, foes[0].x, foes[0].y) : Infinity;
+    // One that still stands close by is good enough.
+    if (world.structures.some((s) => s.alive && s.owner === f && s.hp > s.maxHp * 0.35 && distance(s.x, s.y, f.x, f.y) < radius * 2.5)) return undefined;
+    const here = [f, ...mates.filter((m) => distance(m.x, m.y, f.x, f.y) < radius + 1.5)];
+    const hurt = here.filter((o) => o.hp < o.maxHp * 0.65).length;
+    if (hurt === 0 && !(near < 8 && here.length > 1)) return undefined;
+    const angle = foes.length > 0 ? wrapDeg(headingTo(foes[0].x, foes[0].y, f.x, f.y)) : f.facing;
+    return { slot: 1, angle, distance: near < 6 ? 1.6 : 0.8 };
   }
 
   private shootNow(fire: Fire): Fire {

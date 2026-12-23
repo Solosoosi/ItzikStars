@@ -156,15 +156,16 @@ export class Hud {
     if (this.node.classList.contains('training')) return;
     const teams = findMode(this.match.mode)?.teams;
     const score = teams && this.myTeam === 1 ? [state.score[1], state.score[0]] : state.score;
-    const outOf = state.target ? `/${state.target}` : '';
-    this.score(this.mine, this.myFill, score[0], state.target, teams ? outOf : '');
-    this.score(this.theirs, this.theirFill, score[1], state.target, outOf);
+    const outOf = state.percent ? '%' : state.target ? `/${state.target}` : '';
+    const target = state.percent ? 100 : state.target;
+    this.score(this.mine, this.myFill, score[0], target, teams ? outOf : '');
+    this.score(this.theirs, this.theirFill, score[1], target, outOf);
     if (state.time >= 0) {
       const seconds = String(state.time % 60).padStart(2, '0');
       this.clock.textContent = `${Math.floor(state.time / 60)}:${seconds}`;
       this.clock.classList.toggle('hurry', state.time <= 15);
       // The clock only ever goes up when a draw gets extra time.
-      if (state.time > this.left + 20) this.say(t('Extra time!'), { tone: 'gold', small: t('The next goal wins. Coming back takes longer now'), seconds: 3 });
+      if (state.time > this.left + 20) this.say(t('Extra time!'), { tone: 'gold', small: t(this.match.mode === 'hill' ? 'Whoever gets ahead wins' : 'The next goal wins. Coming back takes longer now'), seconds: 3 });
       this.left = state.time;
     }
     const holder = state.countdown?.team ?? -1;

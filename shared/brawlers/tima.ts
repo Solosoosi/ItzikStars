@@ -14,12 +14,12 @@ export const tima: BrawlerDef = {
   attack: {
     kind: 'punch',
     name: 'Tank Fist',
-    description: 'One punch as heavy as a tank. It sends you flying backwards.',
+    description: 'One punch as heavy as a tank. You fly backwards, and he gets a bit of health.',
     cooldown: 0.55,
     damage: 1550,
     range: 2.9,
     angle: 80,
-    effects: { knockback: 0.9 },
+    effects: { knockback: 0.9, lifesteal: 0.12 },
     color: '#ffcf3f',
   },
   super: {
@@ -81,7 +81,7 @@ export const tima: BrawlerDef = {
   hebrew: {
     name: 'טימה',
     title: 'הטנק',
-    attack: { name: 'אגרוף טנק', description: 'אגרוף אחד כבד כמו טנק. עפים ממנו אחורה.' },
+    attack: { name: 'אגרוף טנק', description: 'אגרוף אחד כבד כמו טנק. עפים ממנו אחורה, והוא מקבל קצת חיים.' },
     super: { name: 'חיבוק דוב', description: 'רץ דרך קירות עם ידיים פתוחות, תופס מישהו ומחבק ממש חזק.', shout: 'בואו לחיבוק!' },
   },
 };

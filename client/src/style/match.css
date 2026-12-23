@@ -149,6 +149,7 @@
 .plate.box,
 .plate.helper { width: 3.4em; }
 .plate.box .fill { background: linear-gradient(#d9c2ff 0 38%, #a77bff 38%); }
+.plate.vault { width: 5.6em; }
 /* There are many boxes, and names matter more. */
 .plate.box { z-index: -1; }
 .plate.box .bar { height: 0.9em; }
@@ -302,7 +303,11 @@
   transform: rotate(var(--turn)) translateX(21px);
 }
 
-.pointer.mate i { background: #7ccaff; }
+.pointer.mate i,
+.pointer.mine i { background: #7ccaff; }
+.pointer.mine .icon { background: #7ccaff; }
+.pointer.theirs i { background: #ff8a8a; }
+.pointer.theirs .icon { background: #ff8a8a; }
 
 /* ------------------------------------------------------------ scoreboard */
 

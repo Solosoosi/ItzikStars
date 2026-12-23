@@ -2,7 +2,7 @@ import type { Fighter, Fire } from '../sim/fighter.ts';
 import type { Point } from '../maps/types.ts';
 import type { World } from '../sim/world.ts';
 
-export type ModeId = 'starGrab' | 'football' | 'knockout' | 'starGrab5' | 'football5' | 'knockout5' | 'showdown' | 'duos' | 'trios' | 'training';
+export type ModeId = 'starGrab' | 'football' | 'knockout' | 'starGrab5' | 'football5' | 'knockout5' | 'safe' | 'hill' | 'showdown' | 'duos' | 'trios' | 'training';
 
 /** What a wooden person on the training ground does all day. */
 export type DummyKind = 'stand' | 'walk';
@@ -25,6 +25,10 @@ export interface ModeState {
   target?: number;
   /** Seconds left on a winning countdown, and which team it belongs to. */
   countdown?: { team: number; seconds: number };
+  /** The scores are percent: what is left of the safes, or how much of the time is done. */
+  percent?: true;
+  /** The circle in the middle that somebody has to hold. `team`: who has it, -1 for nobody, 2 when they fight for it. */
+  zone?: { radius: number; team: number };
   /** The area that is still safe: left, top, right, bottom. */
   safe?: [number, number, number, number];
 }

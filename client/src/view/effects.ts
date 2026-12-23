@@ -57,6 +57,20 @@ export class Effects {
     this.scatter(5, x, y, 0.55, color, 3.2, 0.055);
   }
 
+  /** Something soft and wet hits the floor and spreads over a circle. */
+  splat(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.09, x, y, z: 0.05, size: radius * 0.45, grow: radius, color, alpha: 0.95, life: 0.32 });
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.12, x, y, z: 0.055, size: radius * 0.4, grow: radius * 1.02, color: '#ffffff', alpha: 0.8, life: 0.24 });
+    for (let i = 0; i < 4 + radius * 6; i++) {
+      const turn = Math.random() * Math.PI * 2;
+      const pace = radius * between(1.6, 3.4);
+      const [cx, cy] = [Math.cos(turn), Math.sin(turn)];
+      this.particles.emit({ shape: Shape.Puff, x, y, z: 0.12, size: between(0.07, 0.15), grow: 0.03, color, life: between(0.3, 0.5), dx: cx * pace, dy: cy * pace, dz: between(1.6, 3.2), gravity: 11 });
+      const reach = radius * Math.sqrt(Math.random()) * 0.9;
+      this.particles.emit({ shape: Shape.Puff, flat: true, x: x + cx * reach, y: y + cy * reach, z: 0.025, size: between(0.08, 0.16) * (0.6 + radius * 0.5), color, alpha: 0.6, life: between(0.7, 1.3), delay: 0.08 });
+    }
+  }
+
   private scatter(count: number, x: number, y: number, z: number, color: ColorRepresentation, speed: number, size: number): void {
     for (let i = 0; i < count; i++) {
       const turn = Math.random() * Math.PI * 2;
@@ -202,8 +216,13 @@ export class Effects {
   }
 
   /** Somebody types code: screens pop up around them and zeros and ones rise. `done` runs from 0 to 1. */
-  coding(x: number, y: number, side: number, done: number, seconds: number, dt: number): void {
+  coding(x: number, y: number, side: number, done: number, seconds: number, dt: number, reach: number): void {
     const { particles } = this;
+    if (reach) {
+      // So far it will stun: the circle fills up while the code is typed.
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.02, x, y, z: 0.026, size: reach * done, color: CODE, alpha: 0.5 });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.03, x, y, z: 0.038, size: reach, color: CODE, alpha: 0.9 });
+    }
     particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.028, size: 1.2 + done * 1.1, color: CODE, alpha: 0.35 + done * 0.5 });
     particles.draw({ shape: Shape.Loading, flat: true, param: done, x, y, z: 0.045, size: 1.05, color: CODE });
     particles.draw({ shape: Shape.Dashes, flat: true, param: 0.07, x, y, z: 0.04, size: 1.22, color: CODE, alpha: 0.7 });
@@ -223,8 +242,9 @@ export class Effects {
   }
 
   /** The code runs: a green wave of zeros and ones over the whole map. */
-  hack(x: number, y: number): void {
+  hack(x: number, y: number, close: number): void {
     const { particles } = this;
+    if (close) particles.emit({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: 0.052, size: close * 0.6, grow: close, color: '#eafff2', alpha: 0.9, life: 0.35 });
     particles.emit({ shape: Shape.Area, flat: true, param: 0.02, x, y, z: 0.05, size: 0.5, grow: HACK_REACH, color: CODE, alpha: 0.6, life: HACK_SECONDS * 1.15 });
     for (const [i, param] of [0.035, 0.02, 0.012].entries()) {
       particles.emit({ shape: Shape.Ring, flat: true, param, x, y, z: 0.06, size: 0.5, grow: HACK_REACH, color: i ? CODE : '#ffffff', life: HACK_SECONDS * 1.15, delay: i * 0.09 });

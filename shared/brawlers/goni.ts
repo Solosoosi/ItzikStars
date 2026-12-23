@@ -13,11 +13,12 @@ export const goni: BrawlerDef = {
   attack: {
     kind: 'shoot',
     name: 'Second-Hand Clothes',
-    description: 'Throws a shirt, jeans and a sock. Whoever has them on their head walks slowly.',
+    description: 'A shirt, jeans and a sock fly far apart and meet again at one point. Aim how far!',
     cooldown: 0.55,
     damage: 520,
-    bursts: 3,
-    burstDelay: 0.13,
+    bullets: 3,
+    spread: 130,
+    meets: true,
     range: 6.2,
     speed: 12.5,
     size: 0.28,
@@ -56,7 +57,7 @@ export const goni: BrawlerDef = {
       name: 'Buy 3, Get 1',
       description: 'There is a sale: he throws four pieces of clothing instead of three.',
       hebrew: { name: 'שלוש פלוס אחת', description: 'יש מבצע: הוא זורק ארבעה בגדים במקום שלושה.' },
-      change: { attack: { bursts: 4, damage: 440 } },
+      change: { attack: { bullets: 4, damage: 440 } },
     },
     {
       name: 'Shawarma First',
@@ -83,7 +84,7 @@ export const goni: BrawlerDef = {
   hebrew: {
     name: 'גוני',
     title: 'הילד סנטר',
-    attack: { name: 'בגדים יד שנייה', description: "זורק חולצה, ג'ינס וגרב. מי שחוטף אותם בראש הולך לאט." },
+    attack: { name: 'בגדים יד שנייה', description: "חולצה, ג'ינס וגרב עפים רחוק זה מזה ונפגשים בנקודה אחת. כדאי לכוון גם את המרחק!" },
     super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. שלושה ילדי סנטר יוצאים ונלחמים בשבילו.' },
   },
 };

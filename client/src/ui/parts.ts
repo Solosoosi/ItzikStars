@@ -13,12 +13,14 @@ import { saved } from '../store.ts';
 import { THEMES } from '../view/themes.ts';
 import { el, icon, type IconName } from './dom.ts';
 
-export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', starGrab5: 'star', football5: 'ball', knockout5: 'burst', showdown: 'crown', duos: 'pair', trios: 'trio', training: 'target' };
+export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', safe: 'safe', hill: 'flag', starGrab5: 'star', football5: 'ball', knockout5: 'burst', showdown: 'crown', duos: 'pair', trios: 'trio', training: 'target' };
 /** Every mode has its own color, so you find it without reading. */
 export const MODE_COLORS: Record<ModeId, string> = {
   starGrab: '#9a45f5',
   football: '#22a455',
   knockout: '#f2612c',
+  safe: '#d99a12',
+  hill: '#2f7df0',
   starGrab5: '#7a2fd0',
   football5: '#0e8a5f',
   knockout5: '#d6352f',
@@ -218,6 +220,22 @@ export function mapPicture(map: GameMap): HTMLCanvasElement {
     disc(map.center.x, map.center.y, 1.35, '#6a2fd0');
     disc(map.center.x, map.center.y, 0.85, '#ffc93c');
   } else if (map.goals[0].length) disc(map.center.x, map.center.y, 0.62, '#ffffff');
+  if (map.modes.includes('hill')) {
+    pen.beginPath();
+    pen.arc(map.center.x * unit, map.center.y * unit, 2.8 * unit, 0, Math.PI * 2);
+    pen.fillStyle = 'rgb(255 255 255 / 0.28)';
+    pen.fill();
+    pen.lineWidth = 0.34 * unit;
+    pen.strokeStyle = '#ffffff';
+    pen.stroke();
+  }
+  for (const [team, color] of ['#2f9bff', '#ff4b4b'].entries()) {
+    const spot = map.safes[team];
+    if (!spot) continue;
+    pen.fillStyle = color;
+    pen.fillRect((spot.x - 1) * unit, (spot.y - 1) * unit, 2 * unit, 2 * unit);
+    disc(spot.x, spot.y, 0.62, '#ffc93c');
+  }
   return canvas;
 }
 

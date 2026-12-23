@@ -7,6 +7,7 @@
 //   *  bush                      O  power box
 //   ~  water                     B  the football starts here
 //                                G  goal that the red team defends (put it at the top)
+//                                V  the safe of the red team (put it at the top)
 //
 // You only draw part of the map. The game copies the rest, so both sides are fair:
 //   mirror: 'turn'     draw the top half including the middle row. The bottom is the
@@ -52,4 +53,6 @@ export interface GameMap {
   center: Point;
   /** Goal tiles per team that defends them: [blue, red]. */
   goals: [Point[], Point[]];
+  /** The safe of each team, where there is one: [blue, red]. */
+  safes: [Point | null, Point | null];
 }

@@ -9,7 +9,7 @@ export const nitzan: BrawlerDef = {
   color: '#2f7bff',
   hp: 5600,
   speed: 'normal',
-  reload: 0.24,
+  reload: 0.3,
   ammo: 14,
   attack: {
     kind: 'shoot',

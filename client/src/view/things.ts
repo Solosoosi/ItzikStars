@@ -2,7 +2,7 @@
 // power boxes, turrets and pets.
 
 import { type BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Vector3 } from 'three';
-import { ball, bend, block, cone, cutOut, darker, lighter, pill, Sculpture, tube } from './sculpt.ts';
+import { ball, bend, block, cone, cutOut, darker, lighter, pill, ring, Sculpture, tube, turned } from './sculpt.ts';
 
 const starPoints = (radius: number, inner: number): [number, number][] =>
   Array.from({ length: 10 }, (_, i) => {
@@ -27,6 +27,32 @@ export const powerModel = (): BufferGeometry =>
     .add(0, cutOut(BOLT, 0.05, 0.015), '#ffd84a', { at: [0, 0, 0.28], size: 0.85 })
     .add(0, cutOut(BOLT, 0.05, 0.015), '#ffd84a', { at: [0, 0, -0.28], turn: [0, 180, 0], size: 0.85 })
     .build();
+
+/** A big old safe on short legs, with its door in front (+z). */
+export function safeModel(color: string): BufferGeometry {
+  const model = new Sculpture();
+  const [steel, dark, gold] = ['#7c88a6', '#3b425a', '#ffc93c'];
+  for (const [x, z] of [[-0.56, -0.4], [0.56, -0.4], [-0.56, 0.4], [0.56, 0.4]]) model.add(0, tube(0.13, 0.16, 0.16, 12), dark, { at: [x, 0.08, z] });
+  model.add(0, block(1.5, 1.42, 1.18, 0.16), steel, { at: [0, 0.86, 0], shine: 0.6 });
+  // A band in the color of the team, with bolts on the corners.
+  for (const y of [0.27, 1.45]) model.add(0, block(1.56, 0.17, 1.24, 0.07), color, { at: [0, y, 0], shine: 0.4 });
+  for (const side of [-1, 1]) for (const y of [0.27, 1.45]) model.add(0, ball(0.05, 10), gold, { at: [side * 0.66, y, 0.62], shine: 0.9 });
+  // The door, its hinges, the wheel to open it and the dial with the numbers.
+  model.add(0, block(1.16, 0.94, 0.1, 0.09), dark, { at: [0, 0.86, 0.57] });
+  model.add(0, block(1.05, 0.83, 0.1, 0.08), lighter(steel, 0.22), { at: [0, 0.86, 0.61], shine: 0.7 });
+  for (const y of [0.6, 1.12]) model.add(0, tube(0.055, 0.055, 0.2, 12), gold, { at: [-0.57, y, 0.66], shine: 0.8 });
+  model.add(0, ring(0.2, 0.035), gold, { at: [0.08, 0.86, 0.74], shine: 0.9 });
+  for (const turn of [0, 60, 120]) model.add(0, tube(0.026, 0.026, 0.5, 8), gold, { at: [0.08, 0.86, 0.74], turn: [0, 0, turn], shine: 0.9 });
+  model.add(0, ball(0.075, 14), gold, { at: [0.08, 0.86, 0.75], shine: 1 });
+  model.add(0, tube(0.1, 0.1, 0.05, 18), '#fff6df', { at: [0.4, 1.12, 0.67], turn: [90, 0, 0] });
+  model.add(0, block(0.022, 0.08, 0.03, 0.008), '#e5484d', { at: [0.4, 1.15, 0.7] });
+  // Somebody left a few coins on top.
+  for (const [x, z, high] of [[-0.42, 0.1, 3], [-0.18, 0.2, 2], [0.36, 0.02, 4]]) {
+    for (let i = 0; i < high; i++) model.add(0, tube(0.12, 0.12, 0.045, 16), i % 2 ? '#ffd95e' : '#f2ac1d', { at: [x + (i % 2) * 0.015, 1.57 + i * 0.05, z], shine: 0.9 });
+  }
+  // It leans back a little, so the door looks up to the camera.
+  return model.build().rotateX(-0.36).translate(0, -0.1, 0.12);
+}
 
 /** The box with a power-up inside. */
 export function boxModel(): BufferGeometry {
@@ -181,6 +207,40 @@ export function houseSign(words: string, color: string): Mesh {
   map.anisotropy = 4;
   const sign = new Mesh(new PlaneGeometry(1.4, 0.41), new MeshBasicMaterial({ map, transparent: true }));
   return sign;
+}
+
+/** A cool box under a parasol, with a bottle on top and a speaker next to it. The front is +z. */
+export function chillModel(color: string): BufferGeometry {
+  const model = new Sculpture();
+  const [white, wood, dark] = ['#fbf7ee', '#c98f4e', '#2f3546'];
+  // A beach towel to stand on.
+  model.add(0, block(1.3, 0.03, 0.9, 0.012), '#ff8f6b', { at: [0, 0.02, 0.08] });
+  for (const x of [-0.42, 0, 0.42]) model.add(0, block(0.13, 0.034, 0.9, 0.012), white, { at: [x, 0.021, 0.08] });
+  // The box, its lid and the handle.
+  model.add(0, block(0.72, 0.4, 0.44, 0.06), color, { at: [0.08, 0.24, 0.12], shine: 0.4 });
+  model.add(0, block(0.77, 0.12, 0.49, 0.05), white, { at: [0.08, 0.48, 0.12], shine: 0.4 });
+  model.add(0, block(0.3, 0.2, 0.03, 0.02), white, { at: [0.08, 0.26, 0.345] });
+  // A heart on the front: this is where you get better.
+  for (const side of [-1, 1]) model.add(0, ball(0.045, 10), '#ff4d6d', { at: [0.08 + side * 0.033, 0.285, 0.362], size: [1, 1, 0.5] });
+  model.add(0, block(0.075, 0.075, 0.04, 0.012), '#ff4d6d', { at: [0.08, 0.25, 0.362], turn: [0, 0, 45] });
+  // Two bottles for guests.
+  for (const [x, z] of [[-0.1, 0.16], [0.24, 0.08]]) {
+    model.add(0, tube(0.055, 0.06, 0.2, 12), '#7a3f1d', { at: [x, 0.64, z], shine: 0.8 });
+    model.add(0, tube(0.024, 0.05, 0.1, 10), '#7a3f1d', { at: [x, 0.78, z], shine: 0.8 });
+    model.add(0, tube(0.03, 0.03, 0.03, 10), '#ffc93c', { at: [x, 0.84, z] });
+    model.add(0, tube(0.0605, 0.0605, 0.08, 12), white, { at: [x, 0.64, z] });
+  }
+  // The speaker.
+  model.add(0, block(0.24, 0.34, 0.2, 0.04), dark, { at: [-0.47, 0.2, 0.22] });
+  for (const [y, size] of [[0.14, 0.075], [0.28, 0.045]]) model.add(0, tube(size, size, 0.03, 16), '#8d96ad', { at: [-0.47, y, 0.325], turn: [90, 0, 0] });
+  // The parasol behind it leans back, so it hides nobody.
+  model.add(0, tube(0.028, 0.034, 1.35, 10), wood, { at: [0.02, 0.68, -0.26], turn: [-12, 0, 0] });
+  for (let i = 0; i < 10; i++) {
+    const roof = turned([[0.22, 0.001], [0.1, 0.4], [-0.02, 0.6], [0, 0.62], [0.13, 0.42], [0.225, 0.2], [0.26, 0.001]], { from: (i * Math.PI) / 5, length: Math.PI / 5 });
+    model.add(0, roof, i % 2 ? white : color, { at: [0.02, 1.2, -0.38], turn: [-20, 0, 0] });
+  }
+  model.add(0, ball(0.045, 10), '#ffc93c', { at: [0.02, 1.46, -0.47] });
+  return model.build();
 }
 
 /** A turret that stays, or a little robot dog that walks. Looks along +z. */

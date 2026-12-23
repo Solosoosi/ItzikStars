@@ -1,10 +1,10 @@
 // Shows on the ground what an attack will hit, before you let go.
 
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three';
-import type { Ability } from '../../../shared/brawlers/types.ts';
+import type { Ability, ShootAbility } from '../../../shared/brawlers/types.ts';
 import { toRad } from '../../../shared/math.ts';
 import { blocksShots, blocksWalking, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce } from '../../../shared/sim/world.ts';
+import { bounce, glide, splashOf } from '../../../shared/sim/world.ts';
 import { type Particles, Shape } from './particles.ts';
 
 const TRIANGLES = 96;
@@ -62,11 +62,17 @@ export class AimView {
       switch (ability.kind) {
         case 'shoot': {
           const wide = ability.spread ?? 0;
-          if ((ability.bullets ?? 1) > 1 && wide >= 8) {
+          if (ability.meets) this.meeting(x, y, heading, distance, ability, near, far, strength);
+          else if ((ability.bullets ?? 1) > 1 && wide >= 8) {
             this.fan(x, y, heading, toRad(wide >= 300 ? 360 : wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
           } else {
             const end = this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
-            const { splits } = ability;
+            const { splits, skips } = ability;
+            for (let n = 0; skips && n < skips.times; n++) {
+              const away = (ability.range * (n + 1)) / skips.times;
+              if (away > Math.hypot(end.x - x, end.y - y) + 0.3) break;
+              this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x: x + Math.cos(heading) * away, y: y + Math.sin(heading) * away, z: FLOOR, size: splashOf(ability, n), color, alpha: strength * 0.8 });
+            }
             if (splits?.count === 2) {
               // Two pieces roll off to the sides.
               for (const side of [-1, 1]) this.path(end.x, end.y, end.heading + (side * Math.PI) / 2, splits.range, splits.size ?? 0.18, splits, far * 0.6, near);
@@ -90,7 +96,7 @@ export class AimView {
           this.target(x, y, heading, distance, ability.range, ability.radius + ((ability.count ?? 1) > 1 ? (ability.scatter ?? 1.5) : 0), color, strength);
           break;
         case 'summon':
-          this.target(x, y, heading, distance, ability.range, 0.6, color, strength);
+          this.target(x, y, heading, distance, ability.range, ability.heals?.radius ?? 0.6, color, strength);
           break;
         case 'buff':
           this.particles.draw({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: FLOOR, size: Math.max(0.9, ability.radius ?? 0, ability.dance?.radius ?? 0), color, alpha: strength });
@@ -156,6 +162,25 @@ export class AimView {
     }
     finish(range);
     return { x: b.x, y: b.y, heading: Math.atan2(b.dy, b.dx) };
+  }
+
+  /** Curves that open wide and close again at the aimed spot. */
+  private meeting(x: number, y: number, heading: number, distance: number, ability: ShootAbility, near: number, far: number, strength: number): void {
+    const reach = Math.min(ability.range + 0.4, Math.max(2.6, distance));
+    const count = ability.bullets ?? 1;
+    const pieces = Math.floor(TRIANGLES / 2 / count);
+    for (let i = 0; i < count; i++) {
+      const bend = toRad((count === 1 ? 0 : i / (count - 1) - 0.5) * (ability.spread ?? 0));
+      const b = { x, y, dx: Math.cos(heading + bend), dy: Math.sin(heading + bend), bend, reach };
+      for (let n = 0; n < pieces; n++) {
+        const [fromX, fromY] = [b.x, b.y];
+        glide(b, reach / pieces);
+        if (this.grid.cast(fromX, fromY, b.x, b.y, blocksShots)) break;
+        const alpha = near + (far - near) * (n / pieces);
+        this.lane(fromX, fromY, Math.atan2(b.y - fromY, b.x - fromX), Math.hypot(b.x - fromX, b.y - fromY), (ability.size ?? 0.18) * 0.8, alpha, alpha);
+      }
+    }
+    this.particles.draw({ shape: Shape.Area, flat: true, param: 0.08, x: x + Math.cos(heading) * reach, y: y + Math.sin(heading) * reach, z: FLOOR, size: 0.6, color: this.color, alpha: strength });
   }
 
   private fan(x: number, y: number, heading: number, wide: number, range: number, through: boolean, near: number, far: number): void {

@@ -27,7 +27,7 @@ export const iftach: BrawlerDef = {
     name: 'Carriage',
     description: 'Turns into a carriage. Running somebody over hurts and throws them out of the way.',
     charge: 7100,
-    speed: { percent: 65, seconds: 4.5 },
+    speed: { percent: 65, seconds: 3 },
     ride: { damage: 1210, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
     color: '#8fe3d8',
   },
@@ -36,7 +36,7 @@ export const iftach: BrawlerDef = {
       name: 'Oiled Wheels',
       description: 'The carriage keeps rolling for 2 more seconds.',
       hebrew: { name: 'גלגלים משומנים', description: 'הכרכרה ממשיכה להתגלגל עוד 2 שניות.' },
-      change: { super: { speed: { seconds: 6.5 } } },
+      change: { super: { speed: { seconds: 5 } } },
     },
     {
       name: 'Spare Barrels',

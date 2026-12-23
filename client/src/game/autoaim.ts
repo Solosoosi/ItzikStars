@@ -4,6 +4,7 @@
 import type { Ability } from '../../../shared/brawlers/types.ts';
 import { distance, headingTo } from '../../../shared/math.ts';
 import type { Grid } from '../../../shared/sim/grid.ts';
+import { splashOf } from '../../../shared/sim/world.ts';
 
 export interface Target {
   x: number;
@@ -31,8 +32,10 @@ export function reachOf(ability: Ability): number {
       return ability.range + ability.radius * 0.5;
     case 'punch':
       return ability.range + 0.4;
+    case 'shoot':
+      return ability.range + (ability.skips ? splashOf(ability, ability.skips.times - 1) * 0.6 : 0);
     case 'summon':
-      return ability.range + ability.weapon.range * 0.7;
+      return ability.range + (ability.weapon?.range ?? 0) * 0.7;
     default:
       return ability.range;
   }
@@ -55,6 +58,8 @@ export function autoAim(
 ): Shot {
   const reach = reachOf(ability);
   const needsClearShot = ability.kind === 'shoot' || ability.kind === 'punch';
+  // Something that helps the team goes right in front of you.
+  if (ability.kind === 'summon' && !ability.weapon) return { angle: me.facing, distance: 1.7 };
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const target of targets) {
