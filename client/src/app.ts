@@ -204,8 +204,9 @@ export class App {
   frame(dt: number): void {
     this.link?.tick(dt);
     if (this.game && this.place === 'match') {
-      this.game.frame(dt);
+      // First this: a new sharpness empties the picture, and drawing fills it again.
       this.screen.watch(dt);
+      this.game.frame(dt);
     } else this.showcase.frame(dt);
   }
 
