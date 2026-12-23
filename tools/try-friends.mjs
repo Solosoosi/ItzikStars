@@ -1,0 +1,110 @@
+// Tries playing with friends without a server, over the real internet: two browsers, the real
+// meeting point, one room and one match.
+//   SITE=https://... node tools/try-friends.mjs folder-for-pictures
+// Without SITE it uses the website in `dist` (made with `VITE_PAGES=1 npm run build`).
+// Needs playwright-core and Chrome. GitHub runs this by itself, see .github/workflows/try-friends.yml
+
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { createGameServer } from '../server/app.ts';
+import { serveFiles } from '../server/files.ts';
+import { PATHFINDERS } from '../shared/config.ts';
+
+const folder = process.argv[2];
+const PORT = 3056;
+let failures = 0;
+
+function check(what, ok, seen = '') {
+  if (!ok) failures++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${seen === '' ? '' : `  (${String(seen)})`}`);
+}
+
+mkdirSync(folder, { recursive: true });
+let site = process.env.SITE || '';
+let server = null;
+if (!site) {
+  server = createGameServer(serveFiles(`${import.meta.dirname}/../dist`), {});
+  await new Promise((resolve) => server.http.listen(PORT, resolve));
+  site = `http://localhost:${PORT}/`;
+}
+console.log('     ', site);
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, channel: process.env.CHROME ? undefined : 'chrome' });
+const until = (page, code, seconds, value) =>
+  page.waitForFunction(code, value, { timeout: seconds * 1000, polling: 200 }).then(
+    () => true,
+    () => false,
+  );
+const tap = (page, selector, text) => page.locator(selector, text ? { hasText: text } : {}).first().click();
+const people = (number) => [(n) => document.querySelectorAll('.lobby .seat:not(.free)').length === n, 30, number];
+
+async function open(name, address = site) {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, locale: 'en-US' });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => check(`${name} sees no error`, false, error.message));
+  await page.addInitScript((n) => {
+    if (!localStorage.getItem('itzikstars')) localStorage.setItem('itzikstars', JSON.stringify({ name: n, quality: 'low', language: 'en' }));
+  }, name);
+  await page.goto(address);
+  check(`${name} opens the game`, await until(page, () => document.body.dataset.ready, 60));
+  return page;
+}
+
+try {
+  const dana = await open('Dana');
+
+  // Which ways lead out of this network? `host` is the device itself, `srflx` its address on the
+  // internet, `relay` a helper that passes everything on.
+  for (const helper of PATHFINDERS) {
+    const kinds = await dana.evaluate(async (iceServers) => {
+      const line = new RTCPeerConnection({ iceServers });
+      const found = new Set();
+      line.onicecandidate = ({ candidate }) => candidate?.type && found.add(candidate.type);
+      line.createDataChannel('x');
+      await line.setLocalDescription();
+      await new Promise((resolve) => setTimeout(resolve, 8000));
+      line.close();
+      return [...found].join(', ');
+    }, [helper]);
+    const wanted = helper.username ? 'relay' : 'srflx';
+    // Helpers for strange networks belong to other people, so this is only worth a note.
+    console.log(`${kinds.includes(wanted) ? 'ok  ' : 'NOTE'} ${helper.urls[0]} ${kinds.includes(wanted) ? 'helps' : 'does not help'}  (${kinds})`);
+  }
+
+  await tap(dana, '.ways .btn', 'Play with friends');
+  await tap(dana, '.window .btn', 'Make a room');
+  check('a room opens', await until(dana, () => document.querySelector('.lobby'), 30));
+  const code = await dana.locator('.room-code bdi').textContent();
+
+  const omer = await open('Omer', `${site}#${code}`);
+  check('the invite is shown', await until(omer, () => document.querySelector('.window')?.textContent.includes('You are invited'), 10));
+  const began = Date.now();
+  await tap(omer, '.window .btn', 'Join');
+  check('the friend is in the room', await until(omer, ...people(2)), `${Date.now() - began} ms`);
+  check('the one who made the room sees the friend', await until(dana, ...people(2)));
+  await omer.screenshot({ path: `${folder}/1-room.png` });
+
+  await tap(dana, '.lobby .btn', 'Start');
+  const inMatch = () => document.querySelector('.match');
+  check('both are in the match', (await until(dana, inMatch, 20)) && (await until(omer, inMatch, 20)));
+  await omer.waitForTimeout(4000);
+  await omer.keyboard.down('w');
+  await omer.waitForTimeout(1500);
+  await omer.keyboard.up('w');
+  await omer.screenshot({ path: `${folder}/2-match.png` });
+
+  await omer.reload();
+  check('after loading the page again the friend is back in the match', await until(omer, inMatch, 40));
+  await dana.context().close();
+  // The owner may only have loaded the page again, so friends wait almost a minute and a half.
+  check('the friend waits when the owner is gone', await until(omer, () => document.body.innerText.includes('Reconnecting'), 20));
+  check('the match ends when the owner does not come back', await until(omer, () => document.querySelector('.home'), 110));
+} catch (error) {
+  failures++;
+  console.log('FAIL', error);
+} finally {
+  await browser.close();
+  await server?.close();
+}
+console.log(failures ? `\n${failures} problems` : '\nEverything works.');
+process.exit(failures ? 1 : 0);

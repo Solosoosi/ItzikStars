@@ -285,7 +285,8 @@ describe('the website', () => {
     await writeFile(join(root, 'secret.txt'), 'secret');
     await writeFile(join(root, 'site', 'index.html'), '<h1>hi</h1><meta property="og:image" content="./cover.jpg" />');
     await writeFile(join(root, 'site', 'assets', 'app.js'), 'x'.repeat(5000));
-    const site = createGameServer(serveFiles(join(root, 'site')));
+    // The tools give a folder with dots in it.
+    const site = createGameServer(serveFiles(`${root}/site/assets/..`));
     await new Promise<void>((resolve) => site.http.listen(0, resolve));
     const at = `http://localhost:${(site.http.address() as AddressInfo).port}`;
     try {

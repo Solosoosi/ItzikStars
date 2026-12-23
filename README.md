@@ -81,6 +81,6 @@ One language (TypeScript) and one set of rules for everything. Wherever a room r
 | `client` | The website: 3D with three.js, menus, sounds, controls |
 | `android` | The Android app. It carries the website and moves to the online one when that is newer |
 | `tests` | `npm run check` runs all of them |
-| `tools` | `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone |
+| `tools` | `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone, `try-friends.mjs` plays with two browsers over the real internet |
 
 `npm run build` makes the website, `npm start` runs it. There is a `Dockerfile` as well.

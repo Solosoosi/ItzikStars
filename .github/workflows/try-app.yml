@@ -3,6 +3,13 @@
 name: Try the app on a phone
 on:
   workflow_dispatch:
+    inputs:
+      gpu:
+        description: Who draws the picture of the simulated phone (swiftshader_indirect, swangle_indirect, guest)
+        default: swiftshader_indirect
+      android:
+        description: Version of Android (35 is Android 15)
+        default: '35'
   push:
     paths:
       - android/**
@@ -33,6 +40,9 @@ jobs:
       - run: ./gradlew assembleRelease --no-daemon
         working-directory: android
       - name: Start a simulated phone
+        env:
+          GPU: ${{ inputs.gpu || 'swiftshader_indirect' }}
+          ANDROID: ${{ inputs.android || '35' }}
         run: |
           sudo chmod 666 /dev/kvm
           # Without this the tool that makes the phone and the one that starts it use different folders.
@@ -40,11 +50,11 @@ jobs:
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image="system-images;android-35;google_apis;x86_64"
+          image="system-images;android-$ANDROID;google_apis;x86_64"
           yes | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
+            -gpu "$GPU" -show-kernel -memory 4096 -cores 3 > emulator.log 2>&1 &
           emulator=$!
           adb="$ANDROID_HOME/platform-tools/adb"
           for i in $(seq 180); do
@@ -59,7 +69,10 @@ jobs:
         run: node tools/try-app.ts android/build/outputs/apk/release/*.apk pictures
       - name: What the simulated phone said
         if: failure() || cancelled()
-        run: tail -40 emulator.log
+        run: |
+          ps aux --sort=-%cpu | head -5 | cut -c1-150
+          free -m
+          tail -80 emulator.log | cut -c1-300
       - name: Small pictures in the log
         if: always()
         run: |

@@ -1,0 +1,44 @@
+# Two browsers play together without a game server, the way friends do on GitHub Pages and in the app.
+# Started by hand, it can also try the real website.
+name: Try playing with friends
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: The website to try. Empty means the newest version, straight from here
+        default: ''
+  push:
+    paths:
+      - client/src/net/**
+      - shared/room/**
+      - shared/config.ts
+      - tools/try-friends.mjs
+      - .github/workflows/try-friends.yml
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Two friends
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_PAGES: '1'
+      - run: npm install --no-save playwright-core@1.63.0
+      - name: Play
+        run: node tools/try-friends.mjs pictures
+        env:
+          SITE: ${{ inputs.site }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pictures
+          path: pictures

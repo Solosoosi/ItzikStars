@@ -2,7 +2,7 @@
 
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 
@@ -41,7 +41,8 @@ interface CachedFile {
   etag: string;
 }
 
-export function serveFiles(folder: string): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+export function serveFiles(where: string): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const folder = resolve(where);
   const cache = new Map<string, Promise<CachedFile | null>>();
 
   const load = async (path: string): Promise<CachedFile | null> => {
@@ -70,7 +71,7 @@ export function serveFiles(folder: string): (req: IncomingMessage, res: ServerRe
       return;
     }
     if (pathname.endsWith('/')) pathname += 'index.html';
-    const path = normalize(join(folder, pathname));
+    const path = join(folder, pathname);
     if (!path.startsWith(folder + sep) || pathname.includes('\0')) {
       res.writeHead(404).end();
       return;

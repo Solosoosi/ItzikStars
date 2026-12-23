@@ -374,6 +374,9 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
   const shadow = under(hem, 0.09, 0.8);
   const seam = darker(color, 0.34);
   const pale = lighter(color, 0.24);
+  /** Under the shirt the pants get thinner, so that they stay below it when somebody moves. */
+  const top = hip[1] + 0.074;
+  const tuck = (from: number, t: number): number => 0.022 * ease(hem - 0.035, hem + 0.015, from + (top - from) * t);
 
   // The top part around the hips.
   wear(model, torso, { color, from: up(-0.34), to: min(hips + 0.02, hem + 0.05), out: 0.013, thick: 0.03, fade: 0.1, dark: shadow, shine: CLOTH });
@@ -383,9 +386,9 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
   if (!extras.includes('belt') && !look.shirt.baggy && pants.style !== 'skirt') {
     const y = hips - 0.047;
     const leather = jeans ? darker(mix(color, '#4a2f1c', 0.6), 0.3) : darker(color, 0.2);
-    wear(model, torso, { color: leather, from: y - 0.015, to: y + 0.015, out: 0.023, thick: 0.012, fade: 0.05, shine: LEATHER, line: 0.7 });
+    wear(model, torso, { color: leather, from: y - 0.015, to: y + 0.012, out: 0.02, thick: 0.012, fade: 0.05, shine: LEATHER, line: 0.7 });
     if (jeans) {
-      for (const a of [0.62, -0.62, 1.7, -1.7, 2.7, -2.7]) trace(model, torso, [[a, y + 0.023], [a, y - 0.023]], { color, wide: 0.0085, thick: 0.005, out: 0.026, line: 0.4 });
+      for (const a of [0.62, -0.62, 1.7, -1.7, 2.7, -2.7]) trace(model, torso, [[a, y + 0.013], [a, y - 0.023]], { color, wide: 0.0085, thick: 0.005, out: 0.026, line: 0.4 });
       piece(model, spotOn(torso, 0, y), outline.box(0.062, 0.05, 5), { color: '#cfd6e2', out: 0.027, thick: 0.01, shine: METAL, line: 0.8, bind: torso.bind });
       piece(model, spotOn(torso, 0, y), outline.box(0.036, 0.026, 5), { color: leather, out: 0.034, thick: 0.007, shine: LEATHER, line: 0, bind: torso.bind });
       trace(model, torso, [[0, y, 0.043], [0.17, y, 0.04]], { color: '#e8edf5', wide: 0.004, thick: 0.004, shine: METAL });
@@ -418,8 +421,8 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
         { a: 0.5 * s, y: ankle + 0.045, long: 0.1, turn: -12, deep: 1.1 },
         { a: -0.8 * s, y: ankle + 0.03, long: 0.09, turn: 16, deep: 1.1 },
       ];
-      const loose = (_a: number, t: number): number => 0.013 + (boots ? 0.002 : 0.014 * (1 - t) + 0.01 * exp(-(((t - 0.13) / 0.1) ** 2)));
-      wear(model, form, { color, from: ankle, to: hip[1] + 0.074, out: loose, thick: 0.026, creases, fade: 0.16, dark: shadow, shine: CLOTH, fine: 1.3 });
+      const loose = (_a: number, t: number): number => 0.013 + (boots ? 0.002 : 0.014 * (1 - t) + 0.01 * exp(-(((t - 0.13) / 0.1) ** 2))) - tuck(ankle, t);
+      wear(model, form, { color, from: ankle, to: top, out: loose, thick: 0.026, creases, fade: 0.16, dark: shadow, shine: CLOTH, fine: 1.3 });
       if (!boots && jeans) {
         // Rolled up once, so the paler inside shows.
         wear(model, form, { color: pale, from: ankle - 0.006, to: ankle + 0.03, out: 0.036, thick: 0.014, fade: 0.05, line: 0.8 });
@@ -436,8 +439,8 @@ function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
       }
     } else if (pants.style === 'shorts') {
       const end = knee + part * 0.02;
-      const swing = (_a: number, t: number): number => 0.014 + 0.026 * (1 - t) ** 1.2;
-      wear(model, form, { color, from: (a) => end + s * sin(a) * 0.008, to: hip[1] + 0.074, out: swing, thick: 0.038, fade: 0.2, dark: shadow, creases: [{ a: 0.4 * s, y: end + 0.05, long: 0.1, turn: 76, deep: 0.9 }, { a: -0.5 * s, y: hip[1] - 0.02, long: 0.1, turn: s * 30, deep: 0.9 }, { a: 2.6 * s, y: end + 0.05, long: 0.1, turn: 96, deep: 0.9 }], shine: CLOTH, fine: 1.2 });
+      const swing = (_a: number, t: number): number => 0.014 + 0.026 * (1 - t) ** 1.2 - tuck(end, t);
+      wear(model, form, { color, from: (a) => end + s * sin(a) * 0.008, to: top, out: swing, thick: 0.038, fade: 0.2, dark: shadow, creases: [{ a: 0.4 * s, y: end + 0.05, long: 0.1, turn: 76, deep: 0.9 }, { a: -0.5 * s, y: hip[1] - 0.02, long: 0.1, turn: s * 30, deep: 0.9 }, { a: 2.6 * s, y: end + 0.05, long: 0.1, turn: 96, deep: 0.9 }], shine: CLOTH, fine: 1.2 });
       const edge = (t: number) => (a: number): number => end + s * sin(a) * 0.008 + t;
       wear(model, form, { color: pants.stripes ? darker(color, 0.1) : darker(color, 0.14), from: edge(-0.002), to: edge(0.02), out: 0.043, thick: 0.01, fade: 0, line: 0.6 });
       if (pants.stripes) {
