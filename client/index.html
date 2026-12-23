@@ -26,7 +26,7 @@
   <body>
     <div id="paper" aria-hidden="true"></div>
     <canvas id="view" aria-hidden="true"></canvas>
-    <div id="app"><p class="loading">Loading…</p></div>
+    <div id="app"><p class="loading"><span>Loading…</span><i></i></p></div>
     <script>
       // Very old browsers cannot read the game at all. This part they can.
       (function () {
@@ -35,7 +35,7 @@
           chosen = JSON.parse((window.ItzikApp ? ItzikApp.load() : localStorage.getItem('itzikstars')) || '{}').language;
         } catch (e) {}
         var hebrew = chosen ? chosen === 'he' : /^(he|iw)/i.test(navigator.language || '');
-        var waiting = document.querySelector('.loading');
+        var waiting = document.querySelector('.loading span');
         if (hebrew) {
           document.documentElement.lang = 'he';
           document.documentElement.dir = 'rtl';

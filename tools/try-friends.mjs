@@ -38,10 +38,38 @@ const until = (page, code, seconds, value) =>
 const tap = (page, selector, text) => page.locator(selector, text ? { hasText: text } : {}).first().click();
 const people = (number) => [(n) => document.querySelectorAll('.lobby .seat:not(.free)').length === n, 30, number];
 
+/** Everything that happened between the two, for when something fails. */
+const letters = [];
+
 async function open(name, address = site) {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, locale: 'en-US' });
   const page = await context.newPage();
   page.on('pageerror', (error) => check(`${name} sees no error`, false, error.message));
+  // What they tell each other through the meeting point. Without addresses, this log is public.
+  page.on('websocket', (socket) => {
+    const note = (way) => ({ payload }) => {
+      try {
+        const { type, payload: inside } = JSON.parse(String(payload));
+        if (type !== 'HEARTBEAT') letters.push(`${name} ${way} ${type} ${/ typ (\w+)/.exec(inside?.candidate?.candidate ?? '')?.[1] ?? ''}`.trim());
+      } catch {}
+    };
+    letters.push(`${name} opens a line to ${new URL(socket.url()).host}`);
+    socket.on('framesent', note('->'));
+    socket.on('framereceived', note('<-'));
+    socket.on('close', () => letters.push(`${name} closes the line`));
+  });
+  // And how the direct line is doing.
+  page.on('console', (message) => message.text().startsWith('line:') && letters.push(`${name} ${message.text()}`));
+  await page.addInitScript(() => {
+    const Real = RTCPeerConnection;
+    window.RTCPeerConnection = class extends Real {
+      constructor(...all) {
+        super(...all);
+        for (const what of ['iceConnectionState', 'connectionState']) this.addEventListener(what.toLowerCase() + 'change', () => console.log('line:', what, this[what]));
+        this.addEventListener('icecandidateerror', (e) => console.log('line: helper', e.url, e.errorCode, e.errorText));
+      }
+    };
+  });
   await page.addInitScript((n) => {
     if (!localStorage.getItem('itzikstars')) localStorage.setItem('itzikstars', JSON.stringify({ name: n, quality: 'low', language: 'en' }));
   }, name);
@@ -55,7 +83,8 @@ try {
 
   // Which ways lead out of this network? `host` is the device itself, `srflx` its address on the
   // internet, `relay` a helper that passes everything on.
-  for (const helper of PATHFINDERS) {
+  const more = process.env.HELPERS ? JSON.parse(process.env.HELPERS) : [];
+  for (const helper of [...PATHFINDERS, ...more]) {
     const kinds = await dana.evaluate(async (iceServers) => {
       const line = new RTCPeerConnection({ iceServers });
       const found = new Set();
@@ -80,7 +109,9 @@ try {
   check('the invite is shown', await until(omer, () => document.querySelector('.window')?.textContent.includes('You are invited'), 10));
   const began = Date.now();
   await tap(omer, '.window .btn', 'Join');
-  check('the friend is in the room', await until(omer, ...people(2)), `${Date.now() - began} ms`);
+  const joined = await until(omer, ...people(2));
+  check('the friend is in the room', joined, `${Date.now() - began} ms`);
+  console.log(letters.map((letter) => `        ${letter}`).join('\n'));
   check('the one who made the room sees the friend', await until(dana, ...people(2)));
   await omer.screenshot({ path: `${folder}/1-room.png` });
 

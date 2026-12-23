@@ -7,6 +7,9 @@ on:
       site:
         description: The website to try. Empty means the newest version, straight from here
         default: ''
+      helpers:
+        description: More helpers for strange networks to try, a list like PATHFINDERS in shared/config.ts
+        default: ''
   push:
     paths:
       - client/src/net/**
@@ -37,6 +40,7 @@ jobs:
         run: node tools/try-friends.mjs pictures
         env:
           SITE: ${{ inputs.site }}
+          HELPERS: ${{ inputs.helpers }}
       - uses: actions/upload-artifact@v5
         if: always()
         with:

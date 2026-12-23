@@ -4,7 +4,7 @@
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
-import { Character } from './character.ts';
+import { Character, forgetModel } from './character.ts';
 import type { Screen } from './stage.ts';
 
 const SIZE = 384;
@@ -22,8 +22,8 @@ export function studio(): { scene: Scene; sun: DirectionalLight } {
 export class Portraits {
   private readonly pictures = new Map<string, string>();
 
-  /** Takes all pictures. Quick, but do it while nothing is on the screen yet. */
-  shoot(screen: Screen): void {
+  /** Takes all pictures, behind the loading screen. Tells how much is done, from 0 to 1. */
+  async shoot(screen: Screen, progress: (done: number) => void): Promise<void> {
     const { renderer } = screen;
     const { scene } = studio();
     const camera = new PerspectiveCamera(22, 1, 0.1, 30);
@@ -34,6 +34,7 @@ export class Portraits {
     renderer.setPixelRatio(1);
     renderer.setSize(SIZE, SIZE, false);
     renderer.setClearColor(0x000000, 0);
+    let rested = performance.now();
     for (const def of BRAWLERS) {
       const character = this.pose(def);
       scene.add(character.root);
@@ -45,6 +46,13 @@ export class Portraits {
       pen.drawImage(renderer.domElement, 0, 0, SIZE, SIZE);
       this.pictures.set(def.id, canvas.toDataURL('image/png'));
       character.dispose();
+      // Matches use simpler models and the lobby rounder ones. Nobody needs this one again.
+      forgetModel(def.id);
+      if (performance.now() - rested > 60) {
+        progress(this.pictures.size / BRAWLERS.length);
+        await new Promise(requestAnimationFrame);
+        rested = performance.now();
+      }
     }
     screen.measure();
   }
