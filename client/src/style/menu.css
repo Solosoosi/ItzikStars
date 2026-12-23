@@ -694,7 +694,7 @@ input::placeholder { color: #6d6585; }
 
 .matches .kinds { margin-inline-start: auto; }
 
-.kinds button {
+.tabs.kinds button {
   min-height: 42px;
   padding-inline: 0.9rem;
   white-space: nowrap;
@@ -729,7 +729,7 @@ input::placeholder { color: #6d6585; }
 .maps {
   grid-area: maps;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(clamp(7rem, 20vmin, 12rem), 1fr));
   grid-auto-rows: max-content;
   align-content: start;
   gap: 0.6rem;
@@ -1768,6 +1768,8 @@ li.spot {
   grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
 }
 
+.try .card .name { font-size: 0.84rem; padding-inline: 0; }
+
 .try-about { display: grid; gap: 0.35rem; }
 
 .try-power {
@@ -2008,6 +2010,15 @@ input.code {
   .move p { font-size: 0.8rem; line-height: 1.2; }
 }
 
+/* Phones held sideways where the bars of the browser take their share too. */
+@media (max-height: 370px) and (orientation: landscape) {
+  .window.try { grid-template-rows: auto minmax(4rem, 1fr) auto auto; gap: 0.35rem; padding-bottom: 0.5rem; }
+  .window.try header { padding-block: 0.15rem; }
+  .try-about { gap: 0.2rem; }
+  .try-power { min-height: 0; font-size: 0.8rem; }
+  .try-stars button { min-height: 38px; }
+}
+
 /* Phones held sideways: no room for signs next to these words. */
 @media (max-width: 900px) and (orientation: landscape) {
   .about .tabs .icon { display: none; }
@@ -2017,6 +2028,11 @@ input.code {
 @media (max-width: 760px) and (orientation: landscape) {
   .home { grid-template-columns: minmax(12rem, 1fr) 0.8fr minmax(17rem, 1.1fr); }
   .logo { display: none; }
+  .match-card { gap: 0.5rem; padding-block: 0.4rem 0.6rem; }
+  .match-card .map-picture { width: 3.4rem; height: 3.4rem; }
+  .match-card b { gap: 0.25rem; font-size: 1.05rem; }
+  .match-card .goal-line { display: none; }
+  .decide .btn { gap: 0.3rem; padding-inline: 0.4rem; font-size: 1.25rem; }
   .brawlers { grid-template-columns: minmax(11rem, 1fr) 0.7fr minmax(16rem, 1.1fr); }
 }
 
@@ -2138,11 +2154,20 @@ input.code {
   }
   .matches .bar { flex-wrap: wrap; }
   .matches .kinds { flex: 1 0 100%; margin: 0; }
-  .kinds button { padding-inline: 0.3rem; }
+  .tabs.kinds button { padding-inline: 0.3rem; }
   .mode-pick { flex-direction: column; gap: 0.15rem; padding-block: 0.4rem 0.55rem; font-size: 0.95rem; }
   .preview { grid-template: auto / auto minmax(0, 1fr); align-items: center; justify-items: start; gap: 0.8rem; }
   .preview .map-picture { height: 9.5rem; }
   .preview .surprise { height: 7rem; font-size: 4rem; }
   .preview .words { justify-items: start; text-align: start; }
   .results footer { justify-content: center; flex-wrap: wrap; }
+}
+
+/* Short phones held upright. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .about { gap: 0.35rem; padding: 0.55rem 0.7rem; }
+  .about .title { display: none; }
+  .about header .name { font-size: 1.5rem; }
+  .move p { font-size: 0.84rem; line-height: 1.22; }
+  .move > .icon { width: 1.9rem; height: 1.9rem; padding: 0.3rem; }
 }
