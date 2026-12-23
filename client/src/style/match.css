@@ -170,6 +170,22 @@
 
 .bubble.talking { animation: talk 2.2s both; }
 
+/* Somebody yells words. */
+.bubble.loud {
+  width: max-content;
+  height: auto;
+  margin-left: 0;
+  translate: -50% 0;
+  padding: 0.25rem 0.75rem 0.35rem;
+  border-width: 3px;
+  border-radius: 0.9rem;
+  background: var(--sun);
+  color: var(--ink);
+  font: 900 1.15rem/1.25 var(--display);
+  font-synthesis: none;
+  white-space: nowrap;
+}
+
 @keyframes talk {
   0% { opacity: 1; transform: scale(0); }
   9% { transform: scale(1.18); }

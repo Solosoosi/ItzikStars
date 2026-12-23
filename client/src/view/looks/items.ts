@@ -332,6 +332,23 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(ball(0.3, 10), '#ffffff', { at: [-0.35, 0.68, 0.55], size: [1.3, 0.5, 0.8], shine: 0, shade: 0, line: 0 });
       for (const [x, z, size] of [[0.85, -0.75, 0.24], [-0.8, -1.05, 0.2], [0.35, -1.7, 0.17]]) put(ball(size, 8), lighter(color, 0.3), { at: [x, 0.1, z], shine: 1 });
       break;
+    case 'rootbeer':
+      put(tube(0.6, 0.6, 1.4, 16), color, { turn: [90, 0, 0], shine: 0.9 });
+      put(tube(0.25, 0.58, 0.55, 16), color, { at: [0, 0, 0.96], turn: [90, 0, 0], shine: 0.9 });
+      put(tube(0.25, 0.25, 0.45, 12), lighter(color, 0.12), { at: [0, 0, 1.4], turn: [90, 0, 0], shine: 0.9 });
+      put(tube(0.63, 0.63, 0.62, 16), '#fff1d6', { at: [0, 0, -0.08], turn: [90, 0, 0] });
+      for (const side of [-1, 1]) put(ball(0.24, 10), '#e8a33d', { at: [0, side * 0.52, -0.08], size: [1, 0.6, 1], line: 0.4 });
+      // Foam that comes out of the top and runs down the side.
+      for (const [x, y, z, size] of [[0, 0, 1.72, 0.34], [0.22, 0.12, 1.6, 0.22], [-0.2, 0.16, 1.58, 0.2], [0.08, 0.27, 1.34, 0.15], [-0.1, -0.2, 1.62, 0.2]]) put(ball(size, 10), '#fffaf0', { at: [x, y, z], line: 0.6 });
+      break;
+    case 'pistol':
+      put(block(0.42, 0.5, 1.9, 0.14), color, { at: [0, 0.35, 0.35] });
+      put(block(0.34, 0.16, 1.5, 0.06), lighter(color, 0.22), { at: [0, 0.6, 0.35] });
+      put(tube(0.17, 0.17, 0.3, 12), darker(color, 0.4), { at: [0, 0.38, 1.36], turn: [90, 0, 0] });
+      put(block(0.38, 0.95, 0.52, 0.14), '#9a5b32', { at: [0, -0.2, -0.42], turn: [14, 0, 0] });
+      put(ring(0.2, 0.06, 360, 12), darker(color, 0.25), { at: [0, -0.02, 0.12], turn: [0, 90, 0] });
+      put(block(0.1, 0.14, 0.12, 0.03), '#ffcf3f', { at: [0, 0.74, 1.08] });
+      break;
     case 'boulder': {
       // A lump that nobody made on purpose: every side bulges a bit differently.
       const lumps = (p: Vector3) => {

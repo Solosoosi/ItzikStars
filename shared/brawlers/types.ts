@@ -54,6 +54,10 @@ export type ProjectileShape =
   | 'milk'
   /** A big lump of rock and mud. */
   | 'boulder'
+  /** A brown bottle full of foam. */
+  | 'rootbeer'
+  /** Not for flying, but for `holds`. */
+  | 'pistol'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -71,6 +75,8 @@ interface AbilityText {
   description: string;
   /** Seconds before the next attack can start. Default 0.45. */
   cooldown?: number;
+  /** What they yell while doing it. Everybody sees it in a speech bubble. */
+  shout?: string;
 }
 
 export interface Bullet {
@@ -106,6 +112,8 @@ export interface ShootAbility extends AbilityText, Bullet {
   bursts?: number;
   /** Seconds between the shots of a burst. Default 0.1. */
   burstDelay?: number;
+  /** Something to hold only while shooting this. */
+  holds?: ProjectileLook;
 }
 
 /** A puddle, fire or cloud that stays on the ground. */
@@ -470,7 +478,7 @@ export interface BrawlerDef {
     name?: string;
     title?: string;
     attack?: { name: string; description: string };
-    super?: { name: string; description: string };
+    super?: { name: string; description: string; shout?: string };
     gadget?: { name: string; description: string };
   };
 }

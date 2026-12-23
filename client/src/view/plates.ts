@@ -23,7 +23,7 @@ class Watched<T> {
 
 export class Plate {
   readonly node: HTMLElement;
-  private readonly bubble = el('div', { class: 'bubble' });
+  private readonly bubble = el('div', { class: 'bubble', attrs: { dir: 'auto' } });
   private bubbleTimer = 0;
   private readonly shown: Watched<boolean>;
   private readonly health: Watched<number>;
@@ -96,9 +96,15 @@ export class Plate {
     if (facts.ammo !== undefined) this.ammo?.set(Math.floor(facts.ammo * 20) * 5);
   }
 
+  /** Yells a few words. */
+  shout(words: string): void {
+    this.say(words, true);
+  }
+
   /** Shows an emoji above the head for a moment. */
-  say(emoji: string): void {
+  say(emoji: string, loud = false): void {
     this.bubble.textContent = emoji;
+    this.bubble.classList.toggle('loud', loud);
     this.bubble.classList.remove('talking');
     // Reading the size makes the browser start the animation again.
     void this.bubble.offsetWidth;

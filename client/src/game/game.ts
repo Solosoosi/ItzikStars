@@ -26,7 +26,7 @@ import {
 import type { GameEvent } from '../../../shared/sim/events.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
-import { modeGoal, modeName, ordinal, playerName, t } from '../lang/index.ts';
+import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el } from '../ui/dom.ts';
 import { Hud } from '../ui/hud.ts';
@@ -49,6 +49,10 @@ import { Controls, type Request } from './controls.ts';
 import { bulletOf, Flights, jumpOf, throwOf } from './flights.ts';
 import { Self } from './self.ts';
 import { Track } from './track.ts';
+
+/** How many seconds you keep looking at the target. */
+const looksFor = (ability: Ability): number =>
+  ability.kind === 'shoot' ? 0.35 + ((ability.bursts ?? 1) - 1) * (ability.burstDelay ?? 0.1) : 0.35 + ((ability.kind === 'throw' && ability.shake) || 0);
 
 /** How high somebody stands on top of a wall. */
 const WALL_TOP = 0.95;
@@ -325,6 +329,15 @@ export class Game {
     else this.options.sound.play('empty');
   }
 
+  /** What belongs to an ability besides the movement: something in the hands, and a shout. */
+  private perform(view: FighterView, ability: Ability, angle: number): void {
+    this.flights.hold(ability, () => view.hands(), toRad(angle));
+    const shout = shoutOf(view.def, ability);
+    if (!shout || !view.present) return;
+    view.plate.shout(shout);
+    this.noise('shout', view.x, view.y);
+  }
+
   /** `x`, `y` is where the gadget was used. */
   private showGadget(view: FighterView, x: number, y: number): void {
     const { effects } = this;
@@ -404,8 +417,9 @@ export class Game {
     if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
     this.nextShot = this.now + (ability.cooldown ?? 0.45);
     this.early[slot] = this.now;
-    this.look = { degrees: angle, until: this.now + 0.35 };
+    this.look = { degrees: angle, until: this.now + looksFor(ability) };
     this.me.act(ability);
+    this.perform(this.me, ability, angle);
     this.options.sound.play(slot === 1 ? 'super' : soundOf(ability));
   }
 
@@ -468,10 +482,10 @@ export class Game {
         if (shown) this.early[event.slot] = -9;
         else {
           view.act(ability);
-          if (ability.kind === 'throw' && ability.shake) this.flights.shake(ability, () => view.hands(), toRad(event.a));
+          this.perform(view, ability, event.a);
           const spot = this.spotOf(event.id);
           if (spot) this.noise(event.slot === 1 ? 'super' : soundOf(ability), spot.x, spot.y, view === this.me ? 1 : 0.75);
-          if (view === this.me) this.look = { degrees: event.a, until: this.now + 0.35 };
+          if (view === this.me) this.look = { degrees: event.a, until: this.now + looksFor(ability) };
         }
         return;
       }

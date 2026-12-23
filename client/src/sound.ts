@@ -78,6 +78,8 @@ const RECIPES = {
     hisses: [{ from: 900, to: 5200, seconds: 0.28, volume: 0.24 }],
   },
 
+  shout: { beeps: [{ from: 330, to: 520, wave: 'sawtooth', seconds: 0.16, volume: 0.13 }, { from: 520, to: 390, wave: 'sawtooth', seconds: 0.34, volume: 0.14, delay: 0.15 }], hisses: [{ from: 900, to: 1500, filter: 'bandpass', sharp: 2, seconds: 0.45, volume: 0.35 }], vary: 0.06 },
+
   hit: { beeps: [{ from: 420, to: 130, wave: 'triangle', seconds: 0.07, volume: 0.42 }], hisses: [{ from: 2400, to: 700, seconds: 0.05, volume: 0.32 }], vary: 0.14 },
   hurt: { beeps: [{ from: 260, to: 85, wave: 'square', seconds: 0.13, volume: 0.24 }], hisses: [{ from: 900, to: 260, seconds: 0.12, volume: 0.42 }], vary: 0.08 },
   thud: { hisses: [{ from: 1300, to: 320, seconds: 0.06, volume: 0.32 }], vary: 0.2 },

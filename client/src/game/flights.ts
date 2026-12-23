@@ -2,7 +2,7 @@
 // they start and stop. The way in between is worked out right here.
 
 import type { Group } from 'three';
-import type { BrawlerDef, Bullet, DashAbility, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Bullet, DashAbility, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
@@ -77,7 +77,7 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number }[] = [];
   private readonly batches = new Map<string, Batch>();
 
   constructor(grid: Grid, layer: Group, particles: Particles) {
@@ -92,6 +92,7 @@ export class Flights {
       for (const ability of [def.attack, def.super]) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if ('look' in flies) this.batchFor(flies.look);
+        if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
       }
     }
   }
@@ -126,9 +127,13 @@ export class Flights {
     });
   }
 
-  /** Shakes something in the hands before it flies. */
-  shake(spec: ThrowAbility, hands: Hands, heading: number): void {
-    this.held.push({ look: spec.look, hands, heading, left: spec.shake ?? 0 });
+  /** Something that is in the hands only for this ability: shaken before it flies, or to shoot with. */
+  hold(ability: Ability, hands: Hands, heading: number): void {
+    if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0 });
+    if (ability.kind === 'shoot' && ability.holds) {
+      const delay = ability.burstDelay ?? 0.1;
+      this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * delay + 0.25, shots: delay });
+    }
   }
 
   /** How many bullets are in the air. */
@@ -163,8 +168,15 @@ export class Flights {
     this.held = this.held.filter((held) => {
       held.left -= dt;
       const spot = held.left > 0 ? held.hands() : null;
+      if (spot && held.shots) {
+        // Points at the target, and kicks up after every shot.
+        const since = held.shots - ((held.left - 0.25 + held.shots) % held.shots);
+        const kick = held.left > 0.25 ? Math.exp(-since * 16) : 0;
+        const [dx, dy] = [Math.cos(held.heading) * (0.2 - kick * 0.1), Math.sin(held.heading) * (0.2 - kick * 0.1)];
+        this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.27, heading: held.heading, roll: -kick * 0.6 });
+      }
       // Standing up, with the top above the hands.
-      if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
+      else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
       return spot !== null;
     });
     for (const batch of this.batches.values()) batch.end();

@@ -63,7 +63,7 @@ Every attack and every super has a `kind`. You can use any kind for both.
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
 | `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `halias.ts` (fan), `rotem.ts` (burst), `shaglil.ts` (sniper), `yotkay.ts` (bounces), `regevinho.ts` (shoots other friends!) |
-| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `yam.ts`, `avinoam.ts` (shakes it first) |
+| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `yam.ts`, `avinoam.ts` (shakes it first), `yuval.ts` |
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` |
 | `dash` | Runs or jumps into enemies | The one who is always late | `yotkay.ts` (kicks), `omrezi.ts` (jumps and sits down), `nine.ts` (jumps very high), `ili.ts` (four jumps in a row) |
 | `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `nitzan.ts`, `amon.ts` |
@@ -80,6 +80,8 @@ effects: {
   lifesteal: 0.5,                      // you get half of the damage as health
 }
 ```
+
+Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble.
 
 A bullet with `farDamage` hurts more the farther it flies: `damage: 900, farDamage: 2300`.
 

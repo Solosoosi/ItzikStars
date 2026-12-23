@@ -51,6 +51,10 @@ export function abilityWords(def: BrawlerDef, ability: Ability | Gadget): { name
   return { name: own?.name ?? ability.name, description: own?.description ?? ability.description };
 }
 
+/** What somebody yells while using an ability, if anything. */
+export const shoutOf = (def: BrawlerDef, ability: Ability): string | undefined =>
+  (hebrew() && ability === def.super && def.hebrew?.super?.shout) || ability.shout;
+
 /** The name of a player. Computer players have a Hebrew name too. */
 export const playerName = (player: { name: string; bot?: boolean }): string =>
   (hebrew() && player.bot !== false && BOTS[player.name]) || player.name;

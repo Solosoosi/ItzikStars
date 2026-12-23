@@ -56,6 +56,7 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     const { name, title, attack, super: special, gadget } = b.hebrew ?? {};
     expect((name ?? '').length, 'the Hebrew name is too long').toBeLessThanOrEqual(14);
     expect((title ?? '').length, 'the Hebrew title is too long').toBeLessThanOrEqual(32);
+    if (b.super.shout) expect(special?.shout, 'the shout needs Hebrew too').toBeTruthy();
     for (const words of [attack, special, gadget]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
   });
 
