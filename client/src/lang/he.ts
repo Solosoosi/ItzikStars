@@ -115,6 +115,8 @@ export const HEBREW = {
 
   // During a match
   left: 'נשארו',
+  'teams left': 'קבוצות נשארו',
+  'Team {n}': 'קבוצה {n}',
   'Leave the match': 'יציאה מהמשחק',
   'Send an emoji': 'שליחת אימוג׳י',
   'Reconnecting…': 'מתחברים שוב…',

@@ -11,7 +11,7 @@ import { el, icon, type IconName, nameOf } from './dom.ts';
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold';
 
-const SCORE_ICONS: Record<string, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'people' };
+const SCORE_ICONS: Record<string, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'people', duos: 'pair', trios: 'trio' };
 /** Knockouts in the corner: how many at once. */
 const LINES = 3;
 
@@ -62,7 +62,7 @@ export class Hud {
           this.clock,
           el('div', { class: 'side theirs' }, this.theirs, icon(sign)),
         )
-      : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon('people'), this.mine, el('small', { text: t('left') })));
+      : el('div', { class: 'board' }, el('div', { class: 'side left' }, icon(sign), this.mine, el('small', { text: t(mode?.group ? 'teams left' : 'left') })));
 
     for (const [i, emoji] of EMOTES.entries()) {
       this.emotes.append(

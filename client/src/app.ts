@@ -287,8 +287,9 @@ export class App {
     else {
       const me = results.rows.find((r) => r.id === results.you);
       const teams = findMode(results.mode)?.teams;
-      const happy = teams ? results.winner === me?.team : (me?.place ?? 9) <= 3;
-      const friends = teams ? results.rows.filter((r) => r.team === me?.team && r !== me) : [];
+      const group = findMode(results.mode)?.group;
+      const happy = teams ? results.winner === me?.team : (me?.place ?? 9) <= (group ? 2 : 3);
+      const friends = teams || group ? results.rows.filter((r) => r.team === me?.team && r !== me) : [];
       this.paint(
         findBrawler(me?.brawler ?? '') ?? this.brawler,
         happy ? 'happy' : results.winner < 0 ? 'normal' : 'sad',

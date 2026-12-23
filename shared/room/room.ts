@@ -109,17 +109,34 @@ export class Room {
 
   get capacity(): number {
     if (this.kind === 'solo') return 1;
-    if (this.kind === 'public') return findMode(this.setup.mode)?.teams ? this.setup.size * 2 : SOLO_PLAYERS;
-    return MAX_MEMBERS;
+    if (this.kind !== 'public') return MAX_MEMBERS;
+    const { teams } = this;
+    return teams ? Math.min(MAX_MEMBERS, teams.count * teams.size) : SOLO_PLAYERS;
   }
 
   get full(): boolean {
     return this.members.length >= this.capacity;
   }
 
+  /** How many teams this mode has and how many fit in each, or null when everybody is alone. */
+  private get teams(): { count: number; size: number } | null {
+    const mode = findMode(this.setup.mode);
+    if (mode?.teams) return { count: 2, size: this.setup.size };
+    if (!mode?.group) return null;
+    // A room full of friends may need one more team.
+    return { count: Math.max(mode.group.teams, Math.ceil(this.members.length / mode.group.size)), size: mode.group.size };
+  }
+
+  /** Where a new player sits: two big teams grow evenly, small teams fill up one after the other. */
+  private freeTeam(): number {
+    const { teams } = this;
+    if (!teams || teams.count === 2) return this.count(0) <= this.count(1) ? 0 : 1;
+    for (let team = 0; team < teams.count; team++) if (this.count(team) < teams.size) return team;
+    return teams.count;
+  }
+
   join(newcomer: Newcomer): void {
-    const team = this.count(0) <= this.count(1) ? 0 : 1;
-    this.members.push({ ...newcomer, team, online: true, fighter: -1, ready: false, nextEmote: 0 });
+    this.members.push({ ...newcomer, team: this.freeTeam(), online: true, fighter: -1, ready: false, nextEmote: 0 });
     if (!this.host) this.host = newcomer.id;
     this.makeRoomForTeams();
     if (this.kind === 'public') {
@@ -183,7 +200,7 @@ export class Room {
         if (message.name) member.name = message.name;
         if (message.brawler && findBrawler(message.brawler)) member.brawler = message.brawler;
         if (message.kit) member.kit = message.kit;
-        if (message.team !== undefined && message.team !== member.team && this.count(message.team) < this.setup.size) {
+        if (message.team !== undefined && message.team !== member.team && message.team < (this.teams?.count ?? 2) && this.count(message.team) < (this.teams?.size ?? this.setup.size)) {
           member.team = message.team;
         }
         this.tellEveryone();
@@ -214,14 +231,15 @@ export class Room {
 
   /** Grows the teams when there are more people than places, and evens out a team that is too big. */
   private makeRoomForTeams(): void {
-    if (!findMode(this.setup.mode)?.teams) return;
-    this.setup.size = Math.max(this.setup.size, Math.ceil(this.members.length / 2));
-    for (const team of [0, 1]) {
-      while (this.count(team) > this.setup.size) {
-        const last = this.members.findLast((m) => m.team === team);
-        if (!last) break;
-        last.team = 1 - team;
-      }
+    if (findMode(this.setup.mode)?.teams) this.setup.size = Math.max(this.setup.size, Math.ceil(this.members.length / 2));
+    const { teams } = this;
+    if (!teams) return;
+    for (const member of this.members) {
+      // Whoever came first keeps their place.
+      const before = this.members.slice(0, this.members.indexOf(member)).filter((m) => m.team === member.team).length;
+      if (member.team < teams.count && before < teams.size) continue;
+      member.team = -1;
+      member.team = this.freeTeam();
     }
   }
 
@@ -250,12 +268,14 @@ export class Room {
         bot: true,
       });
     };
-    const { bots, size } = this.setup;
-    if (mode.teams) {
-      for (const team of [0, 1]) {
+    const { bots } = this.setup;
+    const { teams } = this;
+    const count = (team: number) => seats.filter((s) => s.team === team).length;
+    if (teams) {
+      for (let team = 0; team < teams.count; team++) {
         // Even with bots turned off, nobody plays against an empty team.
-        const wanted = bots === 'off' ? Math.max(1, seats.filter((s) => s.team === team).length) : size;
-        while (seats.filter((s) => s.team === team).length < wanted) addBot(team);
+        const wanted = bots !== 'off' ? teams.size : team < 2 ? Math.max(1, count(team)) : count(team);
+        while (count(team) < wanted) addBot(team);
       }
     } else {
       const wanted = bots === 'off' ? Math.max(2, seats.length) : Math.max(SOLO_PLAYERS, seats.length);

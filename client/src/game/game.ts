@@ -373,7 +373,7 @@ export class Game {
       const place = results.rows[results.you].place;
       this.hud.say(place === 1 ? t('You won!') : t('{place} place', { place: ordinal(place) }), { tone: place === 1 ? 'gold' : 'plain', seconds: Infinity });
     }
-    const happy = mine || (!this.mode.teams && results.rows[results.you].place <= 3);
+    const happy = mine || (!this.mode.teams && results.rows[results.you].place <= (this.mode.group ? 2 : 3));
     this.options.sound.play(happy ? 'win' : 'lose');
     if (happy) {
       for (const delay of [0, 500, 1000]) setTimeout(() => this.effects.confetti(this.me.x, this.me.y, 34), delay);
@@ -790,10 +790,14 @@ export class Game {
       this.controls.dropAim();
       this.stage.bump(0.8);
       this.options.sound.play('defeated');
-      if (this.mode.respawn === null) {
-        this.hud.say(t('{place} place', { place: ordinal(this.left + 1) }), { small: by ? t('{name} got you', { name: playerName(by.player) }) : t('The storm got you'), tone: 'bad', seconds: 2.6 });
-      }
-    } else if (event.by === this.match.you) {
+    }
+    // In a small team you are out when the last one is.
+    const mine = view.relation !== 'enemy';
+    if (mine && !this.me.alive && this.mode.respawn === null && !this.partner) {
+      this.hud.say(t('{place} place', { place: ordinal(this.left + 1) }), { small: by ? t('{name} got you', { name: playerName(by.player) }) : t('The storm got you'), tone: 'bad', seconds: 2.6 });
+    }
+    if (view === this.me) return;
+    if (event.by === this.match.you) {
       if (spot) this.plates.number(spot.x, spot.y, t('K.O.!'), 'super');
       this.stage.bump(0.3);
     }
@@ -884,6 +888,12 @@ export class Game {
     else if (move >= 0) me.heading = toRad(move);
   }
 
+  /** Somebody of your small team who is still in, so you will be back. */
+  private get partner(): FighterView | null {
+    if (!this.mode.group) return null;
+    return this.fighters.find((f) => f !== this.me && f.relation !== 'enemy' && f.alive) ?? null;
+  }
+
   private followWithCamera(dt: number): void {
     const { me } = this;
     if (me.alive) {
@@ -893,13 +903,16 @@ export class Game {
       this.stage.follow(me.x, me.y, dt);
       return;
     }
-    if (this.mode.respawn !== null) {
+    const { partner } = this;
+    if (this.mode.respawn !== null || partner) {
       const left = (this.self.returnsAt - this.clock.latest(this.now)) / TICK_RATE;
       const by = this.fighters[this.knockedBy]?.player;
-      this.hud.comeback(left > 0 && !this.results ? t('Back in {n}', { n: Math.ceil(left) }) : '', by ? t('{name} got you', { name: playerName(by) }) : '');
-      this.stage.follow(me.x, me.y, dt);
+      this.hud.comeback(left > 0 && !this.results ? t('Back in {n}', { n: Math.ceil(left) }) : '', by ? t('{name} got you', { name: playerName(by) }) : t('The storm got you'));
+      const near = partner && this.now - this.diedAt > 1.4 ? partner : me;
+      this.stage.follow(near.x, near.y, dt);
       return;
     }
+    this.hud.comeback('');
     // Out of the match: watch whoever is still in, starting with the one who got you.
     if (this.now - this.diedAt > 1.4 && !this.watching?.present) {
       const killer = this.fighters[this.knockedBy];

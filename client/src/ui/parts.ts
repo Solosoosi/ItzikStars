@@ -13,9 +13,9 @@ import { saved } from '../store.ts';
 import { THEMES } from '../view/themes.ts';
 import { el, icon, type IconName } from './dom.ts';
 
-export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'crown' };
+export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'crown', duos: 'pair', trios: 'trio' };
 /** Every mode has its own color, so you find it without reading. */
-export const MODE_COLORS: Record<ModeId, string> = { starGrab: '#9a45f5', football: '#22a455', knockout: '#f2612c', showdown: '#0f97ad' };
+export const MODE_COLORS: Record<ModeId, string> = { starGrab: '#9a45f5', football: '#22a455', knockout: '#f2612c', showdown: '#0f97ad', duos: '#e0408f', trios: '#3f63e0' };
 
 export const GEAR_ICONS: Record<GearId, IconName> = { shield: 'shield', healing: 'heart', damage: 'fist', reload: 'clock', super: 'bolt', grass: 'grass', eyes: 'eye', boots: 'boot' };
 
@@ -73,7 +73,7 @@ export function nameField(app: App): HTMLElement {
   return input;
 }
 
-/** The four game modes as small tiles. The chosen one shines. */
+/** All game modes as small tiles. The chosen one shines. */
 export function modeTiles(chosen: ModeId, pick: (mode: ModeId) => void, locked = false): HTMLElement {
   return el(
     'div',

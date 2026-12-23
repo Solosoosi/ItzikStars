@@ -75,7 +75,7 @@ export function readMessage(text: string): ClientMessage | null {
         ...(raw.name !== undefined && { name: cleanName(raw.name) }),
         ...(typeof raw.brawler === 'string' && findBrawler(raw.brawler) && { brawler: raw.brawler }),
         ...(raw.kit !== undefined && { kit: readKit(raw.kit) }),
-        ...(isInt(raw.team, 0, 1) && { team: raw.team }),
+        ...(isInt(raw.team, 0, 9) && { team: raw.team }),
       };
     case 'setup': {
       const setup = readSetup(raw.setup);

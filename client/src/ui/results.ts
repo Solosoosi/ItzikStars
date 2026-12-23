@@ -10,10 +10,11 @@ import { button, face } from './parts.ts';
 const short = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(n >= 9950 ? 0 : 1)}k` : String(n));
 
 function row(app: App, results: MatchResults, player: ResultRow, teams: boolean): HTMLElement {
+  const partner = !teams && player.id !== results.you && player.team === results.rows.find((r) => r.id === results.you)?.team;
   const star = player.id === results.best && teams;
   return el(
     'li',
-    { class: `score${player.id === results.you ? ' you' : ''}` },
+    { class: `score${player.id === results.you ? ' you' : partner ? ' partner' : ''}` },
     !teams && el('b', { class: 'place', text: player.place }),
     face(app, player.brawler),
     el('div', { class: 'who-is' }, nameOf(playerName(player)), star && el('small', { class: 'best' }, icon('star'), t('Star player'))),
@@ -33,7 +34,7 @@ export function resultsScreen(app: App): HTMLElement {
   const teams = findMode(results.mode)?.teams ?? true;
   const me = results.rows.find((r) => r.id === results.you) ?? results.rows[0];
   const byScore = [...results.rows].sort((a, b) =>
-    teams ? b.knockouts - a.knockouts || b.damage + b.healing - a.damage - a.healing : a.place - b.place,
+    teams ? b.knockouts - a.knockouts || b.damage + b.healing - a.damage - a.healing : a.place - b.place || b.knockouts - a.knockouts || b.damage - a.damage,
   );
   const won = teams ? results.winner === me.team : me.place === 1;
   const title = teams ? t(results.winner < 0 ? 'Draw!' : won ? 'Victory!' : 'Defeat') : won ? t('You won!') : t('{place} place', { place: ordinal(me.place) });

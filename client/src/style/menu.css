@@ -477,11 +477,12 @@ input::placeholder { color: #6d6585; }
 
 .modes {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 0.55rem;
 }
 
 .mode {
+  min-width: 0;
   --light: color-mix(in srgb, var(--mode) 78%, #fff);
   --body: var(--mode);
   --shade: color-mix(in srgb, var(--mode) 66%, #000);
@@ -490,8 +491,8 @@ input::placeholder { color: #6d6585; }
   place-items: center;
   gap: 0.15rem;
   min-height: 4.4rem;
-  padding: 0.45rem 0.2rem 0.55rem;
-  font-size: 0.88rem;
+  padding: 0.45rem 0.1rem 0.55rem;
+  font-size: 0.82rem;
   line-height: 1.08;
 }
 
@@ -859,6 +860,15 @@ input::placeholder { color: #6d6585; }
 
 .teams.single { grid-template-columns: 1fr; }
 
+/* Four small teams instead of two big ones. */
+.teams.small { gap: 0.45rem; }
+.teams.small .team { gap: 0.3rem; padding: 0.4rem; }
+.teams.small .team ul { gap: 0.25rem; }
+.teams.small .team h2 { font-size: 0.95rem; }
+.teams.small .seat { min-height: 2.25rem; padding-block: 0; }
+.teams.small .seat .face { width: 1.9rem; height: 1.9rem; }
+.teams.small .seat small { display: none; }
+
 .team {
   display: grid;
   align-content: start;
@@ -923,6 +933,8 @@ input::placeholder { color: #6d6585; }
   border-color: var(--sun);
   background: rgb(18 26 92 / 0.86);
 }
+
+.score.partner { border-color: #7fe0ff; }
 
 .seat.away { opacity: 0.6; }
 
@@ -1370,6 +1382,11 @@ input.code {
   .results .team ul { gap: 0.25rem; }
   .results .teams { gap: 0.4rem; }
   .teams.single .stat:last-child { display: none; }
+  .teams.small { gap: 0.35rem; }
+  .teams.small .team { gap: 0.2rem; padding: 0.3rem; }
+  .teams.small .team ul { gap: 0.2rem; }
+  .teams.small li:nth-last-child(n + 3):first-child, .teams.small li:nth-last-child(n + 3):first-child ~ li, .teams.small li:nth-last-child(n + 3):first-child ~ li .seat { min-height: 1.72rem; }
+  .teams.small li:nth-last-child(n + 3):first-child .face, .teams.small li:nth-last-child(n + 3):first-child ~ li .face { width: 1.4rem; height: 1.4rem; }
   .stepper { gap: 0.6rem; }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import { USUAL_KIT } from '../shared/kit.ts';
-import { ticks } from '../shared/config.ts';
+import { POWER_HP, ticks } from '../shared/config.ts';
 import { mapsFor } from '../shared/maps/index.ts';
 import { findMode, MODES } from '../shared/modes/index.ts';
 import type { ModeId } from '../shared/modes/types.ts';
@@ -9,13 +9,13 @@ import { Flag, type ServerMessage } from '../shared/protocol.ts';
 import { Match, type Seat } from '../shared/room/match.ts';
 import { Room } from '../shared/room/room.ts';
 
-function start(modeId: ModeId, players: number, bots = false): Match {
+function start(modeId: ModeId, players: number, teams = 2, bots = false): Match {
   const mode = findMode(modeId);
   if (!mode) throw new Error('no such mode');
   const seats: Seat[] = Array.from({ length: players }, (_, i) => ({
     name: `P${i}`,
     brawler: BRAWLERS[i % BRAWLERS.length].id,
-    team: i % 2,
+    team: i % teams,
     bot: bots,
   }));
   const match = new Match({ mode, map: mapsFor(modeId)[0], seats, level: 'normal', seed: 3 });
@@ -121,6 +121,57 @@ test('Last One Standing gives everyone a place', () => {
   expect(match.world.rules.result).toEqual({ winner: d.team, places: { 0: 2, 1: 3, 2: 4, 3: 1 } });
 });
 
+test('Duos: you come back while your partner is in, and the team shares one place', () => {
+  const match = start('duos', 6, 3);
+  const { world } = match;
+  const [a, b, c, a2, b2, c2] = world.fighters;
+  expect(Math.hypot(a.x - a2.x, a.y - a2.y), 'partners start next to each other').toBeLessThan(3);
+  expect(Math.hypot(a.x - b.x, a.y - b.y), 'teams start far apart').toBeGreaterThan(20);
+  a.power = 2;
+  a.maxHp += 2 * POWER_HP;
+  const { hp } = a.def;
+  world.hurt(a, 99999, b, false);
+  expect(match.isOut(a.id)).toBe(false);
+  expect(world.rules.state().score).toEqual([3, 3]);
+  pass(match, 15.2);
+  expect(a.alive).toBe(true);
+  expect(a.power).toBe(0);
+  expect(a.maxHp).toBe(hp);
+  a.immuneUntil = 0;
+  world.hurt(a, 99999, b, false);
+  world.hurt(a2, 99999, b, false);
+  expect(match.isOut(a.id)).toBe(true);
+  match.step();
+  expect(world.rules.state().score).toEqual([2, 3]);
+  world.hurt(b, 99999, c, false);
+  world.hurt(b2, 99999, c, false);
+  match.step();
+  expect(world.rules.result).toEqual({ winner: c.team, places: { [a.id]: 3, [a2.id]: 3, [b.id]: 2, [b2.id]: 2, [c.id]: 1, [c2.id]: 1 } });
+});
+
+test('small teams fill up one after the other, and nobody is left without a place', () => {
+  const inbox: ServerMessage[] = [];
+  const room = new Room({ code: '1', kind: 'friends', setup: { mode: 'trios' }, random: () => 0.4 });
+  for (let i = 0; i < 5; i++) room.join({ id: `p${i}`, name: `P${i}`, brawler: 'rotem', kit: USUAL_KIT, send: (m) => i === 0 && inbox.push(m) });
+  const teams = () => {
+    const last = inbox.findLast((m) => m.t === 'room');
+    return last?.t === 'room' ? last.room.members.map((m) => m.team) : [];
+  };
+  expect(teams()).toEqual([0, 0, 0, 1, 1]);
+  room.handle('p4', { t: 'me', team: 3 });
+  expect(teams()).toEqual([0, 0, 0, 1, 3]);
+  room.handle('p0', { t: 'setup', setup: { mode: 'duos' } });
+  expect(teams()).toEqual([0, 0, 1, 1, 3]);
+  room.handle('p0', { t: 'setup', setup: { mode: 'starGrab' } });
+  expect(teams().filter((team) => team > 1)).toEqual([]);
+  room.handle('p0', { t: 'setup', setup: { mode: 'trios' } });
+  room.handle('p0', { t: 'start' });
+  const match = inbox.findLast((m) => m.t === 'match');
+  const players = match?.t === 'match' ? match.match.players : [];
+  expect(players).toHaveLength(12);
+  for (const team of [0, 1, 2, 3]) expect(players.filter((p) => p.team === team)).toHaveLength(3);
+});
+
 describe('snapshots', () => {
   test('leave out enemies who hide in a bush', () => {
     const match = start('starGrab', 2);
@@ -165,11 +216,11 @@ describe('snapshots', () => {
 test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.name, mode, map] as const)))(
   'computer players can finish %s on %s',
   (_mode, _map, mode, map) => {
-    const count = mode.teams ? 6 : 8;
+    const count = mode.teams ? 6 : mode.group ? mode.group.size * mode.group.teams : 8;
     const seats: Seat[] = Array.from({ length: count }, (_, i) => ({
       name: `Bot ${i}`,
       brawler: BRAWLERS[(i * 3) % BRAWLERS.length].id,
-      team: i % 2,
+      team: i % (mode.group?.teams ?? 2),
       bot: true,
     }));
     const match = new Match({ mode, map, seats, level: 'normal', seed: 42 });

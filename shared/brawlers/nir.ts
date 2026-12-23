@@ -27,7 +27,7 @@ export const nir: BrawlerDef = {
     kind: 'summon',
     name: 'Two Eindorniks!',
     description: 'Two loyal Eindorniks climb out of the ground, run after enemies and throw jelly.',
-    charge: 9700,
+    charge: 9000,
     range: 4,
     hp: 2100,
     seconds: 20,

@@ -41,7 +41,7 @@ You only draw a part. The game makes the rest, so that both sides are fair:
 - `mirror: 'quarter'`: draw the upper left quarter. The game copies it to all four corners.
 - `mirror: 'none'`: draw everything yourself.
 
-The modes are called `starGrab`, `football`, `knockout` (Team Fight) and `showdown` (Last One Standing).
+The modes are called `starGrab`, `football`, `knockout` (Team Fight), `showdown` (Last One Standing), `duos` and `trios` (the same in small teams, on the same maps).
 
 GitHub checks every map, too: all rows are equally long, everybody can walk everywhere, and nobody starts inside a wall.
 

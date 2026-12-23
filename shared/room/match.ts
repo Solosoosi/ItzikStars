@@ -67,7 +67,7 @@ export class Match {
       const def = findBrawler(seat.brawler);
       if (!def) throw new Error(`Unknown brawler "${seat.brawler}"`);
       // Without teams everyone is their own team.
-      return createFighter(id, seat.name, def, options.mode.teams ? seat.team : id, seat.bot, seat.kit);
+      return createFighter(id, seat.name, def, options.mode.teams || options.mode.group ? seat.team : id, seat.bot, seat.kit);
     });
     this.world = new World(options.map, options.mode, fighters, options.seed);
     this.world.frozenUntil = ticks(INTRO_SECONDS);
@@ -88,7 +88,8 @@ export class Match {
 
   /** Knocked out in a mode where nobody comes back. */
   isOut(id: number): boolean {
-    return this.world.mode.respawn === null && !this.world.fighters[id].alive;
+    const { alive, respawnAt } = this.world.fighters[id];
+    return this.world.mode.respawn === null && !alive && respawnAt < 0;
   }
 
   /** Queues what a player pressed. Called whenever their messages arrive. */

@@ -153,6 +153,8 @@ export class World {
   version = { structures: 1, pools: 1, pickups: 1 };
 
   private readonly soloSpots: Point[];
+  /** One corner of the map for every small team. */
+  private readonly corners: Point[];
   private bullets: FlyingBullet[] = [];
   private lobs: Lob[] = [];
   private scheduled: Scheduled[] = [];
@@ -165,6 +167,7 @@ export class World {
     this.fighters = fighters;
     this.random = createRandom(seed);
     this.soloSpots = spreadOut(map.soloSpawns, fighters.length);
+    this.corners = cornersOf(map, new Set(fighters.map((f) => f.team)).size, this.random);
     for (const f of fighters) this.spawn(f, true);
     this.rules = mode.create(this);
   }
@@ -483,6 +486,20 @@ export class World {
       const index = Math.floor((spots.length - 1) / 2) + offset;
       spot = spots[((index % spots.length) + spots.length) % spots.length];
       f.facing = f.team === 0 ? 270 : 90;
+    } else if (this.mode.group) {
+      const team = this.fighters.filter((other) => other.team === f.team);
+      const partner = team.find((other) => other !== f && other.alive);
+      if (first || !partner) {
+        const teams = [...new Set(this.fighters.map((other) => other.team))].sort((a, b) => a - b);
+        const corner = this.corners[teams.indexOf(f.team) % this.corners.length];
+        // Next to each other, on the way to the middle.
+        const place = team.indexOf(f);
+        spot = {
+          x: corner.x + (place === 1 ? 1.5 * Math.sign(center.x - corner.x) : 0),
+          y: corner.y + (place === 2 ? 1.5 * Math.sign(center.y - corner.y) : 0),
+        };
+      } else spot = { x: partner.x + (partner.x < center.x ? 1 : -1), y: partner.y };
+      f.facing = Math.round(headingTo(spot.x, spot.y, center.x, center.y));
     } else {
       spot = this.soloSpots[f.id % this.soloSpots.length];
       f.facing = Math.round(headingTo(spot.x, spot.y, center.x, center.y));
@@ -496,6 +513,9 @@ export class World {
     f.dance = null;
     f.doubleUntil = 0;
     f.respawnAt = -1;
+    // The power cubes stayed where they fell.
+    f.maxHp -= f.power * POWER_HP;
+    f.power = 0;
     f.hp = f.maxHp;
     f.shield = f.maxShield;
     f.nextDodge = 0;
@@ -707,7 +727,14 @@ export class World {
     target.burn = target.slow = target.haste = target.guard = target.pump = null;
     target.stunUntil = 0;
     target.revealedUntil = 0;
-    if (this.mode.respawn !== null) target.respawnAt = this.tick + ticks(this.mode.respawn);
+    const { respawn, group } = this.mode;
+    if (respawn !== null) target.respawnAt = this.tick + ticks(respawn);
+    else if (group) {
+      const team = this.fighters.filter((f) => f.team === target.team);
+      if (team.some((f) => f.alive)) target.respawnAt = this.tick + ticks(group.back);
+      // Nobody is left to wait for them.
+      else for (const f of team) f.respawnAt = -1;
+    }
     this.events.push({ t: 'ko', id: target.id, by: by?.id ?? -1 });
     this.rules.onKnockout?.(target, by);
   }
@@ -1093,6 +1120,13 @@ function spreadOut(spots: Point[], count: number): Point[] {
     picked.push(spots.reduce((best, spot) => (room(spot) > room(best) ? spot : best)));
   }
   return picked;
+}
+
+/** A corner for every small team, a different one in every match. */
+function cornersOf({ soloSpawns }: GameMap, count: number, random: () => number): Point[] {
+  const corners = spreadOut(soloSpawns, count);
+  const turn = Math.floor(random() * corners.length);
+  return corners.map((_, i) => corners[(i + turn) % corners.length]);
 }
 
 /** Tiles per second with `left` tiles to go. Clouds run out of breath. Shared with the player's screen. */

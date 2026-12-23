@@ -59,14 +59,15 @@ function play({ from, rounds, seed }: Job): Tally {
     // Everybody is dealt out like cards, so all of them play equally often.
     let deck = shuffled(BRAWLERS, random);
     for (const mode of MODES) {
-      const seats = mode.teams ? 6 : 8;
+      const { group } = mode;
+      const seats = mode.teams ? 6 : group ? group.size * group.teams : 8;
       if (deck.length < seats) deck = [...deck, ...shuffled(BRAWLERS.filter((b) => !deck.includes(b)), random)];
       const cast = deck.splice(0, seats).map((b) => ({ def: b, kit: randomKit(random) }));
       const maps = mapsFor(mode.id);
       const match = new Match({
         mode,
         map: maps[Math.floor(random() * maps.length)],
-        seats: cast.map(({ def, kit }, i) => ({ name: def.id, brawler: def.id, kit, team: i % 2, bot: true })),
+        seats: cast.map(({ def, kit }, i) => ({ name: def.id, brawler: def.id, kit, team: i % (group?.teams ?? 2), bot: true })),
         level: round % 2 ? 'hard' : 'normal',
         seed: Math.floor(random() * 1e9),
       });
@@ -74,7 +75,7 @@ function play({ from, rounds, seed }: Job): Tally {
       const { result } = match.world.rules;
       match.world.fighters.forEach((f, i) => {
         const { def, kit } = cast[i];
-        const won = mode.teams ? (!result || result.winner === -1 ? 0.5 : Number(result.winner === f.team)) : Number((result?.places?.[f.id] ?? seats) <= seats / 2);
+        const won = mode.teams ? (!result || result.winner === -1 ? 0.5 : Number(result.winner === f.team)) : Number((result?.places?.[f.id] ?? seats) <= (group?.teams ?? seats) / 2);
         for (const key of [def.id, `${def.id}:${mode.id}`, `${def.id}:star${kit.star}`, ...kit.gears]) {
           const count = (tally[key] ??= { plays: 0, wins: 0, damage: 0, knockouts: 0, defeats: 0 });
           count.plays++;

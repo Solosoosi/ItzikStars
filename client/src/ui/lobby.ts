@@ -40,14 +40,26 @@ function teams(app: App, room: RoomView): HTMLElement {
   const { setup, members } = room;
   const me = members.find((m) => m.id === room.you);
   const bots = setup.bots !== 'off';
+  const group = findMode(setup.mode)?.group;
+  const size = group?.size ?? setup.size;
   // Your own team is always the blue one, like in the match.
   const mine = me?.team ?? 0;
   const list = (team: number) => {
     const seats = members.filter((m) => m.team === team).map((m) => person(app, room, m));
-    if (team !== mine && seats.length < setup.size && !room.playing) seats.push(switchSeat(app, team));
-    while (seats.length < setup.size) seats.push(emptySeat(bots));
+    if (team !== mine && seats.length < size && !room.playing && room.kind !== 'solo') seats.push(switchSeat(app, team));
+    while (seats.length < size) seats.push(emptySeat(bots));
     return el('ul', {}, ...seats);
   };
+  if (group) {
+    const count = Math.max(group.teams, ...members.map((m) => m.team + 1));
+    const others = Array.from({ length: count }, (_, team) => team).filter((team) => team !== mine);
+    return el(
+      'section',
+      { class: 'teams small', attrs: { 'data-keep': 'teams' } },
+      el('div', { class: 'team mine' }, el('h2', { text: t('Your team') }), list(mine)),
+      ...others.map((team, i) => el('div', { class: 'team theirs' }, el('h2', { text: t('Team {n}', { n: i + 2 }) }), list(team))),
+    );
+  }
   return el(
     'section',
     { class: 'teams', attrs: { 'data-keep': 'teams' } },
@@ -122,6 +134,7 @@ export function lobbyScreen(app: App): HTMLElement {
   const host = room.members.find((m) => m.id === room.host);
   const mine = room.you === room.host;
   const friends = room.kind === 'friends';
+  const mode = findMode(room.setup.mode);
   const note = room.playing ? t('A match is running. You are in the next one!') : t('{name} starts the match', { name: host?.name ?? t('Player') });
   return el(
     'main',
@@ -135,7 +148,7 @@ export function lobbyScreen(app: App): HTMLElement {
         : el('h1', { class: 'inked', text: t('Against bots') }),
       friends && button(t('Invite'), { icon: 'share', look: 'green', tap: () => app.invite() }),
     ),
-    findMode(room.setup.mode)?.teams ? teams(app, room) : everyone(app, room),
+    mode?.teams || mode?.group ? teams(app, room) : everyone(app, room),
     rules(app, room),
     el(
       'footer',

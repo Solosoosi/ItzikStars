@@ -2,13 +2,13 @@ import type { Fighter, Fire } from '../sim/fighter.ts';
 import type { Point } from '../maps/types.ts';
 import type { World } from '../sim/world.ts';
 
-export type ModeId = 'starGrab' | 'football' | 'knockout' | 'showdown';
+export type ModeId = 'starGrab' | 'football' | 'knockout' | 'showdown' | 'duos' | 'trios';
 
 /** What the scoreboard at the top of the screen shows. Sent to players when it changes. */
 export interface ModeState {
   /** Seconds left, or -1 when there is no clock. */
   time: number;
-  /** Points of [blue, red]. In a match without teams: [players still in, players at the start]. */
+  /** Points of [blue, red]. In a match without two sides: [players or small teams still in, how many there were at the start]. */
   score: [number, number];
   /** The score that wins, for the scoreboard. */
   target?: number;
@@ -71,6 +71,11 @@ export interface ModeDef {
   hebrew: { name: string; goal: string };
   /** Two teams, or everyone for themselves. */
   teams: boolean;
+  /**
+   * Many small teams instead of everyone for themselves: how many play in each, how many teams there
+   * are, and after how many seconds you are `back` while somebody of your team is still in.
+   */
+  group?: { size: number; teams: number; back: number };
   /** Seconds until a knocked out player is back. `null` means they are out. */
   respawn: number | null;
   create(world: World): ModeRules;
