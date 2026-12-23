@@ -9,6 +9,7 @@ import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
+import { DRINKING } from '../view/character.ts';
 import { flyingThing } from '../view/flying.ts';
 import { FAR } from '../view/sculpt.ts';
 import { type Particles, Shape } from '../view/particles.ts';
@@ -48,6 +49,8 @@ export const HAND = 0.55;
 const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly']);
+/** These always show their face. */
+const FACING = new Set(['sunshine']);
 
 /** What a brawler shoots or throws with their attack (0), super (1) or helper (2). */
 export function bulletOf(def: BrawlerDef, src: Source): Bullet | null {
@@ -69,7 +72,7 @@ export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
 const growth = ({ spec, left }: FlyingBullet): number => (spec.farDamage ? 1.3 - 0.6 * (left / spec.range) : 1);
 
 /** Finds the hands of somebody, or null when they had to let go. */
-type Hands = () => { x: number; y: number; z: number } | null;
+type Hands = () => { x: number; y: number; z: number; heading: number } | null;
 
 export class Flights {
   private readonly grid: Grid;
@@ -77,8 +80,10 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number; drink?: boolean }[] = [];
   private readonly batches = new Map<string, Batch>();
+  /** 1, or -1 when the camera looks from the other end of the map. */
+  side = 1;
 
   constructor(grid: Grid, layer: Group, particles: Particles) {
     this.grid = grid;
@@ -93,6 +98,7 @@ export class Flights {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if ('look' in flies) this.batchFor(flies.look);
         if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
+        if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
       }
     }
   }
@@ -130,6 +136,7 @@ export class Flights {
   /** Something that is in the hands only for this ability: shaken before it flies, or to shoot with. */
   hold(ability: Ability, hands: Hands, heading: number): void {
     if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0 });
+    if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, drink: true });
     if (ability.kind === 'shoot' && ability.holds) {
       const delay = ability.burstDelay ?? 0.1;
       this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * delay + 0.25, shots: delay });
@@ -174,6 +181,11 @@ export class Flights {
         const kick = held.left > 0.25 ? Math.exp(-since * 16) : 0;
         const [dx, dy] = [Math.cos(held.heading) * (0.2 - kick * 0.1), Math.sin(held.heading) * (0.2 - kick * 0.1)];
         this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.27, heading: held.heading, roll: -kick * 0.6 });
+      }
+      else if (spot && held.drink) {
+        // Upside down, with the top at the mouth.
+        const [dx, dy] = [Math.cos(spot.heading) * 0.1, Math.sin(spot.heading) * 0.1];
+        this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.16, heading: spot.heading + Math.PI, roll: 0.45 + Math.sin(held.left * 16) * 0.06 });
       }
       // Standing up, with the top above the hands.
       else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
@@ -227,9 +239,11 @@ export class Flights {
     const heading = Math.atan2(b.dy, b.dx);
     // It grows out of the muzzle instead of popping up.
     const scale = size * Math.min(1, 0.45 + b.age * 9);
-    const roll = SPINNING.has(spec.look.shape) ? b.age * 14 : 0;
-    const tilt = WOBBLING.has(spec.look.shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    this.batchFor(spec.look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading, roll, tilt });
+    const facing = FACING.has(spec.look.shape);
+    // The camera looks down at it, so it looks up a little.
+    const roll = facing ? -0.75 : SPINNING.has(spec.look.shape) ? b.age * 14 : 0;
+    const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(spec.look.shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
+    this.batchFor(spec.look).put({ x: b.x, y: b.y, z: HAND + (friend ? size * 0.5 : 0), size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
     const length = Math.min(b.age * spec.speed, 0.5 + spec.speed * 0.085);
     this.particles.draw({
       shape: Shape.Trail,

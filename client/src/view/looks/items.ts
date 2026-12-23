@@ -341,6 +341,31 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       // Foam that comes out of the top and runs down the side.
       for (const [x, y, z, size] of [[0, 0, 1.72, 0.34], [0.22, 0.12, 1.6, 0.22], [-0.2, 0.16, 1.58, 0.2], [0.08, 0.27, 1.34, 0.15], [-0.1, -0.2, 1.62, 0.2]]) put(ball(size, 10), '#fffaf0', { at: [x, y, z], line: 0.6 });
       break;
+    case 'sunshine':
+      // The smile looks along +z.
+      put(ball(0.72, 18), color, { size: [1, 1, 0.62], shine: 0.35 });
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * 360;
+        put(cone(0.2, 0.42, 8), '#ff9a1f', { at: [Math.sin((a * Math.PI) / 180) * 0.95, Math.cos((a * Math.PI) / 180) * 0.95, -0.04], turn: [0, 0, -a], line: 0.6 });
+      }
+      for (const side of [-1, 1]) {
+        put(ball(0.11, 10), '#3a2415', { at: [side * 0.25, 0.17, 0.41], size: [1, 1.45, 0.6], line: 0 });
+        put(ball(0.12, 10), '#ff8f5a', { at: [side * 0.45, -0.08, 0.36], size: [1, 0.7, 0.5], line: 0 });
+      }
+      put(ring(0.27, 0.05, 160, 16), '#3a2415', { at: [0, -0.07, 0.42], turn: [0, 0, 190], line: 0 });
+      break;
+    case 'water':
+      put(tube(0.62, 0.62, 1.9, 18), color, { at: [0, 0, -0.2], turn: [90, 0, 0], shine: 1 });
+      put(ball(0.62, 14), color, { at: [0, 0, 0.75], size: [1, 1, 0.55], shine: 1 });
+      put(tube(0.24, 0.3, 0.6, 14), color, { at: [0, 0, 1.25], turn: [90, 0, 0], shine: 1 });
+      put(tube(0.29, 0.29, 0.14, 14), '#ffffff', { at: [0, 0, 1.52], turn: [90, 0, 0] });
+      // The label: a big blue drop, all the way around.
+      put(tube(0.65, 0.65, 0.95, 18), '#ffffff', { at: [0, 0, -0.25], turn: [90, 0, 0] });
+      for (const side of [-1, 1]) {
+        put(ball(0.25, 12), '#2f8fe8', { at: [0, side * 0.6, -0.38], size: [1, 0.4, 1], line: 0 });
+        put(cone(0.22, 0.42, 12), '#2f8fe8', { at: [0, side * 0.6, -0.08], turn: [90, 0, 0], size: [1, 1, 0.4], line: 0 });
+      }
+      break;
     case 'pistol':
       put(block(0.42, 0.5, 1.9, 0.14), color, { at: [0, 0.35, 0.35] });
       put(block(0.34, 0.16, 1.5, 0.06), lighter(color, 0.22), { at: [0, 0.6, 0.35] });

@@ -68,6 +68,7 @@ export class FighterView {
   private time = Math.random() * 10;
   private nextDust = 0;
   private nextFlame = 0;
+  private nextSpark = 0;
 
   constructor(options: {
     player: PlayerView;
@@ -131,10 +132,10 @@ export class FighterView {
   }
 
   /** Where the hands are, or null when they cannot hold anything. */
-  hands(): { x: number; y: number; z: number } | null {
+  hands(): { x: number; y: number; z: number; heading: number } | null {
     if (!this.present || this.has(Flag.Stunned)) return null;
     const { x, y, z } = this.character.hands();
-    return { x, y: z, z: y };
+    return { x, y: z, z: y, heading: this.heading };
   }
 
   jump(steps: number, tiles: number, how?: DashAbility): void {
@@ -222,6 +223,15 @@ export class FighterView {
       particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 + lift, size: 1.02, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {
       particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 + lift, size: 1.04, color: '#ffc93c', alpha: 0.95 * fade });
+    }
+    if (this.has(Flag.Pumped)) {
+      // Sparks fly up around them for as long as it lasts.
+      const pulse = Math.sin(this.time * 10);
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.027, size: 1.1 + pulse * 0.1, color: '#c06bff', alpha: 0.95 * fade });
+      if (this.time > this.nextSpark) {
+        this.nextSpark = this.time + 0.09;
+        this.effects.spark(x, y, floor);
+      }
     }
     if (this.has(Flag.Stunned)) {
       for (const offset of [0, 2.1, 4.2]) {

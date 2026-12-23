@@ -56,8 +56,12 @@ export type ProjectileShape =
   | 'boulder'
   /** A brown bottle full of foam. */
   | 'rootbeer'
+  /** A small sun with a big smile. */
+  | 'sunshine'
   /** Not for flying, but for `holds`. */
   | 'pistol'
+  /** A bottle of water, for `drinks`. */
+  | 'water'
   /** Another brawler, head first! `friend` says who. */
   | 'friend';
 
@@ -205,6 +209,10 @@ export interface BuffAbility extends AbilityText {
   shield?: { percent: number; seconds: number };
   /** Walk faster. `percent: 30` means 30% faster. */
   speed?: { percent: number; seconds: number };
+  /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. */
+  pump?: { damage: number; rate: number; seconds: number };
+  /** What they drink while doing it. */
+  drinks?: ProjectileLook;
   /** Rides a scooter as long as `speed` lasts, and runs over everybody in the way. */
   ride?: { damage: number; effects?: HitEffects };
   color: Color;

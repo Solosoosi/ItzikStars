@@ -111,7 +111,7 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'dash') return ability.jump ? 'raise' : ability.kick ? 'kick' : 'dash';
@@ -119,8 +119,11 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'throw') return 'throw';
   // Without a gun, lasers come out of the muscles.
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
-  return 'raise';
+  return ability.kind === 'buff' && ability.drinks ? 'drink' : 'raise';
 };
+
+/** Seconds to drink a whole bottle. */
+export const DRINKING = 0.8;
 
 /** How high the feet are on a scooter. */
 const DECK = 0.13;
@@ -381,7 +384,7 @@ export class Character {
           : ability.kind === 'dash'
             ? ability.range / ability.speed
             : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4 }[this.move];
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.moveLength = max(shortest, seconds) + this.shaking;
     this.bounce.kick(this.big ? 5 : 2.2);
@@ -696,6 +699,16 @@ export class Character {
         hips.rotation.set(0, 0, 0);
         chest.rotation.set(0.24 * this.flat, 0, 0);
         bones[Bone.Head].rotation.set(0.62 * this.flat, 0, 0);
+        return 0;
+      }
+      case 'drink': {
+        // Head back, both hands on the bottle, and all of it at once.
+        const up = snap(MathUtils.clamp(age / 0.14, 0, 1)) * out;
+        const gulp = sin(age * 16) * 0.012 * up;
+        right.blend(up, -0.08, c * 1.18 + gulp, 0.4, -1.2, 0.2);
+        left.blend(up, 0.08, c * 1.22 + gulp, 0.42, -1.2, -0.2);
+        this.bones[Bone.Head].rotation.x -= 0.3 * up;
+        chest.rotation.x -= 0.16 * up;
         return 0;
       }
       case 'flex': {

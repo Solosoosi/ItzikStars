@@ -183,6 +183,22 @@ export class Effects {
     });
   }
 
+  /** A small light that rises around somebody very strong. */
+  spark(x: number, y: number, floor = 0): void {
+    const turn = Math.random() * Math.PI * 2;
+    this.particles.emit({
+      shape: Shape.Twinkle,
+      x: x + Math.cos(turn) * 0.45,
+      y: y + Math.sin(turn) * 0.32,
+      z: floor + between(0.1, 0.5),
+      size: between(0.12, 0.2),
+      grow: 0.02,
+      color: any(['#c06bff', '#ffd23f', '#ffffff']),
+      life: between(0.35, 0.6),
+      dz: between(1.6, 2.6),
+    });
+  }
+
   flame(x: number, y: number): void {
     this.particles.emit({
       shape: Shape.Puff,

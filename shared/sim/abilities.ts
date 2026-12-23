@@ -126,6 +126,9 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Sl
         if (ability.shield) {
           mate.guard = { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) };
         }
+        if (ability.pump) {
+          mate.pump = { damage: ability.pump.damage / 100, rate: ability.pump.rate / 100, until: tick + ticks(ability.pump.seconds) };
+        }
         if (ability.speed) {
           mate.haste = { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) };
         }

@@ -94,6 +94,8 @@ export interface Fighter {
   slow: { share: number; until: number } | null;
   haste: { share: number; until: number } | null;
   guard: { share: number; until: number } | null;
+  /** Hits harder and attacks faster. Both are shares: 0.3 is 30% more. */
+  pump: { damage: number; rate: number; until: number } | null;
   burn: { perHit: number; next: number; hits: number; by: Fighter | null } | null;
   /** Walks on top of walls until then. */
   climbUntil: number;
@@ -137,6 +139,7 @@ export function createFighter(id: number, name: string, def: BrawlerDef, team: n
     slow: null,
     haste: null,
     guard: null,
+    pump: null,
     burn: null,
     climbUntil: 0,
     ride: null,

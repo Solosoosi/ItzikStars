@@ -419,3 +419,26 @@ test('a scooter runs over enemies, but not again right away', () => {
   run(world, 1);
   expect(me.ride).toBeNull();
 });
+
+test('a pumped brawler hits harder, attacks faster, and stops being pumped', () => {
+  const special = { kind: 'buff', name: 'Pump', description: '', charge: 1000, pump: { damage: 50, rate: 100, seconds: 3 }, color: '#ffffff' } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  const wait = (): number => {
+    me.ammo = 0;
+    let steps = 0;
+    for (; me.ammo < 1; steps++) run(world, 1 / 30);
+    return steps;
+  };
+  const slow = wait();
+  me.charge = 1;
+  world.command(me, superAttack(0));
+  run(world, 1 / 30);
+  expect(wait()).toBeCloseTo(slow / 2, -0.5);
+  const full = foe.hp;
+  world.strike(me, 0, foe, 100, undefined, 1, 0);
+  expect(full - foe.hp).toBe(150);
+  run(world, 3);
+  const later = foe.hp;
+  world.strike(me, 0, foe, 100, undefined, 1, 0);
+  expect(later - foe.hp).toBe(100);
+});

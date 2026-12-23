@@ -232,10 +232,20 @@ export class World {
     const ability = fire.slot === 0 ? f.def.attack : f.def.super;
     if (fire.slot === 0) f.ammo -= 1;
     else f.charge = 0;
-    this.markAttack(f, angle, ability.cooldown ?? DEFAULT_COOLDOWN);
+    this.markAttack(f, angle, (ability.cooldown ?? DEFAULT_COOLDOWN) / this.rate(f));
     this.events.push({ t: 'fire', id: f.id, slot: fire.slot, a: Math.round(angle) });
     castAbility(this, f, ability, fire.slot, angle, Math.max(0, fire.distance));
     return true;
+  }
+
+  /** How fast somebody attacks and reloads. 1 is normal. */
+  private rate(f: Fighter): number {
+    return f.pump && f.pump.until > this.tick ? 1 + f.pump.rate : 1;
+  }
+
+  /** How hard somebody hits. 1 is normal. */
+  private strength(f: Fighter): number {
+    return (1 + f.power * POWER_DAMAGE) * (f.pump && f.pump.until > this.tick ? 1 + f.pump.damage : 1);
   }
 
   private markAttack(f: Fighter, angle: number, cooldown: number): void {
@@ -273,7 +283,7 @@ export class World {
       if (queued.until < tick) f.queued = null;
       else if (this.fire(f, queued)) f.queued = null;
     }
-    if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + DT / f.def.reload);
+    if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f)) / f.def.reload);
     if (f.climbUntil && !isClimbing(f, tick) && !f.motion) this.climbDown(f);
     if (f.motion) this.stepMotion(f);
     if (f.ride) this.stepRide(f, f.ride);
@@ -461,7 +471,7 @@ export class World {
     dy: number,
   ): void {
     const wasImmune = target.kind === 'fighter' && target.immuneUntil > this.tick;
-    const dealt = this.hurt(target, damage * (1 + by.power * POWER_DAMAGE), by, src === 0);
+    const dealt = this.hurt(target, damage * this.strength(by), by, src === 0);
     if (!effects || wasImmune) return;
     if (effects.lifesteal) this.heal(by, dealt * effects.lifesteal, by);
     if (target.kind !== 'fighter' || !target.alive) return;
@@ -555,7 +565,7 @@ export class World {
     if (by) by.stats.knockouts++;
     target.motion = null;
     target.queued = null;
-    target.burn = target.slow = target.haste = target.guard = null;
+    target.burn = target.slow = target.haste = target.guard = target.pump = null;
     target.stunUntil = 0;
     target.revealedUntil = 0;
     if (this.mode.respawn !== null) target.respawnAt = this.tick + ticks(this.mode.respawn);
@@ -713,7 +723,7 @@ export class World {
           continue;
         }
         if (spec.slow) f.slow = { share: spec.slow.percent / 100, until: this.tick + ticks(spec.slow.seconds) };
-        if (spec.damage) this.hurt(f, spec.damage * share * (1 + owner.power * POWER_DAMAGE), owner, pool.src === 0);
+        if (spec.damage) this.hurt(f, spec.damage * share * this.strength(owner), owner, pool.src === 0);
       }
     }
     if (this.pools.some((p) => p.until <= this.tick)) {

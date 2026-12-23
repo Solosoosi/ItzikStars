@@ -152,6 +152,7 @@ export class Game {
     this.stage.add(this.arena.root, this.models, this.particles.mesh);
     this.plates = new Plates(this.stage);
     this.flights = new Flights(this.arena.grid, this.models, this.particles);
+    this.flights.side = this.stage.side;
     this.aimView = new AimView(this.arena.grid, this.particles);
     this.stage.add(this.aimView.mesh);
     this.self = new Self(this.arena.grid);
@@ -415,7 +416,8 @@ export class Game {
     const ability = this.abilityOf(slot);
     const loaded = slot === 1 ? this.self.charge >= 1 : this.self.ammo >= 1;
     if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
-    this.nextShot = this.now + (ability.cooldown ?? 0.45);
+    const pump = this.me.has(Flag.Pumped) && this.me.def.super.kind === 'buff' ? this.me.def.super.pump : undefined;
+    this.nextShot = this.now + (ability.cooldown ?? 0.45) / (1 + (pump?.rate ?? 0) / 100);
     this.early[slot] = this.now;
     this.look = { degrees: angle, until: this.now + looksFor(ability) };
     this.me.act(ability);
@@ -625,6 +627,9 @@ export class Game {
     const atMe = event.id === this.match.you;
     const view = this.fighters[event.id];
     if (view) view.character.hurt();
+    // Nobody can stay angry after that.
+    const by = this.fighters[event.by];
+    if (view?.present && by && bulletOf(by.def, 0)?.look.shape === 'sunshine') view.plate.say('😄');
     else {
       const thing = this.things.get(event.id);
       if (thing) thing.hurt = 1;

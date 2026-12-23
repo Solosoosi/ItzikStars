@@ -97,6 +97,8 @@ export const Flag = {
   Climbing: 1024,
   /** On a scooter. */
   Riding: 2048,
+  /** Hits harder and attacks faster. */
+  Pumped: 4096,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
