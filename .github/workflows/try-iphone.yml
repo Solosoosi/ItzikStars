@@ -1,0 +1,50 @@
+# Opens the website in Safari on a simulated iPhone, plays a little and takes pictures.
+# The pictures are at the bottom of the page of each run, under "Artifacts".
+name: Try the website on an iPhone
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - client/**
+      - tools/try-iphone.ts
+      - .github/workflows/try-iphone.yml
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Simulated iPhone
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start a simulated iPhone
+        run: |
+          sudo safaridriver --enable
+          phone=$(xcrun simctl list devices available | grep -E '^ +iPhone [0-9]+ \(' | tail -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          xcrun simctl list devices available | grep "$phone"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+          open -a Simulator || true
+          xcrun simctl bootstatus "$phone"
+      - name: Play
+        run: node tools/try-iphone.ts pictures
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          for file in pictures/*.png; do
+            [ -f "$file" ] || continue
+            sips -Z 900 -s format jpeg -s formatOptions 50 "$file" --out small.jpg > /dev/null
+            echo "PICTURE $(basename "$file" .png) $(base64 -i small.jpg | tr -d '\n')"
+          done
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: pictures
+          path: pictures

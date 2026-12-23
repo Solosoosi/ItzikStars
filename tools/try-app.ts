@@ -106,7 +106,7 @@ try {
   check('it remembers things', (await ask<string>('ItzikApp.load()')).includes('token'));
   check('the phone draws WebGL', await ask<boolean>("document.querySelector('#view').getContext('webgl2') !== null"));
 
-  await tap('.home .btn', 'Against bots');
+  await tap('.launch .btn', 'Against bots');
   check('a match against bots starts', await until("document.querySelector('.match')", 20));
   await pause(5);
   // Walk with the left thumb, then attack with the right one.
@@ -130,7 +130,7 @@ try {
   check('it is still there afterwards', await until("document.querySelector('.home')", 10));
 
   // ------------------------------------------------------------- typing
-  await tap('.home .your-name');
+  await tap('.player .your-name');
   await pause(2);
   picture('4-typing');
   adb('shell', 'input', 'text', 'Dana');
@@ -145,7 +145,7 @@ try {
   check('the app opens the website', await until(`location.href.startsWith('${SITE}') && document.body.dataset.ready`, 60));
   await pause(1);
   check('the website knows the name too', (await ask<string>("document.querySelector('.your-name').value")) === 'Dana');
-  await tap('.home .btn', 'Play with friends');
+  await tap('.ways .btn', 'Play with friends');
   await pause(1);
   await tap('.window .btn', 'Make a room');
   check('a room opens', await until("document.querySelector('.lobby')", 15), await ask("document.querySelector('.room-code')?.textContent"));

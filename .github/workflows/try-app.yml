@@ -6,7 +6,7 @@ on:
   push:
     paths:
       - android/**
-      - client/src/phone.ts
+      - client/src/**
       - tools/try-app.ts
       - .github/workflows/try-app.yml
 permissions:
@@ -34,17 +34,37 @@ jobs:
         working-directory: android
       - name: Start a simulated phone
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          # Without this the tool that makes the phone and the one that starts it use different folders.
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-35;google_apis;x86_64"
           yes | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics \
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
-          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done'
+          emulator=$!
+          adb="$ANDROID_HOME/platform-tools/adb"
+          for i in $(seq 180); do
+            [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && exit 0
+            kill -0 $emulator 2>/dev/null || break
+            sleep 2
+          done
+          echo "The phone did not start:"
+          cat emulator.log
+          exit 1
       - name: Play
         run: node tools/try-app.ts android/build/outputs/apk/release/*.apk pictures
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null
+          for file in pictures/*.png; do
+            [ -f "$file" ] || continue
+            echo "PICTURE $(basename "$file" .png) $(convert "$file" -resize 900x900 -quality 55 jpg:- | base64 -w0)"
+          done
       - uses: actions/upload-artifact@v5
         if: always()
         with:
