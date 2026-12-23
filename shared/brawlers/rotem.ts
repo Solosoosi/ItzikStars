@@ -38,7 +38,7 @@ export const rotem: BrawlerDef = {
       name: 'Extra Hot',
       description: 'The carrots burn longer and much hotter.',
       hebrew: { name: 'חריף אש', description: 'הגזרים בוערים יותר זמן והרבה יותר חזק.' },
-      change: { attack: { effects: { burn: { damage: 480, seconds: 3 } } } },
+      change: { attack: { effects: { burn: { damage: 510, seconds: 3 } } } },
     },
     {
       name: 'Firewall',

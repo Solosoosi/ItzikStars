@@ -722,7 +722,7 @@ export class Game {
         if (!spot || !view.present) return;
         const mine = view === this.me ? 1 : 0.6;
         if (event.k === 'dodge') {
-          this.plates.number(spot.x, spot.y, t('Missed!'), 'dealt');
+          this.plates.number(spot.x, spot.y - 1, t('Missed!'), 'dealt');
           this.noise('miss', spot.x, spot.y, mine);
         } else if (event.k === 'snack') {
           view.plate.say(view.def.stars[view.player.star].perk?.snack?.emoji ?? '😋');

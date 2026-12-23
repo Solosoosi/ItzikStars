@@ -7,7 +7,7 @@ export const nir: BrawlerDef = {
   title: 'King of the Eindorniks',
   role: 'Builder',
   color: '#e0a526',
-  hp: 4900,
+  hp: 5100,
   speed: 'normal',
   reload: 1.5,
   attack: {

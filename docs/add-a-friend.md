@@ -17,6 +17,7 @@ What they always say:
 What they hold:            (guitar, pan, phone, football...)
 Attack:                    (what do they shoot, throw or hit with?)
 Super:                     (their crazy special power)
+Two star powers:           (small extras that fit them. You choose one of them in the game)
 Strong and slow, or weak and fast?
 ```
 
@@ -39,7 +40,7 @@ You can do all of this on github.com. You don't have to install anything.
 
    At the bottom of the file, `hebrew` has the same words for players who use the game in Hebrew. Leave out what you don't need.
 
-4. Pick a look from the pictures below, and change the attack and the super.
+4. Pick a look from the pictures below, and change the attack, the super and the two star powers.
 5. Press **Commit changes**.
 6. Now put your friend on the list. Open [`shared/brawlers/index.ts`](../shared/brawlers/index.ts), press the pencil, and add two things:
 
@@ -89,6 +90,26 @@ A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on t
 
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
 
+## Star powers
+
+Every brawler has two, and players choose one. They are small extras that fit the friend. There are two ways to make one, and you can use both together:
+
+- `change` replaces numbers of the attack or the super. Write only what is different: `change: { attack: { bullets: 3 } }`.
+- `perk` does something all the time, or when something happens:
+
+```ts
+perk: {
+  low: { below: 50, damage: 25 },                             // stronger below half health. Also: reload, speed, armor
+  afterKnockout: { heal: 20 },                                // also: afterAttack, afterSuper. Gives heal, ammo, charge, speed, armor, damage
+  dodge: 6,                                                   // every 6 seconds one hit misses
+  snack: { below: 40, heal: 25, emoji: '🥪' },                 // eats something, once per life
+  aura: { radius: 2.4, damage: 150, color: '#a3d64a' },       // hurts whoever comes close
+  armor: 15,                                                  // 15% less damage, always
+}
+```
+
+[`types.ts`](../shared/brawlers/types.ts) has the rest. A star power should help a little and never decide the match alone. The blue add-ons are the same for everybody and live in [`shared/gears.ts`](../shared/gears.ts).
+
 ## Numbers that feel right
 
 | | Weak | Normal | Strong |
@@ -100,7 +121,7 @@ A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on t
 | `reload` in seconds | 2.2 | 1.6 | 1 |
 | `charge` of the super | 9000 | 6000 | 4500 |
 
-A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends.
+A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends. The second best is `npm run balance`: bots play hundreds of matches, and it shows how often everybody wins, with each star power. Between 45 and 55% is fair.
 
 ## A face that looks like your friend
 

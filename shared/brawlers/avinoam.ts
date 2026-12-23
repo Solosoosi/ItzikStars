@@ -39,13 +39,13 @@ export const avinoam: BrawlerDef = {
       name: 'Barefoot in Grass',
       description: 'Grass between the toes: heals in bushes, even in the middle of a fight.',
       hebrew: { name: 'יחף בדשא', description: 'דשא בין האצבעות: מתרפא בתוך שיחים, גם באמצע קרב.' },
-      perk: { bush: { heal: 5, speed: 10 } },
+      perk: { bush: { heal: 7, speed: 15 } },
     },
     {
       name: 'Extra Ripe',
       description: 'The smell of the flip-flop stays longer, and it slows enemies down.',
       hebrew: { name: 'ריח מיושן', description: 'הריח של הכפכף נשאר יותר זמן, וגם מאט יריבים.' },
-      change: { attack: { pool: { seconds: 2.5, slow: { percent: 25, seconds: 0.6 } } } },
+      change: { attack: { pool: { seconds: 2.2, slow: { percent: 25, seconds: 0.6 } } } },
     },
   ],
   look: {

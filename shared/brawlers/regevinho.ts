@@ -7,7 +7,7 @@ export const regevinho: BrawlerDef = {
   title: 'The loader',
   role: 'Sniper',
   color: '#c98f4e',
-  hp: 5400,
+  hp: 5600,
   speed: 'slow',
   reload: 1.8,
   attack: {

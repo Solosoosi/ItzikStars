@@ -7,7 +7,7 @@ export const ili: BrawlerDef = {
   title: 'Sandwich to go',
   role: 'Support',
   color: '#e08a3c',
-  hp: 5000,
+  hp: 4800,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -15,7 +15,7 @@ export const ili: BrawlerDef = {
     name: 'Giant High Five',
     description: 'A giant hand flies through everyone. Enemies fly back, friends get health.',
     cooldown: 0.6,
-    damage: 900,
+    damage: 860,
     heal: 450,
     range: 6,
     speed: 10,

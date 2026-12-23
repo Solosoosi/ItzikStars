@@ -7,7 +7,7 @@ export const odex: BrawlerDef = {
   title: 'The parkour kid',
   role: 'Assassin',
   color: '#3f7fd6',
-  hp: 5000,
+  hp: 5300,
   speed: 'very fast',
   reload: 1.9,
   attack: {
@@ -39,15 +39,15 @@ export const odex: BrawlerDef = {
   stars: [
     {
       name: 'Soft Landing',
-      description: 'After every backflip he takes 30% less damage for a moment.',
-      hebrew: { name: 'נחיתה רכה', description: 'אחרי כל סלטה הוא חוטף 30% פחות נזק לרגע.' },
-      perk: { afterAttack: { armor: { percent: 30, seconds: 2 } } },
+      description: 'After every backflip he takes 25% less damage for a moment.',
+      hebrew: { name: 'נחיתה רכה', description: 'אחרי כל סלטה הוא חוטף 25% פחות נזק לרגע.' },
+      perk: { afterAttack: { armor: { percent: 25, seconds: 2 } } },
     },
     {
       name: 'Momentum',
-      description: 'After the Corkscrew he runs 35% faster for 5 seconds.',
-      hebrew: { name: 'תנופה', description: 'אחרי הבורג הוא רץ 35% יותר מהר ל-5 שניות.' },
-      perk: { afterSuper: { speed: { percent: 35, seconds: 5 } } },
+      description: 'After the Corkscrew he runs 45% faster for 5 seconds.',
+      hebrew: { name: 'תנופה', description: 'אחרי הבורג הוא רץ 45% יותר מהר ל-5 שניות.' },
+      perk: { afterSuper: { speed: { percent: 45, seconds: 5 } } },
     },
   ],
   look: {

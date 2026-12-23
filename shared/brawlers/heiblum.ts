@@ -7,7 +7,7 @@ export const heiblum: BrawlerDef = {
   title: 'Head not attached to body',
   role: 'Sniper',
   color: '#5f9e6e',
-  hp: 4900,
+  hp: 5200,
   speed: 'normal',
   reload: 1.4,
   attack: {

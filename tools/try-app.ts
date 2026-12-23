@@ -133,6 +133,8 @@ try {
   adb('logcat', '-c');
   // Android explains full screen apps once, right on top of the game.
   adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed');
+  // When something else on a slow simulated phone hangs, Android asks about it on top of the game and takes the fingers away.
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
 
   // ---------------------------------------------- the copy inside the app
   const began = Date.now();
@@ -260,8 +262,13 @@ try {
   } catch {}
   writeFileSync(`${folder}/phone.log`, log);
   check('the phone is still running', log !== '');
-  const crashes = log.split('\n').filter((line) => /FATAL EXCEPTION|ANR in|chromium.*Uncaught/.test(line));
-  check('nothing crashed', crashes.length === 0, crashes.slice(0, 5).join('\n'));
+  // Which program it was stands one line below a crash, and in the same line when something hangs.
+  const lines = log.split('\n');
+  const problems = lines.map((line, i) => (/FATAL EXCEPTION|ANR in|chromium.*Uncaught/.test(line) ? `${line} ${/FATAL/.test(line) ? lines[i + 1] : ''}`.trim() : '')).filter(Boolean);
+  const others = problems.filter((line) => /ANR in|Process: /.test(line) && !line.includes(APP));
+  const ours = problems.filter((line) => !others.includes(line));
+  check('the game did not crash', ours.length === 0, ours.slice(0, 5).join('\n'));
+  if (others.length) console.log(`      but other programs of the phone did:\n${others.slice(0, 5).join('\n')}`);
 }
 console.log(failures ? `\n${failures} problems` : '\nEverything works.');
 process.exit(failures ? 1 : 0);

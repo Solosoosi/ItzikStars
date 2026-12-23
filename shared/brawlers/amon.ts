@@ -7,7 +7,7 @@ export const amon: BrawlerDef = {
   title: 'The aura farmer',
   role: 'Fighter',
   color: '#8b5cf6',
-  hp: 5200,
+  hp: 5400,
   speed: 'normal',
   reload: 1.6,
   attack: {

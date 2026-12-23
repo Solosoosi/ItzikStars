@@ -7,7 +7,7 @@ export const goni: BrawlerDef = {
   title: 'The mall kid',
   role: 'Builder',
   color: '#4cc9f0',
-  hp: 4600,
+  hp: 4800,
   speed: 'normal',
   reload: 1.7,
   attack: {

@@ -9,7 +9,7 @@ export const yam: BrawlerDef = {
   color: '#3f8fd6',
   hp: 5000,
   speed: 'normal',
-  reload: 1.6,
+  reload: 1.7,
   attack: {
     kind: 'shoot',
     name: 'Snowballs',

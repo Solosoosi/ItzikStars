@@ -7,7 +7,7 @@ A map is a drawing made of letters, in [`shared/maps/index.ts`](../shared/maps/i
   id: 'star-square',
   name: 'Star Square',
   hebrew: 'כיכר הכוכבים',             // the name in Hebrew. You can leave it out
-  theme: 'desert',                    // or 'park' or 'night'
+  theme: 'desert',                    // or 'park', 'night', 'snow', 'beach', 'mall'
   modes: ['starGrab', 'knockout'],    // where it can be played
   mirror: 'turn',
   rows: [

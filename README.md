@@ -6,7 +6,8 @@ A fast arena game for you and your friends, in the browser and on Android. Two t
 
 - **23 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
 - **4 game modes**: Star Grab, Football, Team Fight and Last One Standing
-- **6 maps**, and [you can draw more](docs/draw-a-map.md)
+- **2 star powers for everybody** and **8 blue add-ons**, like a shield that grows back. Choose them on the page of a brawler
+- **16 maps**, and [you can draw more](docs/draw-a-map.md)
 - Works on iPhones, Android phones, tablets and computers, all in the same room
 - In English and **Hebrew**. The button at the top of the start page changes it
 
@@ -67,6 +68,8 @@ Then open <http://localhost:3000>. Friends on the same Wi-Fi can join with the o
 | add a friend | [docs/add-a-friend.md](docs/add-a-friend.md) |
 | draw a map | [docs/draw-a-map.md](docs/draw-a-map.md) |
 | change how long a match takes or how it is won | [shared/modes](shared/modes) |
+| change a blue add-on | [shared/gears.ts](shared/gears.ts) |
+| see who is too strong or too weak | `npm run balance` lets bots play hundreds of matches |
 | change how fast everybody walks or heals | [shared/config.ts](shared/config.ts) |
 | change a Hebrew text | [client/src/lang/he.ts](client/src/lang/he.ts) |
 
@@ -81,6 +84,6 @@ One language (TypeScript) and one set of rules for everything. Wherever a room r
 | `client` | The website: 3D with three.js, menus, sounds, controls |
 | `android` | The Android app. It carries the website and moves to the online one when that is newer |
 | `tests` | `npm run check` runs all of them |
-| `tools` | `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone, `try-safari.mjs` plays it in the engine of the iPhone without a Mac, `try-friends.mjs` plays with two browsers over the real internet |
+| `tools` | `balance.ts` lets bots play against each other and counts who wins, `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone, `try-safari.mjs` plays it in the engine of the iPhone without a Mac, `try-friends.mjs` plays with two browsers over the real internet |
 
 `npm run build` makes the website, `npm start` runs it. There is a `Dockerfile` as well.

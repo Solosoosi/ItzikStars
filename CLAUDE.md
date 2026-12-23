@@ -8,6 +8,7 @@ Explain changes in plain words: what is different in the game, not which functio
 
 - `npm run dev`: game with live reload on port 3000 (`PORT=3100` for another one)
 - `npm run check`: types and all tests. Run it before every commit
+- `npm run balance`: bots play hundreds of matches, shows wins per brawler, mode, star power and add-on. Run it after changing numbers (45 to 55% is fair)
 - `npm run build`, then `npm start`: the real thing
 
 The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `import type` for types, no enums, no parameter properties.
@@ -15,6 +16,7 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 ## Where things are
 
 - `shared/brawlers/*.ts`: one file per brawler, only data. `types.ts` explains every field
+- `shared/gears.ts`: the blue add-ons, the same for everybody. `shared/kit.ts`: which star power and which two add-ons somebody chose. `withStar()` gives the brawler with the numbers of the star power
 - `shared/maps/index.ts`: maps drawn with letters. `types.ts` explains the letters
 - `shared/modes/*.ts`: rules for winning
 - `shared/sim/`: one step of the game world (30 per second), bots, abilities
@@ -33,10 +35,11 @@ The place where the room runs decides everything: the server, or the `Host` of w
 
 1. Copy `shared/brawlers/_template.ts` to `<nickname>.ts`, fill it in, add it to `shared/brawlers/index.ts`.
 2. Make the attack and super about the friend: their hobby, their joke, what they always carry. Use the existing kinds and effects first. Only add a new kind when nothing fits.
-3. Keep it fair. `docs/add-a-friend.md` has numbers that feel right.
-4. A look that is missing (a hat, an item, something that flies)? Add the name in `types.ts`, the shape in `client/src/view/looks/`, and the name in `client/src/dev/looks.ts`. The type check complains until all of them know it.
-5. Run `npm run check`. Then look at the result: `/gallery.html?id=<id>` with `npm run dev`, and one match against bots.
-6. The repository is public. Use nicknames, and no full names, photos, schools or addresses.
+3. Two star powers that fit the friend (`stars`). Saved choices point at the first or the second one, so never change their order.
+4. Keep it fair. `docs/add-a-friend.md` has numbers that feel right.
+5. A look that is missing (a hat, an item, something that flies)? Add the name in `types.ts`, the shape in `client/src/view/looks/`, and the name in `client/src/dev/looks.ts`. The type check complains until all of them know it.
+6. Run `npm run check` and `npm run balance`. Then look at the result: `/gallery.html?id=<id>` with `npm run dev`, and one match against bots.
+7. The repository is public. Use nicknames, and no full names, photos, schools or addresses.
 
 An `id` never changes later: players' saved choices use it.
 

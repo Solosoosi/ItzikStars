@@ -7,7 +7,7 @@ export const asif: BrawlerDef = {
   title: 'Top quality',
   role: 'Fighter',
   color: '#e0a526',
-  hp: 5700,
+  hp: 6100,
   speed: 'normal',
   reload: 1.6,
   attack: {
@@ -15,7 +15,7 @@ export const asif: BrawlerDef = {
     name: 'What Is in the Pouch?',
     description: 'Digs in the pouch and throws three things at you. Nobody knows what comes out.',
     cooldown: 0.6,
-    damage: 500,
+    damage: 530,
     bursts: 3,
     burstDelay: 0.14,
     range: 7.6,
