@@ -10,6 +10,7 @@ import { dummy } from '../brawlers/_dummy.ts';
 import { BRAWLERS, findBrawler } from '../brawlers/index.ts';
 import { TICK_RATE, ticks } from '../config.ts';
 import { type Kit, randomKit } from '../kit.ts';
+import { buildDrawing } from '../maps/drawn.ts';
 import { findMap, mapsFor } from '../maps/index.ts';
 import { findMode, MODES } from '../modes/index.ts';
 import {
@@ -312,7 +313,9 @@ export class Room {
     // Another kind of match: as many players as it is made for, unless somebody says how many.
     if (change.size === undefined && sizeOf(mode.id) !== sizeOf(this.setup.mode)) next.size = sizeOf(mode.id);
     // Keep the map if it works for this mode. Otherwise it is a surprise.
-    if (!findMap(next.map)?.modes.includes(mode.id)) next.map = '';
+    if (change.map !== undefined && !change.drawn) next.drawn = undefined;
+    const map = next.drawn ? buildDrawing(next.drawn) : findMap(next.map);
+    if (!map?.modes.includes(mode.id)) Object.assign(next, { map: '', drawn: undefined });
     next.size = Math.min(MAX_TEAM_SIZE, Math.max(1, Math.round(next.size)));
     const apart = next.against === 'friends' && this.setup.against === 'others';
     this.setup = next;
@@ -376,9 +379,10 @@ export class Room {
 
   /** All friends in one team, against whoever else wants to play right now. */
   private playTogether(): void {
-    const { mode, map } = this.setup;
+    const { mode, map, drawn } = this.setup;
     const party = this.members.filter((m) => m.online);
-    const arena = this.find?.(mode, party.length, map) ?? null;
+    // Nobody else knows your own maps. There you play against bots.
+    const arena = drawn ? null : (this.find?.(mode, party.length, map) ?? null);
     const places = arena?.placesFor(party.length);
     if (!arena || !places) {
       // Nobody to ask, or no place left: the bots always have time.
@@ -420,7 +424,7 @@ export class Room {
   private start(setup: Setup): void {
     const mode = findMode(setup.mode);
     if (!mode || this.members.length === 0) return;
-    const map = findMap(setup.map) ?? this.pick(mapsFor(mode.id));
+    const map = setup.drawn ? buildDrawing(setup.drawn) : (findMap(setup.map) ?? this.pick(mapsFor(mode.id)));
 
     // Whoever lost the connection just now also gets a place. A bot plays there until they are back.
     const seats: Seat[] = this.members.map((m, i) => {

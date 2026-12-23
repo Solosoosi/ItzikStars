@@ -2,6 +2,7 @@
 
 import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import type { Kit } from '../../shared/kit.ts';
+import { type Drawing, readDraft } from '../../shared/maps/drawn.ts';
 import { MODES } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { BotSetting } from '../../shared/protocol.ts';
@@ -19,6 +20,8 @@ export interface Saved {
   mode: ModeId;
   /** The map you like, for every mode where you chose one. */
   maps: Partial<Record<ModeId, string>>;
+  /** The maps that you drew, the newest first. Some may not be finished. */
+  drawings: Drawing[];
   /** How good the computer players are when you play alone. */
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
@@ -50,6 +53,7 @@ function load(): Saved {
     kits: {},
     mode: MODES[0].id,
     maps: {},
+    drawings: [],
     bots: 'normal',
     sound: true,
     wins: 0,
@@ -64,6 +68,7 @@ function load(): Saved {
     // A brawler or mode may have been removed since the last visit.
     if (!findBrawler(saved.brawler)) saved.brawler = fresh.brawler;
     if (!MODES.some((m) => m.id === saved.mode)) saved.mode = fresh.mode;
+    saved.drawings = (Array.isArray(saved.drawings) ? saved.drawings : []).map(readDraft).filter((d) => d !== null);
     return saved;
   } catch {
     // Private windows and embedded pages may not allow saving. The game works without it.

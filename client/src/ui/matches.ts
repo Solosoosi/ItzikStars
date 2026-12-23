@@ -1,11 +1,13 @@
 // Where and what you play: the kinds of matches on top, the maps for them below, and the
 // chosen map big next to it.
 
-import { findMap, mapsFor } from '../../../shared/maps/index.ts';
+import type { Drawing } from '../../../shared/maps/drawn.ts';
+import { mapsFor } from '../../../shared/maps/index.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { ModeDef, ModeId } from '../../../shared/modes/types.ts';
 import type { App } from '../app.ts';
+import { drawingsFor, findAnyMap, findDrawing, isReady, mapOfDrawing, startDrawing } from '../drawings.ts';
 import { mapName, modeGoal, t, type Text } from '../lang/index.ts';
 import { el, icon } from './dom.ts';
 import { button, iconButton, mapPicture, MODE_COLORS, MODE_ICONS, plainName, sizeSign } from './parts.ts';
@@ -22,10 +24,10 @@ const KINDS: Kind[] = [
 ];
 
 /** The pictures are drawn once. */
-const pictures = new Map<string, HTMLCanvasElement>();
+const pictures = new WeakMap<GameMap, HTMLCanvasElement>();
 function pictureOf(map: GameMap): HTMLElement {
-  let picture = pictures.get(map.id);
-  if (!picture) pictures.set(map.id, (picture = mapPicture(map)));
+  let picture = pictures.get(map);
+  if (!picture) pictures.set(map, (picture = mapPicture(map)));
   const copy = el('canvas', { class: 'map-picture', attrs: { width: picture.width, height: picture.height, 'aria-hidden': 'true' } });
   copy.getContext('2d')?.drawImage(picture, 0, 0);
   return copy;
@@ -34,9 +36,9 @@ function pictureOf(map: GameMap): HTMLElement {
 /** A question mark on the colors of the mode: another map every time. */
 const surprise = (): HTMLElement => el('div', { class: 'map-picture surprise', attrs: { 'aria-hidden': 'true' } }, el('b', { class: 'inked', text: '?' }));
 
-/** The map, or a question mark when it is a surprise. */
-export const mapOrSurprise = (id: string): { picture: HTMLElement; name: string } => {
-  const map = findMap(id);
+/** The map, or a question mark when it is a surprise. `drawn` is there when somebody in the room drew it. */
+export const mapOrSurprise = (id: string, drawn?: Drawing): { picture: HTMLElement; name: string } => {
+  const map = drawn ? mapOfDrawing(drawn) : findAnyMap(id);
   return map ? { picture: pictureOf(map), name: mapName(map) } : { picture: surprise(), name: t('Surprise map') };
 };
 
@@ -44,7 +46,7 @@ export function matchesScreen(app: App): HTMLElement {
   const now = app.match;
   let mode = findMode(now.mode) ?? MODES[0];
   /** What is chosen for every mode that you looked at. */
-  const wishes = new Map<ModeId, string>([[mode.id, now.map]]);
+  const wishes = new Map<ModeId, string>([[mode.id, findAnyMap(now.map) ? now.map : '']]);
   const mapOf = () => wishes.get(mode.id) ?? app.wishFor(mode.id);
 
   const kinds = el('div', { class: 'tabs kinds', attrs: { role: 'group' } });
@@ -98,26 +100,47 @@ export function matchesScreen(app: App): HTMLElement {
     const map = mapOf();
     const place = (id: string) => {
       const { picture, name } = mapOrSurprise(id);
+      const own = findDrawing(id);
+      const ready = !own || isReady(own);
       return el(
         'button',
         {
-          class: 'map-card',
+          class: `map-card${own ? ' own' : ''}${ready ? '' : ' draft'}`,
           attrs: { 'aria-pressed': String(id === map) },
           tap: () => {
+            // Nobody can play on a map that is not finished. You can only go on drawing.
+            if (own && !ready) return app.drawMap(own, map);
             wishes.set(mode.id, id);
             fill(false);
           },
         },
         picture,
-        el('span', { class: 'map-name inked', text: name, attrs: { dir: 'auto' } }),
+        own && el('i', { class: 'mine' }, icon('pencil')),
+        el('span', { class: 'map-name inked', text: ready ? name : t('Not finished'), attrs: { dir: 'auto' } }),
       );
     };
-    const cards = ['', ...mapsFor(mode.id).map((m) => m.id)].map(place);
+    const own = drawingsFor(mode.id);
+    const drawNew = el(
+      'button',
+      { class: 'map-card new', tap: () => app.drawMap(startDrawing(mode.id), map) },
+      el('div', { class: 'map-picture surprise', attrs: { 'aria-hidden': 'true' } }, icon('pencil')),
+      el('span', { class: 'map-name inked', text: t('Draw a map') }),
+    );
+    const cards = [place(''), drawNew, ...[...own, ...mapsFor(mode.id)].map((m) => place(m.id))];
     maps.replaceChildren(...cards);
     if (fresh) maps.scrollTo(0, 0);
     const { picture, name } = mapOrSurprise(map);
+    const chosen = findDrawing(map);
+    const copied = chosen ? null : findAnyMap(map);
     preview.replaceChildren(
       picture,
+      el(
+        'div',
+        { class: 'change' },
+        chosen && iconButton('pencil', t('Draw on'), () => app.drawMap(chosen, map)),
+        chosen && iconButton('trash', t('Delete'), () => app.askToDelete(chosen)),
+        copied && iconButton('pencil', t('Change this map'), () => app.drawMap(startDrawing(mode.id, copied), map)),
+      ),
       el(
         'div',
         { class: 'words' },

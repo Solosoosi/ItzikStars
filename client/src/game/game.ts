@@ -9,6 +9,7 @@ import type { Ability, BrawlerDef, Look, Pool, SummonAbility } from '../../../sh
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
 import { dress } from '../../../shared/skins.ts';
+import { buildDrawing } from '../../../shared/maps/drawn.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import type { GameMap, Rail } from '../../../shared/maps/types.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
@@ -191,7 +192,7 @@ export class Game {
     this.options = options;
     this.match = match;
     this.mode = findMode(match.mode) ?? MODES[0];
-    const map = findMap(match.map) ?? MAPS[0];
+    const map = match.drawn ? buildDrawing(match.drawn) : (findMap(match.map) ?? MAPS[0]);
     this.map = map;
     const theme = THEMES[map.theme];
     const myTeam = match.players[match.you].team;

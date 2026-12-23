@@ -837,6 +837,182 @@ input::placeholder { color: #6d6585; }
 
 .matches > .btn { grid-area: choose; }
 
+/* Your own maps, and the card where you draw a new one. */
+.map-card .mine {
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-start: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.map-card .mine .icon { width: 0.8rem; height: 0.8rem; }
+.map-card.draft .map-picture { filter: grayscale(0.7) brightness(0.7); }
+.map-card.new .surprise { background: radial-gradient(circle at 50% 38%, #fff3a8, #ffb91f 75%); color: var(--ink); }
+.map-card.new .icon { width: 2.4rem; height: 2.4rem; margin-block-end: 1rem; }
+
+.preview { position: relative; }
+
+.preview .change {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+/* ------------------------------------------------------------ map maker */
+
+.drawing {
+  grid-template:
+    "rack field bar" auto
+    "rack field about" auto
+    "rack field tip" minmax(0, 1fr)
+    "rack field foot" auto / auto minmax(0, 1fr) clamp(12.8rem, 24vw, 16rem);
+}
+
+.drawing .bar { justify-content: space-between; gap: 0.35rem; }
+.drawing .bar .turns .icon { scale: 1 1; }
+.drawing .bar .again .icon { scale: -1 1; }
+.drawing .chip:disabled { opacity: 0.45; }
+
+.field-view {
+  grid-area: field;
+  position: relative;
+  overflow: hidden;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.9rem;
+  background: #1a2470;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+
+.field-view canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: auto;
+  transform-origin: 0 0;
+}
+
+.about-map {
+  grid-area: about;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.map-title {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0.2rem 0.7rem;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.6rem;
+  background: #fff;
+  color: var(--ink);
+  font: 700 1.05rem/1.2 var(--text);
+}
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.3rem;
+}
+
+.looks button {
+  min-height: 34px;
+  border: 2px solid var(--ink);
+  border-radius: 0.5rem;
+  background:
+    radial-gradient(circle at 74% 68%, var(--bush) 26%, transparent 28%),
+    linear-gradient(135deg, var(--wall) 44%, var(--ground) 45%);
+}
+
+.looks button[aria-pressed="true"] {
+  border-color: #fff;
+  outline: 3px solid var(--sun);
+}
+
+.tool-tip {
+  grid-area: tip;
+  align-self: start;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  color: var(--pale);
+}
+
+.tool-tip b { color: var(--sun); font: 900 1.05rem/1.2 var(--display); font-synthesis: none; }
+
+.rack {
+  grid-area: rack;
+  align-self: center;
+  display: grid;
+  grid-template-rows: repeat(6, auto);
+  grid-auto-flow: column;
+  gap: 0.35rem;
+}
+
+.tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.3rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: rgb(27 20 48 / 0.45);
+  color: #fff;
+  transition: scale 0.08s;
+}
+
+.tool:active { scale: 0.94; }
+
+.tool canvas {
+  width: auto;
+  height: 2.75rem;
+  border-radius: 0.35rem;
+}
+
+.tool > .icon { width: 1.7rem; height: 1.7rem; }
+
+.tool .more {
+  position: absolute;
+  inset-block-end: -0.2rem;
+  inset-inline-end: -0.2rem;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+}
+
+.tool .more .icon { width: 0.62rem; height: 0.62rem; }
+
+.tool[aria-pressed="true"] {
+  border-color: #fff;
+  background: rgb(255 201 60 / 0.4);
+  outline: 3px solid var(--sun);
+}
+
+.screen.drawing > footer {
+  grid-area: foot;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
 /* ------------------------------------------------------------- brawlers */
 
 .brawlers {
@@ -2068,6 +2244,11 @@ input.code {
 /* --------------------------------------------------- phones held sideways */
 
 @media (max-height: 480px) and (orientation: landscape) {
+  .drawing { gap: 0.45rem 0.7rem; }
+  .screen.drawing > footer { gap: 0.45rem; }
+  .tool { width: 3.2rem; height: min(3.3rem, 14vh); }
+  .tool canvas { height: min(2.7rem, 11.5vh); }
+  .rack { gap: 0.3rem; }
   .screen { gap: 0.5rem 0.9rem; }
   .window.try { gap: 0.5rem; padding-bottom: 0.7rem; }
   .try .btn.big { min-height: 46px; }
@@ -2165,6 +2346,20 @@ input.code {
 /* ----------------------------------------------------------- tall phones */
 
 @media (orientation: portrait) {
+  .drawing {
+    grid-template:
+      "bar" auto
+      "about" auto
+      "field" minmax(0, 1fr)
+      "tip" auto
+      "rack" auto
+      "foot" auto / minmax(0, 1fr);
+  }
+  .about-map { grid-template-columns: 1fr 1.15fr; align-items: center; }
+  .rack { grid-template: auto / repeat(6, 1fr); grid-auto-flow: row; justify-items: center; }
+  .tool { width: 100%; max-width: 4.4rem; }
+  .tool-tip { min-height: 2.4em; }
+  .screen.drawing > footer { grid-template-columns: 1fr 1.4fr; }
   .home {
     grid-template:
       "corner tools" auto

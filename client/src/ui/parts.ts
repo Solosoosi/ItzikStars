@@ -109,7 +109,7 @@ export const matchCard = (mode: ModeDef, map: { picture: HTMLElement; name: stri
       'span',
       { class: 'words' },
       el('b', { class: 'inked' }, icon(MODE_ICONS[mode.id]), el('span', { text: plainName(mode) }), sizeSign(mode)),
-      el('small', { class: 'where', text: map.name, attrs: { dir: 'auto' } }),
+      el('small', { class: 'where' }, el('bdi', { text: map.name })),
       el('small', { class: 'goal-line', text: modeGoal(mode) }),
     ),
     ...more,
@@ -139,10 +139,11 @@ export function choice<T extends string>(
   );
 }
 
-/** A small painting of a map from above. Things that touch grow together. */
-export function mapPicture(map: GameMap): HTMLCanvasElement {
-  // Big maps get smaller tiles, so every picture costs about the same.
-  const unit = map.width > 30 ? 8 : 12;
+/**
+ * A small painting of a map from above. Things that touch grow together. `unit` is the size of a
+ * tile: big maps get smaller ones, so every picture costs about the same.
+ */
+export function mapPicture(map: GameMap, unit = map.width > 30 ? 8 : 12): HTMLCanvasElement {
   const canvas = el('canvas', { attrs: { width: map.width * unit, height: map.height * unit } });
   const pen = canvas.getContext('2d');
   if (!pen) return canvas;

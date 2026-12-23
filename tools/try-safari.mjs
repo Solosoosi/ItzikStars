@@ -83,11 +83,41 @@ async function tour(browser, shape, phone, brawler) {
   await page.tap('.match-card');
   check(`${shape}: you can choose a map`, await until(page, () => document.querySelector('.matches .map-card:nth-child(2)'), 20));
   await page.tap('.kinds button:nth-child(2)');
-  await page.tap('.map-card:nth-child(2)');
+  // The first card is a surprise, the second one is for drawing.
+  await page.tap('.map-card:nth-child(4)');
   await picture('4-maps');
   check(`${shape}: every button is on the screen where you choose`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
   await page.tap('.matches > .btn');
   await until(page, () => document.querySelector('.launch'), 20);
+
+  // Draw a wall, zoom with two fingers, and then play on the new map.
+  await page.tap('.match-card');
+  await until(page, () => document.querySelector('.map-card.new'), 20);
+  await page.tap('.map-card.new');
+  check(`${shape}: the map maker opens`, await until(page, () => document.querySelector('.field-view canvas'), 20));
+  await page.waitForTimeout(600);
+  const undo = () => page.locator('.drawing .turns').first().isEnabled();
+  const field = await page.locator('.field-view').boundingBox();
+  const [middle, high] = [field.x + field.width / 2, field.y + field.height * 0.3];
+  check(`${shape}: nothing is drawn yet`, !(await undo()));
+  await thumb(page, 11, 'down', middle - 60, high);
+  await thumb(page, 11, 'move', middle + 60, high);
+  await thumb(page, 11, 'up', middle + 60, high);
+  check(`${shape}: a finger draws`, await undo());
+  const wide = () => page.evaluate(() => document.querySelector('.field-view canvas').getBoundingClientRect().width);
+  const before = await wide();
+  await thumb(page, 11, 'down', middle - 20, high);
+  await thumb(page, 12, 'down', middle + 20, high);
+  await thumb(page, 12, 'move', middle + 60, high);
+  await thumb(page, 11, 'up', middle - 20, high);
+  await thumb(page, 12, 'up', middle + 60, high);
+  check(`${shape}: two fingers zoom`, (await wide()) > before * 1.5);
+  await page.tap('.drawing .bar .chip:last-child');
+  await page.waitForTimeout(400);
+  await picture('5-draw');
+  check(`${shape}: every button is on the screen while you draw`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
+  await page.tap('.drawing footer .sun');
+  check(`${shape}: the new map is chosen`, await until(page, () => document.querySelector('.launch .where')?.textContent.includes('המפה שלי'), 20));
 
   await page.tap('.launch .btn.ink');
   check(`${shape}: a match starts`, await until(page, () => document.querySelector('.match'), 40));
@@ -100,11 +130,11 @@ async function tour(browser, shape, phone, brawler) {
   await thumb(page, 12, 'down', w * 0.88, h * 0.62);
   await thumb(page, 12, 'move', w * 0.88, h * 0.62 - 45);
   check(`${shape}: the right thumb aims at the same time`, await until(page, () => document.querySelector('.walk.held') && document.querySelector('.attack.held'), 10));
-  await picture('5-aim');
+  await picture('6-aim');
   await thumb(page, 12, 'up', w * 0.88, h * 0.62 - 45);
   await page.waitForTimeout(2500);
   await thumb(page, 11, 'up', w * 0.2, h * 0.75 - 45);
-  await picture('6-match');
+  await picture('7-match');
   check(`${shape}: there is one button for a super and none for gadgets`, (await page.locator('.match .super').count()) === 1 && (await page.locator('.match .gadget').count()) === 0);
 
   await page.tap('.exit');

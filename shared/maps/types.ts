@@ -21,6 +21,7 @@
 //   mirror: 'none'     draw everything yourself.
 
 import type { ModeId } from '../modes/types.ts';
+import type { Drawing } from './drawn.ts';
 
 export type ThemeId = 'desert' | 'park' | 'night' | 'snow' | 'beach' | 'mall';
 
@@ -85,4 +86,6 @@ export interface GameMap {
   pads: Pad[];
   portals: Portal[];
   rails: Rail[];
+  /** Only on maps that a player drew. */
+  drawn?: Drawing;
 }

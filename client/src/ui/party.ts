@@ -6,6 +6,7 @@ import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { MemberView, RoomView, Setup } from '../../../shared/protocol.ts';
 import { mostTogether } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
+import { adopt, isBookFull, isKept } from '../drawings.ts';
 import { brawlerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { mapOrSurprise } from './matches.ts';
@@ -121,12 +122,32 @@ function sign(app: App, room: RoomView, member: MemberView, side: Side): HTMLEle
   );
 }
 
+/** What is different when somebody in the room drew the map. */
+export function ownMapWords(app: App, { setup: { drawn, against }, you, host }: RoomView): (HTMLElement | false)[] {
+  if (!drawn) return [];
+  return [
+    against === 'others' && el('p', { class: 'goal runs-here', text: t('On drawn maps you play against bots.') }),
+    you !== host &&
+      !isKept(drawn) &&
+      button(t('Keep this map'), {
+        icon: 'download',
+        look: 'ink',
+        tap: () => {
+          if (isBookFull()) return app.toast(t('You have a lot of maps. Delete one first.'), 'bad');
+          adopt(drawn);
+          app.toast(t('Now it is yours, too.'), 'good');
+          app.refresh();
+        },
+      }),
+  ];
+}
+
 export function partyScreen(app: App, room: RoomView): HTMLElement {
   const me = room.members.find((m) => m.id === room.you);
   const others = room.members.filter((m) => m !== me);
   const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(room.setup.mode) ?? MODES[0];
-  const card = matchCard(mode, mapOrSurprise(room.setup.map), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
+  const card = matchCard(mode, mapOrSurprise(room.setup.map, room.setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
   card.disabled = locked;
   const places = (['left', 'right'] as const).map((side, i) => {
     if (others[i]) return sign(app, room, others[i], side);
@@ -144,6 +165,7 @@ export function partyScreen(app: App, room: RoomView): HTMLElement {
       { class: 'ways' },
       sidesChoice(app, room),
       button(t('Change brawler'), { icon: 'fist', tap: () => app.go('brawlers') }),
+      ...ownMapWords(app, room),
       app.hosting && el('p', { class: 'goal runs-here', text: t('This room runs on your device. Keep the game open while you play.') }),
     ),
     el('section', { class: 'launch' }, card, launchPad(app, room)),

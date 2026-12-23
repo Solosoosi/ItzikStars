@@ -5,11 +5,12 @@ import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../shared/brawlers/types.ts';
 import { type Kit, readKit } from '../../shared/kit.ts';
 import { dress, unlocked } from '../../shared/skins.ts';
-import { findMap } from '../../shared/maps/index.ts';
+import type { Drawing } from '../../shared/maps/drawn.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId, Practice } from '../../shared/modes/types.ts';
 import type { ClientMessage, ErrorCode, MatchResults, MatchView, MemberView, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
 import { canFill, fillScreen, isFull, keepAwake, onFillChange } from './browser.ts';
+import { dropDrawing, findAnyMap, findDrawing, isBookFull, isReady } from './drawings.ts';
 import { Game } from './game/game.ts';
 import { type Language, setLanguage, t, type Text } from './lang/index.ts';
 import { apart, gameServer, inviteLink, previewOnly, versionAt, website } from './net/address.ts';
@@ -29,6 +30,7 @@ import type { PracticePanel } from './ui/hud.ts';
 import { homeScreen } from './ui/home.ts';
 import { lobbyScreen } from './ui/lobby.ts';
 import { matchesScreen } from './ui/matches.ts';
+import { drawScreen } from './ui/draw.ts';
 import { button, windowBox } from './ui/parts.ts';
 import { ON_STAGE } from './ui/party.ts';
 import { practiceWindow } from './ui/practice.ts';
@@ -39,12 +41,13 @@ import type { Portraits } from './view/portraits.ts';
 import type { Mood, Showcase } from './view/showcase.ts';
 import type { Quality, Screen } from './view/stage.ts';
 
-export type Place = 'home' | 'brawlers' | 'matches' | 'lobby' | 'waiting' | 'match' | 'results' | 'stats';
+export type Place = 'home' | 'brawlers' | 'matches' | 'draw' | 'lobby' | 'waiting' | 'match' | 'results' | 'stats';
 
 const SCREENS = {
   home: homeScreen,
   brawlers: brawlersScreen,
   matches: matchesScreen,
+  draw: drawScreen,
   lobby: lobbyScreen,
   waiting: waitingScreen,
   results: resultsScreen,
@@ -52,7 +55,7 @@ const SCREENS = {
 };
 
 /** Here you choose something and go back to where you came from. */
-const PICKERS: Place[] = ['brawlers', 'matches'];
+const PICKERS: Place[] = ['brawlers', 'matches', 'draw'];
 
 /** How somebody in a room or in a match looks. */
 const drawn = (who: { brawler: string; skin?: number }): BrawlerDef => dress(findBrawler(who.brawler) ?? BRAWLERS[0], who.skin);
@@ -112,6 +115,10 @@ export class App {
   private readonly wishes: Practice = { super: true, fight: false };
   /** The one you tried last. The brawler picker shows them when you come back. */
   private tried: BrawlerDef | null = null;
+  /** The map on the desk of the map maker. */
+  drawing: Drawing | null = null;
+  /** What stands on the map screen when you come back from drawing. */
+  private picked: Pick<Setup, 'mode' | 'map'> | null = null;
   private link: Link | null = null;
   private game: Game | null = null;
   private token = '';
@@ -242,6 +249,7 @@ export class App {
     else if (this.place === 'home') return false;
     else if (this.practice) this.leaveTraining();
     else if (this.place === 'match') this.askToLeave();
+    else if (this.place === 'draw') this.leaveDrawing();
     else if (PICKERS.includes(this.place)) this.leavePicker();
     else if (this.place === 'stats') this.go('home');
     else if (this.place === 'results' && this.room?.kind === 'friends') this.go('lobby');
@@ -265,6 +273,7 @@ export class App {
     if (PICKERS.includes(place) && this.place !== 'match') {
       if (!PICKERS.includes(this.place)) this.before = this.place;
       this.tried = null;
+      this.picked = null;
     }
     // Nobody is pulled into a match while they still choose.
     if (PICKERS.includes(place) && this.me?.ready) this.wait();
@@ -388,19 +397,89 @@ export class App {
   /** The map you want in this mode. Empty is a surprise. */
   wishFor(mode: ModeId): string {
     const id = saved.maps[mode] ?? '';
-    return findMap(id)?.modes.includes(mode) ? id : '';
+    const drawing = findDrawing(id);
+    if (drawing && !isReady(drawing)) return '';
+    return findAnyMap(id)?.modes.includes(mode) ? id : '';
+  }
+
+  /** The same, ready to send. A map that you drew goes along, because nobody else knows it. */
+  private wish(mode: ModeId, map = this.wishFor(mode)): Pick<Setup, 'mode' | 'map' | 'drawn'> {
+    return { mode, map, drawn: findDrawing(map) };
   }
 
   /** What is chosen right now: in your room, or for yourself. */
   get match(): Pick<Setup, 'mode' | 'map'> {
+    if (this.picked) return this.picked;
     return this.before === 'lobby' && this.room ? this.room.setup : { mode: saved.mode, map: this.wishFor(saved.mode) };
   }
 
   pickMatch(mode: ModeId, map: string): void {
     save({ mode, maps: { ...saved.maps, [mode]: map } });
     this.click('pick');
-    if (this.before === 'lobby' && this.room) this.changeSetup({ mode, map });
+    if (this.before === 'lobby' && this.room) this.changeSetup(this.wish(mode, map));
     this.leavePicker();
+  }
+
+  // ------------------------------------------------------- your own maps
+
+  /** To the map maker, with a drawing from your book or a new one. `map` is what you had chosen before. */
+  drawMap(drawing: Drawing | null, map: string): void {
+    if (!drawing) return;
+    if (!findDrawing(drawing.id) && isBookFull()) return this.toast(t('You have a lot of maps. Delete one first.'), 'bad');
+    this.drawing = drawing;
+    this.picked = { mode: drawing.mode, map };
+    this.go('draw');
+  }
+
+  leaveDrawing(): void {
+    this.go('matches');
+  }
+
+  finishDrawing(drawing: Drawing): void {
+    this.pickMatch(drawing.mode, drawing.id);
+    this.toast(t('Your map is ready!'), 'good');
+  }
+
+  /** A match against bots, and then back to the map maker. Friends who wait in a room don't notice. */
+  tryDrawing(drawing: Drawing): void {
+    this.fullscreen();
+    const player = { name: saved.name || t('You'), brawler: saved.brawler, kit: this.kitOf(this.brawler) };
+    const link = new SoloLink(player, { mode: drawing.mode, map: drawing.id, drawn: drawing, bots: saved.bots }, {
+      message: (message) => {
+        if (message.t === 's') this.game?.receive(message);
+        else if (message.t === 'match') this.startGame(message.match, (m) => link.send(m), () => this.leaveTraining());
+        else if (message.t === 'end') {
+          this.game?.finish(message.results);
+          this.resultsTimer = window.setTimeout(() => this.leaveTraining(), DANCE);
+        }
+      },
+    });
+    this.practice = { link, from: 'draw' };
+    link.send({ t: 'play', on: true });
+  }
+
+  askToDelete(drawing: Drawing): void {
+    this.open(
+      windowBox(
+        this,
+        t('Delete {name}?', { name: drawing.name }),
+        el(
+          'div',
+          { class: 'row' },
+          button(t('Keep it'), { look: 'sun', tap: () => this.closeWindow() }),
+          button(t('Delete'), {
+            icon: 'trash',
+            look: 'red',
+            tap: () => {
+              this.closeWindow();
+              dropDrawing(drawing.id);
+              this.picked = { mode: drawing.mode, map: '' };
+              this.refresh();
+            },
+          }),
+        ),
+      ),
+    );
   }
 
   private get playerName(): string {
@@ -488,7 +567,7 @@ export class App {
     this.fullscreen();
     this.link = new SoloLink(
       { name: saved.name || t('You'), brawler: saved.brawler, kit: this.kitOf(this.brawler) },
-      { mode, bots: saved.bots, map: this.wishFor(mode) },
+      { ...this.wish(mode), bots: saved.bots },
       { message: (m) => this.hear(m) },
     );
     this.link.send({ t: 'play', on: true });
@@ -530,6 +609,8 @@ export class App {
 
   playOnline(mode: ModeId): void {
     if (!this.canGoOnline) return this.open(noServerWindow(this));
+    // Strangers don't know your own maps, but bots play everywhere.
+    if (findDrawing(this.wishFor(mode))) return this.playSolo(mode);
     this.fullscreen();
     if (gameServer()) {
       this.connect();
@@ -546,7 +627,7 @@ export class App {
     if (!this.canGoOnline) return this.open(noServerWindow(this));
     if (!gameServer()) return this.host();
     this.connect();
-    this.link?.send({ t: 'create', setup: { mode: saved.mode, map: this.wishFor(saved.mode) } });
+    this.link?.send({ t: 'create', setup: this.wish(saved.mode) });
     this.go('waiting');
   }
 
@@ -568,7 +649,7 @@ export class App {
       again,
       build: BUILD,
       me: { name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) },
-      setup: { mode: saved.mode, map: this.wishFor(saved.mode) },
+      setup: this.wish(saved.mode),
       listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       opened: rememberRoom,
       taken: () => {},

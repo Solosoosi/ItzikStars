@@ -4,10 +4,12 @@
 import { findBrawler } from '../brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../config.ts';
 import { readKit } from '../kit.ts';
+import { readDrawing } from '../maps/drawn.ts';
 import { findMap } from '../maps/index.ts';
 import { MODES } from '../modes/index.ts';
 import type { ModeId } from '../modes/types.ts';
 import type { BotSetting, ClientMessage, Setup, WireCommand } from '../protocol.ts';
+import { cleanText } from '../text.ts';
 
 const MAX_COMMANDS = 40;
 
@@ -15,12 +17,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isInt = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 
-/** Makes a name safe to show: no invisible characters, no endless length. */
-export function cleanName(raw: unknown): string {
-  if (typeof raw !== 'string') return 'Player';
-  const visible = raw.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
-  return [...visible].slice(0, MAX_NAME_LENGTH).join('').trim() || 'Player';
-}
+/** Makes a name safe to show. */
+export const cleanName = (raw: unknown): string => cleanText(raw, MAX_NAME_LENGTH) || 'Player';
 
 /** One of the modes that people play together. */
 const isMode = (raw: unknown): raw is ModeId => MODES.some((mode) => mode.id === raw);
@@ -30,6 +28,8 @@ function readSetup(raw: unknown): Partial<Setup> | null {
   const setup: Partial<Setup> = {};
   if (isMode(raw.mode)) setup.mode = raw.mode;
   if (typeof raw.map === 'string' && (raw.map === '' || findMap(raw.map))) setup.map = raw.map;
+  const drawn = raw.drawn === undefined ? null : readDrawing(raw.drawn);
+  if (drawn) Object.assign(setup, { drawn, map: drawn.id });
   if (isInt(raw.size, 1, 5)) setup.size = raw.size;
   if (['off', 'easy', 'normal', 'hard'].includes(raw.bots as string)) setup.bots = raw.bots as BotSetting;
   if (raw.against === 'others' || raw.against === 'friends') setup.against = raw.against;

@@ -10,7 +10,7 @@ import { brawlerName, t, type Text } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { mapOrSurprise } from './matches.ts';
 import { choice, face, iconButton, matchCard } from './parts.ts';
-import { isBusy, kickButton, launchPad, ON_STAGE, partyScreen, roomBar, sidesChoice, stateOf } from './party.ts';
+import { isBusy, kickButton, launchPad, ON_STAGE, ownMapWords, partyScreen, roomBar, sidesChoice, stateOf } from './party.ts';
 
 const BOT_WORDS: [RoomView['setup']['bots'], Text][] = [
   ['off', 'No bots'],
@@ -97,7 +97,7 @@ function rules(app: App, room: RoomView): HTMLElement {
   const { setup } = room;
   const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(setup.mode) ?? MODES[0];
-  const card = matchCard(mode, mapOrSurprise(setup.map), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
+  const card = matchCard(mode, mapOrSurprise(setup.map, setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
   card.disabled = locked;
   const size = (by: number) => {
     const node = iconButton(by < 0 ? 'minus' : 'plus', t(by < 0 ? 'Fewer players' : 'More players'), () => app.changeSetup({ size: setup.size + by }));
@@ -121,6 +121,7 @@ function rules(app: App, room: RoomView): HTMLElement {
         ),
       choice(t('Bots'), BOT_WORDS.map(([value, words]) => [value, t(words)]), setup.bots, (bots) => app.changeSetup({ bots }), locked),
     ),
+    ...ownMapWords(app, room),
     app.hosting && el('p', { class: 'goal runs-here', text: t('This room runs on your device. Keep the game open while you play.') }),
   );
 }

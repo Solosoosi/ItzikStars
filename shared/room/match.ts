@@ -168,6 +168,7 @@ export class Match {
     return {
       mode: world.mode.id,
       map: world.map.id,
+      ...(world.map.drawn && { drawn: world.map.drawn }),
       you: id,
       tick: world.tick,
       begins: world.frozenUntil,

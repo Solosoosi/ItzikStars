@@ -1,6 +1,14 @@
 # Draw a map
 
-A map is a drawing made of letters, in [`shared/maps/index.ts`](../shared/maps/index.ts) (the big ones for 5 against 5 are in `five.ts`, the biggest ones for trios in `trios.ts`). Copy one that you like, give it a new `id` and `name`, and change the letters.
+## In the game
+
+Open **Choose a match** and tap **Draw a map**, or the pencil next to a map that you want to change. Pick something, paint with one finger, and use two fingers to move and zoom. The game copies your part to the other side, so it is fair. Starting places and safes have to stay on the map, but you can pull them somewhere else.
+
+**Try** starts a match against bots and brings you back. **Done** makes it the map of your room, and your friends can keep a copy. Drawn maps live on your device. They are for you, your friends and bots, not for matches against strangers.
+
+## For everybody
+
+Is a map so good that it should come with the game? Then it goes into the code. There, a map is a drawing made of letters, in [`shared/maps/index.ts`](../shared/maps/index.ts) (the big ones for 5 against 5 are in `five.ts`, the biggest ones for trios in `trios.ts`). Copy one that you like, give it a new `id` and `name`, and change the letters.
 
 ```ts
 {

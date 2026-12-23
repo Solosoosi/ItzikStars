@@ -35,12 +35,12 @@ const PADS: Record<string, [number, number]> = { '^': [0, -1], v: [0, 1], '<': [
 
 const change = (row: string, letters: Record<string, string>): string => [...row].map((letter) => letters[letter] ?? letter).join('');
 /** The row in a mirror that stands next to it. */
-const reverse = (row: string): string => change([...row].reverse().join(''), { '<': '>', '>': '<' });
+export const reverse = (row: string): string => change([...row].reverse().join(''), { '<': '>', '>': '<' });
 /** Upside down. */
-const flip = (row: string): string => change(row, { '^': 'v', v: '^' });
+export const flip = (row: string): string => change(row, { '^': 'v', v: '^' });
 
 /** What a letter becomes on the other team's side. */
-const swapSides = (row: string): string => change(row, { '1': '2', '2': '1', G: 'g', g: 'G', K: 'k', k: 'K' });
+export const swapSides = (row: string): string => change(row, { '1': '2', '2': '1', G: 'g', g: 'G', K: 'k', k: 'K' });
 
 function mirrorRows(source: MapSource): string[] {
   const { rows } = source;

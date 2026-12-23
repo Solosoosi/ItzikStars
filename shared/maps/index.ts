@@ -1146,7 +1146,12 @@ const SOURCES: MapSource[] = [
   },
 ];
 
-export const MAPS: GameMap[] = [...SOURCES, ...FIVE, ...TRIOS].map(buildMap);
+const ALL = [...SOURCES, ...FIVE, ...TRIOS];
+
+export const MAPS: GameMap[] = ALL.map(buildMap);
+
+/** The letters of a map, to draw another one from it. */
+export const sourceOf = (id: string): MapSource | undefined => ALL.find((source) => source.id === id);
 
 export const findMap = (id: string): GameMap | undefined => MAPS.find((map) => map.id === id);
 

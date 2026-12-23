@@ -3,6 +3,7 @@
 
 import type { ModeId, ModeState, Practice } from './modes/types.ts';
 import type { Kit } from './kit.ts';
+import type { Drawing } from './maps/drawn.ts';
 import type { BotLevel } from './sim/bots.ts';
 import type { GameEvent, PickupKind, Source } from './sim/events.ts';
 import type { Slot } from './sim/fighter.ts';
@@ -18,6 +19,8 @@ export interface Setup {
   mode: ModeId;
   /** Empty: another one every time. */
   map: string;
+  /** The map itself, when somebody in the room drew it. */
+  drawn?: Drawing;
   /** Players per team. */
   size: number;
   /** Computer players for the empty places. */
@@ -96,6 +99,8 @@ export interface PlayerView {
 export interface MatchView {
   mode: ModeId;
   map: string;
+  /** The map itself, when somebody in the room drew it. */
+  drawn?: Drawing;
   /** Your fighter. */
   you: number;
   tick: number;
