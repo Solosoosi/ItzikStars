@@ -55,10 +55,11 @@ async function tour(browser, shape, phone, brawler) {
   await page.addInitScript(() => {
     Element.prototype.setPointerCapture = () => {};
   });
+  const picture = (name) => page.screenshot({ path: `${folder}/${shape}-${name}.jpg`, quality: 60, scale: 'css' });
   await page.goto(SITE);
   check(`${shape}: the game starts`, await until(page, () => document.body.dataset.ready, 90));
   await page.waitForTimeout(1000);
-  await page.screenshot({ path: `${folder}/${shape}-1-start.png` });
+  await picture('1-start');
   check(`${shape}: every button is on the screen`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
 
   await page.tap('.tools .chip.words');
@@ -69,7 +70,7 @@ async function tour(browser, shape, phone, brawler) {
   check(`${shape}: the brawlers open`, await until(page, () => document.querySelector('.cards'), 20));
   await page.locator('.cards .card', { hasText: brawler }).first().tap();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${folder}/${shape}-2-brawlers.png` });
+  await picture('2-brawlers');
   await page.tap('.brawlers > .btn');
   await until(page, () => document.querySelector('.launch'), 20);
 
@@ -84,11 +85,11 @@ async function tour(browser, shape, phone, brawler) {
   await thumb(page, 12, 'down', w * 0.88, h * 0.62);
   await thumb(page, 12, 'move', w * 0.88, h * 0.62 - 45);
   check(`${shape}: the right thumb aims at the same time`, await until(page, () => document.querySelector('.walk.held') && document.querySelector('.attack.held'), 10));
-  await page.screenshot({ path: `${folder}/${shape}-3-aim.png` });
+  await picture('3-aim');
   await thumb(page, 12, 'up', w * 0.88, h * 0.62 - 45);
   await page.waitForTimeout(2500);
   await thumb(page, 11, 'up', w * 0.2, h * 0.75 - 45);
-  await page.screenshot({ path: `${folder}/${shape}-4-match.png` });
+  await picture('4-match');
   check(`${shape}: there is one button for a super and none for gadgets`, (await page.locator('.match .super').count()) === 1 && (await page.locator('.match .gadget').count()) === 0);
 
   await page.tap('.exit');

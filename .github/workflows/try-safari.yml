@@ -31,10 +31,9 @@ jobs:
       - name: Small pictures in the log
         if: always()
         run: |
-          for file in pictures/*.png; do
+          for file in pictures/*.jpg; do
             [ -f "$file" ] || continue
-            convert "$file" -resize 900x900 -quality 50 small.jpg
-            echo "PICTURE $(basename "$file" .png) $(base64 -w0 small.jpg)"
+            echo "PICTURE $(basename "$file" .jpg) $(base64 -w0 "$file")"
           done
       - uses: actions/upload-artifact@v5
         if: always()
