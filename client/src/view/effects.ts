@@ -280,7 +280,7 @@ export class Effects {
 
   /** The line that a board leaves in the snow. */
   groove(x: number, y: number, turn: number): void {
-    this.particles.emit({ shape: Shape.Trail, flat: true, x, y, z: 0.024, size: 0.17, grow: 0.13, stretch: 1.6, turn, color: '#ffffff', alpha: 0.7, life: 1.2 });
+    this.particles.emit({ shape: Shape.Trail, flat: true, x, y, z: 0.024, size: 0.13, grow: 0.1, stretch: 4.5, turn, color: '#ffffff', alpha: 0.5, life: 1.2 });
   }
 
   /** Snow that a board throws up. `turn` is where it goes. */
