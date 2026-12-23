@@ -256,6 +256,54 @@
   100% { opacity: 0; transform: translate(calc(-50% + var(--drift)), -2.8rem) scale(0.9); }
 }
 
+/* ------------------------------------------- signs at the edge of the screen */
+
+.pointers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+
+.pointer img,
+.pointer .icon {
+  position: absolute;
+  left: -15px;
+  top: -15px;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: linear-gradient(#7ccaff, #1f7fe8);
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+.pointer .icon { padding: 3px; background: #fff; color: var(--ink); }
+
+/* The arrow runs around the picture. */
+.pointer i {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform: rotate(var(--turn)) translateX(21px);
+}
+
+.pointer.mate i { background: #7ccaff; }
+
 /* ------------------------------------------------------------ scoreboard */
 
 .board {
@@ -318,6 +366,51 @@
 .board .icon { filter: drop-shadow(0 1px 0 var(--ink)); }
 .board .side:not(.left) .icon { color: var(--sun); }
 .board small { font-size: 0.86rem; }
+
+/* The training ground counts your hits instead. */
+.board.meter {
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: rgb(43 35 80 / 0.86);
+}
+
+.meter .icon { color: var(--sun); }
+.meter b { min-width: 2.2em; text-align: end; font-weight: 900; }
+.meter span:not(.icon) { font-size: 0.82rem; color: #cfd4ff; }
+
+/* What you can change there. */
+.wish {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.7rem;
+  background: rgb(43 32 78 / 0.72);
+  color: #fff;
+  font: 900 0.95rem/1.05 var(--display);
+  font-synthesis: none;
+}
+
+.wish:active { scale: 0.95; }
+.wish.swap { position: absolute; top: calc(51px + var(--top)); left: calc(8px + var(--left)); background: linear-gradient(#56b9ff, #1f7fe8 62%); }
+
+.wishes {
+  position: absolute;
+  top: calc(5px + var(--top));
+  right: calc(8px + var(--right));
+  display: grid;
+  gap: 0.35rem;
+}
+
+.wishes .wish { opacity: 0.85; }
+.wishes [aria-pressed="true"] { opacity: 1; background: linear-gradient(#ffe45c, #ffb91f 70%); color: var(--ink); }
+.training .talk,
+.training .feed { display: none; }
 
 .clock {
   display: grid;
@@ -903,6 +996,8 @@
   .talk ~ .emotes { top: calc(50px + var(--top)); }
   .banner { padding-top: calc(19vh + var(--top)); }
   .keys { display: none; }
+  .board.meter { flex-wrap: nowrap; justify-content: center; max-width: none; }
+  .wishes { top: calc(51px + var(--top)); }
   .walk { left: calc(14px + var(--left)); }
   .attack { right: calc(14px + var(--right)); }
   .walk,

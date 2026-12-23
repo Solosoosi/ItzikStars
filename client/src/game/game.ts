@@ -3,7 +3,7 @@
 // for online matches and for matches against bots.
 
 import { Group, type Mesh, type MeshBasicMaterial } from 'three';
-import { findBrawler } from '../../../shared/brawlers/index.ts';
+import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
@@ -29,8 +29,8 @@ import { abilityOf, type Slot } from '../../../shared/sim/fighter.ts';
 import { Tile } from '../../../shared/sim/grid.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
-import { el } from '../ui/dom.ts';
-import { Hud } from '../ui/hud.ts';
+import { el, icon } from '../ui/dom.ts';
+import { Hud, type PracticePanel } from '../ui/hud.ts';
 import { AimView } from '../view/aim.ts';
 import { Arena } from '../view/arena.ts';
 import { Batch } from '../view/batch.ts';
@@ -40,6 +40,7 @@ import { FighterView, LEAN, SIZE } from '../view/fighter.ts';
 import { projectileShape } from '../view/looks/items.ts';
 import { Particles, Shape } from '../view/particles.ts';
 import { type Plate, Plates } from '../view/plates.ts';
+import { Pointers } from '../view/pointers.ts';
 import type { Portraits } from '../view/portraits.ts';
 import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
@@ -55,6 +56,9 @@ import { Track } from './track.ts';
 /** How many seconds you keep looking at the target. */
 const looksFor = (ability: Ability): number =>
   ability.kind === 'shoot' ? 0.35 + ((ability.bursts ?? 1) - 1) * (ability.burstDelay ?? 0.1) : 0.35 + ((ability.kind === 'throw' && ability.shake) || 0);
+
+/** Seconds without a hit until the counter of the training ground starts again. */
+const SPREE = 3;
 
 /** Somebody who came to help. */
 const helperBody = (def: BrawlerDef, look: Look): Character => new Character({ ...def, id: `${def.id} helper`, look }, { shadow: true, outline: 0.02, detail: FAR * 0.7 });
@@ -105,6 +109,8 @@ export interface GameOptions {
   leave(): void;
   /** Take the whole screen of the phone. */
   fill(): void;
+  /** What you can change on the training ground. */
+  practice?: PracticePanel;
 }
 
 export class Game {
@@ -117,6 +123,7 @@ export class Game {
   private readonly particles = new Particles();
   private readonly effects = new Effects(this.particles);
   private readonly plates: Plates;
+  private readonly pointers: Pointers;
   private readonly hud: Hud;
   private readonly controls: Controls;
   private readonly aimView: AimView;
@@ -155,6 +162,8 @@ export class Game {
   private readonly down = new Set<number>();
   private wasReady = false;
   private numbers = new Map<number, Tally>();
+  /** On the training ground: what you did without a longer break. */
+  private spree = { damage: 0, since: 0, last: -9 };
   /** Pixels per tile that the page knows about. */
   private tile = 0;
   /** Players still in, in a match without teams. */
@@ -177,6 +186,7 @@ export class Game {
     this.arena = new Arena(map, match.broken, myTeam);
     this.stage.add(this.arena.root, this.models, this.particles.mesh);
     this.plates = new Plates(this.stage);
+    this.pointers = new Pointers(this.stage, options.screen);
     this.flights = new Flights(this.arena.grid, this.models, this.particles);
     this.flights.side = this.stage.side;
     this.aimView = new AimView(this.arena.grid, this.particles);
@@ -184,7 +194,7 @@ export class Game {
 
     this.fighters = match.players.map((player) => {
       const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
-      const def = withStar(findBrawler(player.brawler) ?? template, player.star);
+      const def = withStar(findFighter(player.brawler) ?? template, player.star);
       const view = new FighterView({
         player,
         def,
@@ -200,7 +210,7 @@ export class Game {
     });
     this.me = this.fighters[match.you];
     this.self = new Self(this.arena.grid, this.magazine);
-    this.ball = match.mode === 'football' ? { track: new Track(), holder: -1, roll: 0, x: map.center.x, y: map.center.y } : null;
+    this.ball = map.goals[0].length > 0 ? { track: new Track(), holder: -1, roll: 0, x: map.center.x, y: map.center.y } : null;
 
     this.controls = new Controls({
       side,
@@ -221,8 +231,9 @@ export class Game {
       fill: () => options.fill(),
       emote: (e) => options.send({ t: 'emote', e }),
       onHold: (mine) => options.sound.play(mine ? 'ready' : 'alarm'),
+      practice: options.practice,
     });
-    this.node.append(this.plates.layer, this.controls.node, this.hud.node);
+    this.node.append(this.plates.layer, this.pointers.layer, this.controls.node, this.hud.node);
     if (!this.controls.touch) {
       const keys = [['W A S D', t('move')], [t('Click'), t('attack')], ['E', t('super')]];
       const hint = el('div', { class: 'keys' }, ...keys.map(([key, what]) => el('span', {}, el('kbd', { text: key }), what)));
@@ -816,8 +827,18 @@ export class Game {
       this.options.sound.play('hurt');
     } else {
       tally.dealt += event.n;
+      if (this.options.practice) this.measure(event.n);
       this.noise('hit', tally.x, tally.y, 1);
     }
+  }
+
+  /** Adds a hit to the counter on top. After a break it starts from zero. */
+  private measure(damage: number): void {
+    const { spree, now } = this;
+    if (now - spree.last > SPREE) Object.assign(spree, { damage: 0, since: now });
+    spree.damage += damage;
+    spree.last = now;
+    this.hud.measure(spree.damage, spree.damage / Math.max(1, now - spree.since));
   }
 
   private onKnockout(event: Extract<GameEvent, { t: 'ko' }>): void {
@@ -891,6 +912,7 @@ export class Game {
     particles.update(dt);
     this.placePlates();
     this.plates.update(dt);
+    this.placePointers();
 
     this.controls.setCharge(self.charge);
     this.controls.setAmmo(self.ammo, this.magazine);
@@ -911,8 +933,11 @@ export class Game {
     const count = Math.ceil(left);
     if (left <= 0) {
       this.started = true;
-      this.hud.count(t('Go!'));
+      if (this.options.practice) this.hud.say(modeName(this.mode), { small: modeGoal(this.mode), seconds: 2.2 });
+      else this.hud.count(t('Go!'));
       this.options.sound.play('go');
+    } else if (this.options.practice) {
+      // No countdown for wooden people.
     } else if (count !== this.counted && count <= 3) {
       this.counted = count;
       this.hud.count(String(count), modeGoal(this.mode));
@@ -943,6 +968,18 @@ export class Game {
   private get partner(): FighterView | null {
     if (!this.mode.group) return null;
     return this.fighters.find((f) => f !== this.me && f.relation !== 'enemy' && f.alive) ?? null;
+  }
+
+  /** That way to the ball, and to the others of a small team. */
+  private placePointers(): void {
+    const { me, ball, match } = this;
+    const from = me.alive ? me : (this.watching ?? this.partner ?? me);
+    if (ball) this.pointers.point('ball', from, ball.track.newest && ball.holder !== match.you ? ball : null, () => icon('ball'));
+    if (!this.mode.group) return;
+    for (const mate of this.fighters) {
+      if (mate === me || mate.relation === 'enemy') continue;
+      this.pointers.point(`mate ${mate.player.id}`, from, mate.present && mate !== from ? mate : null, () => el('img', { attrs: { src: this.options.portraits.get(mate.player.brawler), alt: '' } }));
+    }
   }
 
   /** Is another person still in, or somebody of their team? */

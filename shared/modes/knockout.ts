@@ -5,11 +5,10 @@ import type { ModeDef, ModeResult } from './types.ts';
 const TIME = 150;
 const OVERTIME = 45;
 
-export const knockout: ModeDef = {
-  id: 'knockout',
-  name: 'Team Fight',
+const fight = (words: Pick<ModeDef, 'id' | 'name' | 'size'>, hebrewName: string): ModeDef => ({
+  ...words,
   goal: 'Knock out the other team more times than they get you',
-  hebrew: { name: 'קרב קבוצות', goal: 'מפילים את הקבוצה השנייה יותר פעמים ממה שהיא מפילה אתכם' },
+  hebrew: { name: hebrewName, goal: 'מפילים את הקבוצה השנייה יותר פעמים ממה שהיא מפילה אתכם' },
   teams: true,
   respawn: 3,
 
@@ -67,4 +66,7 @@ export const knockout: ModeDef = {
       },
     };
   },
-};
+});
+
+export const knockout = fight({ id: 'knockout', name: 'Team Fight' }, 'קרב קבוצות');
+export const knockout5 = fight({ id: 'knockout5', name: 'Team Fight 5v5', size: 5 }, 'קרב קבוצות 5 על 5');

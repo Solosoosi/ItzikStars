@@ -38,6 +38,9 @@ const MARGIN = 14;
 const SEE_THROUGH = 2.1;
 /** The map is cut into strips this many tiles tall. Strips that are off the screen cost nothing. */
 const STRIP = 7;
+/** Maps wider than this are never on the screen from left to right. Then a strip has pieces this long. */
+const WIDE = 30;
+const PIECE = 14;
 
 interface Batch {
   mesh: InstancedMesh;
@@ -279,7 +282,7 @@ export class Arena {
       pen.stroke();
       return;
     }
-    if (!modes.includes('starGrab')) return;
+    if (!modes.some((mode) => mode === 'starGrab' || mode === 'starGrab5')) return;
     // The star fountain.
     const petals = (radius: number, inner: number, color: string) => {
       pen.fillStyle = color;
@@ -302,11 +305,12 @@ export class Arena {
 
   // ------------------------------------------------------------------- walls
 
-  /** One mesh for every strip of the map, so the phone can skip what is not on the screen. */
+  /** One mesh for every strip of the map, so the phone can skip what is not on the screen. On wide maps strips have pieces. */
   private addCopies(geometry: BufferGeometry, material: Material, places: Matrix4[]): { mesh: InstancedMesh; picked: number[] }[] {
     const strips = new Map<number, number[]>();
     places.forEach((place, i) => {
-      const strip = Math.floor(place.elements[14] / STRIP);
+      const piece = this.map.width > WIDE ? Math.floor(place.elements[12] / PIECE) : 0;
+      const strip = Math.floor(place.elements[14] / STRIP) * 100 + piece;
       strips.set(strip, [...(strips.get(strip) ?? []), i]);
     });
     return [...strips.values()].map((picked) => {

@@ -5,9 +5,11 @@ import { Tile } from '../sim/grid.ts';
 import type { ModeDef, ModeResult } from './types.ts';
 
 const BOX_HP = 4000;
-/** Seconds before the storm starts to close in, and until nothing is left. */
+/** Seconds before the storm starts to close in, and until nothing is left of a map that is 40 tiles wide. */
 const STORM_START = 20;
 const STORM_END = 140;
+/** So many more seconds for every tile that a map is wider. */
+const PER_TILE = 1.5;
 
 /** Seconds until you are back, while somebody of your small team is still in. */
 const BACK = 15;
@@ -35,10 +37,11 @@ const lastStanding = (words: Pick<ModeDef, 'id' | 'name' | 'goal' | 'hebrew' | '
       tile === Tile.Bush ? [{ x: (i % width) + 0.5, y: Math.floor(i / width) + 0.5 }] : [],
     );
 
+    const end = STORM_END + (Math.min(width, height) - 40) * PER_TILE;
     const played = () => Math.max(0, (world.tick - world.frozenUntil) / ticks(1));
     /** How many tiles the storm has eaten from every side. */
     const stormDepth = () => {
-      const t = (played() - STORM_START) / (STORM_END - STORM_START);
+      const t = (played() - STORM_START) / (end - STORM_START);
       return t <= 0 ? 0 : Math.min(1, t) * (Math.min(width, height) / 2);
     };
     const inStorm = (x: number, y: number, margin = 0) => {
@@ -154,15 +157,15 @@ export const showdown = lastStanding({
 export const duos = lastStanding({
   id: 'duos',
   name: 'Duos',
-  goal: 'Last One Standing in twos. You share power cubes, and come back while your partner is still in',
-  hebrew: { name: 'זוגות', goal: 'האחרון שנשאר, בזוגות. קוביות הכוח משותפות, וחוזרים למשחק כל עוד השותף בפנים' },
+  goal: 'Two of you against everybody. You come back while your partner is still in',
+  hebrew: { name: 'זוגות', goal: 'שניים נגד כולם. חוזרים למשחק כל עוד השותף בפנים' },
   group: { size: 2, teams: 4, back: BACK },
 });
 
 export const trios = lastStanding({
   id: 'trios',
   name: 'Trios',
-  goal: 'Last One Standing in threes. You share power cubes, and come back while somebody of your team is still in',
-  hebrew: { name: 'שלישיות', goal: 'האחרון שנשאר, בשלישיות. קוביות הכוח משותפות, וחוזרים למשחק כל עוד מישהו מהקבוצה בפנים' },
+  goal: 'Three of you against everybody. You come back while one of you is still in',
+  hebrew: { name: 'שלישיות', goal: 'שלושה נגד כולם. חוזרים למשחק כל עוד מישהו מהקבוצה בפנים' },
   group: { size: 3, teams: 4, back: BACK },
 });

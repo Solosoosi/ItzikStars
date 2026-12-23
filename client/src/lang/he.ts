@@ -15,7 +15,16 @@ export const HEBREW = {
   'Your name': 'השם שלך',
   'Choose another brawler': 'בחירת דמות אחרת',
   'Game mode': 'סוג משחק',
-  'Choose a game mode': 'בוחרים סוג משחק',
+  'Choose a match': 'בוחרים משחק',
+  '3 against 3': '3 נגד 3',
+  '5 against 5': '5 נגד 5',
+  'Last one standing': 'האחרון ששורד',
+  Map: 'מפה',
+  'Surprise map': 'מפת הפתעה',
+  'Another map every time.': 'כל פעם מפה אחרת.',
+  Training: 'אימונים',
+  Try: 'לנסות',
+  'Try somebody': 'את מי מנסים?',
   Change: 'שינוי',
   Wins: 'ניצחונות',
   Statistics: 'סטטיסטיקה',
@@ -40,6 +49,8 @@ export const HEBREW = {
   Health: 'חיים',
   Speed: 'מהירות',
   Reload: 'טעינה',
+  Range: 'טווח',
+  Shots: 'מחסנית',
   Attack: 'התקפה',
   Super: 'אולטי',
   Slow: 'איטית',
@@ -103,8 +114,6 @@ export const HEBREW = {
   'Everyone for themselves': 'כל אחד לעצמו',
   'Fewer players': 'פחות שחקנים',
   'More players': 'יותר שחקנים',
-  'Map before': 'המפה הקודמת',
-  'Next map': 'המפה הבאה',
   'Team size': 'גודל הקבוצה',
   Bots: 'בוטים',
   Ready: 'מוכנים',
@@ -140,6 +149,13 @@ export const HEBREW = {
   'One moment…': 'רק רגע…',
   'Connecting to the server': 'מתחברים לשרת',
   Cancel: 'ביטול',
+  'Bushes hide you, but when you shoot, everybody sees you.': 'שיחים מסתירים אתכם, אבל כשיורים כולם רואים.',
+  'Your super fills up when you hit enemies.': 'האולטי מתמלא כשפוגעים ביריבים.',
+  'Three seconds without a fight, and your health comes back.': 'שלוש שניות בלי קרב, והחיים חוזרים.',
+  'On the training ground you can try every brawler.': 'במגרש האימונים אפשר לנסות את כל הדמויות.',
+  'A power cube makes your whole team stronger.': 'קוביית כוח מחזקת את כל הקבוצה.',
+  'Every brawler has two star powers. Try both!': 'לכל דמות יש שני כוחות כוכב. נסו את שניהם!',
+  'Tap the red button to shoot at the closest enemy, or pull it to aim.': 'לחיצה על הכפתור האדום יורה ביריב הקרוב. אפשר גם למשוך ולכוון.',
 
   // During a match
   left: 'נשארו',
@@ -171,6 +187,12 @@ export const HEBREW = {
   '{name} got you': 'נפלת מול {name}',
   'The storm got you': 'נתפסת בסערה',
   'Back in {n}': 'חוזרים בעוד {n}',
+
+  // Training ground
+  damage: 'נזק',
+  'per second': 'בשנייה',
+  'Endless super': 'אולטי תמיד מוכן',
+  'Dummies shoot': 'הבובות יורות',
 
   // Results
   'Star player': 'כוכב המשחק',
@@ -260,6 +282,7 @@ export const BOTS: Record<string, string> = {
   Pixel: 'פיקסל',
   Peanut: 'בוטן',
   Chili: 'צ׳ילי',
+  ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`Dummy ${i + 1}`, `בובה ${i + 1}`])),
 };
 
 /** "Place" is masculine in Hebrew. */

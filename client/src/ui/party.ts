@@ -8,8 +8,8 @@ import { mostTogether } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
 import { brawlerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { modesWindow } from './home.ts';
-import { button, choice, face, iconButton, modeCard } from './parts.ts';
+import { mapOrSurprise } from './matches.ts';
+import { button, choice, face, iconButton, matchCard } from './parts.ts';
 
 /** You and two friends fit on the stage. With more, the room shows a list. */
 export const ON_STAGE = 3;
@@ -126,7 +126,7 @@ export function partyScreen(app: App, room: RoomView): HTMLElement {
   const others = room.members.filter((m) => m !== me);
   const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(room.setup.mode) ?? MODES[0];
-  const card = modeCard(mode, () => app.open(modesWindow(app, (id) => app.changeSetup({ mode: id }))), !locked && icon('swap', 'icon turn'));
+  const card = matchCard(mode, mapOrSurprise(room.setup.map), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
   card.disabled = locked;
   const places = (['left', 'right'] as const).map((side, i) => {
     if (others[i]) return sign(app, room, others[i], side);

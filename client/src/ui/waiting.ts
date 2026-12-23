@@ -1,13 +1,27 @@
 // Shown while the game connects or looks for other players.
 
 import type { App } from '../app.ts';
-import { t } from '../lang/index.ts';
+import { t, type Text } from '../lang/index.ts';
 import { gameServer } from '../net/address.ts';
-import { el } from './dom.ts';
+import { el, icon } from './dom.ts';
 import { button, face } from './parts.ts';
 
 /** After this many seconds it is clear that the server was asleep. */
 const NAP = 4;
+
+/** Something to read in the meantime. */
+const TIPS: Text[] = [
+  'Tap the red button to shoot at the closest enemy, or pull it to aim.',
+  'Bushes hide you, but when you shoot, everybody sees you.',
+  'Your super fills up when you hit enemies.',
+  'Three seconds without a fight, and your health comes back.',
+  'On the training ground you can try every brawler.',
+  'A power cube makes your whole team stronger.',
+  'Every brawler has two star powers. Try both!',
+];
+/** Seconds for one of them. */
+const READ = 5;
+const firstTip = Math.floor(Math.random() * TIPS.length);
 
 function words(app: App): [string, string] {
   const { room, linkState } = app;
@@ -32,10 +46,13 @@ function words(app: App): [string, string] {
 export function waitingScreen(app: App): HTMLElement {
   const title = el('h1', { class: 'inked', attrs: { role: 'status' } });
   const small = el('p');
+  const tip = el('span');
   const update = () => {
     const [big, more] = words(app);
     if (title.textContent !== big) title.textContent = big;
     if (small.textContent !== more) small.textContent = more;
+    const now = t(TIPS[(firstTip + Math.floor(performance.now() / 1000 / READ)) % TIPS.length]);
+    if (tip.textContent !== now) tip.textContent = now;
   };
   update();
   const timer = setInterval(() => (title.isConnected ? update() : clearInterval(timer)), 500);
@@ -50,6 +67,7 @@ export function waitingScreen(app: App): HTMLElement {
       title,
       small,
       members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler))),
+      el('p', { class: 'hint' }, icon('star'), tip),
       button(t('Cancel'), { icon: 'close', look: 'red', tap: () => app.leave() }),
     ),
   );

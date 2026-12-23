@@ -9,7 +9,7 @@ import { GEARS } from '../shared/gears.ts';
 import { withStar } from '../shared/kit.ts';
 import { BODY_RADIUS, MAX_AMMO } from '../shared/config.ts';
 import { MAPS, mapsFor } from '../shared/maps/index.ts';
-import { MODES } from '../shared/modes/index.ts';
+import { findMode, MODES } from '../shared/modes/index.ts';
 import { distancesTo } from '../shared/sim/paths.ts';
 import { Grid } from '../shared/sim/grid.ts';
 
@@ -117,24 +117,30 @@ describe.each(MAPS.map((m) => [m.name, m] as const))('map %s', (_, map) => {
   const grid = new Grid(map.width, map.height, map.tiles);
   const starts = [...map.teamSpawns[0], ...map.teamSpawns[1], ...map.soloSpawns];
 
+  const practice = map.modes.includes('training');
+
   test('has what its modes need', () => {
     for (const id of map.modes) {
-      const mode = MODES.find((m) => m.id === id);
+      const mode = findMode(id);
       expect(mode, `there is no mode called "${id}"`).toBeDefined();
-      if (mode?.teams) {
-        expect(map.teamSpawns[0].length, 'needs at least 3 places marked 1').toBeGreaterThanOrEqual(3);
+      if (mode?.dummies) {
+        expect(map.teamSpawns[0].length, 'needs one place marked 1').toBe(1);
+        expect(map.teamSpawns[1].length, 'needs one place marked 2 for every dummy').toBe(mode.dummies.length);
+      } else if (mode?.teams) {
+        const size = mode.size ?? 3;
+        expect(map.teamSpawns[0].length, `needs at least ${size} places marked 1`).toBeGreaterThanOrEqual(size);
         expect(map.teamSpawns[1].length).toBe(map.teamSpawns[0].length);
       } else {
         expect(map.soloSpawns.length, 'needs at least 8 places marked P').toBeGreaterThanOrEqual(8);
       }
-      if (id === 'football') {
+      if (id === 'football' || id === 'football5') {
         expect(map.goals[0].length, 'needs a goal: mark it with G').toBeGreaterThan(0);
         expect(map.goals[1].length).toBe(map.goals[0].length);
       }
     }
   });
 
-  test('is the same for both teams', () => {
+  test.skipIf(practice)('is the same for both teams', () => {
     const turned = [...map.tiles].reverse();
     expect(turned).toEqual(map.tiles);
   });

@@ -60,7 +60,7 @@ function play({ from, rounds, seed }: Job): Tally {
     let deck = shuffled(BRAWLERS, random);
     for (const mode of MODES) {
       const { group } = mode;
-      const seats = mode.teams ? 6 : group ? group.size * group.teams : 8;
+      const seats = mode.teams ? 2 * (mode.size ?? 3) : group ? group.size * group.teams : 8;
       if (deck.length < seats) deck = [...deck, ...shuffled(BRAWLERS.filter((b) => !deck.includes(b)), random)];
       const cast = deck.splice(0, seats).map((b) => ({ def: b, kit: randomKit(random) }));
       const maps = mapsFor(mode.id);

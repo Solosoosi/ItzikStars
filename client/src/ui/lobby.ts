@@ -2,14 +2,14 @@
 // start button. Friends who play together see `party.ts` instead.
 
 import { findBrawler } from '../../../shared/brawlers/index.ts';
-import { findMap, mapsFor } from '../../../shared/maps/index.ts';
-import { findMode } from '../../../shared/modes/index.ts';
+import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { MemberView, RoomView } from '../../../shared/protocol.ts';
 import { MAX_TEAM_SIZE } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
-import { brawlerName, mapName, modeGoal, t, type Text } from '../lang/index.ts';
+import { brawlerName, t, type Text } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { choice, face, iconButton, mapPicture, modeTiles } from './parts.ts';
+import { mapOrSurprise } from './matches.ts';
+import { choice, face, iconButton, matchCard } from './parts.ts';
 import { isBusy, kickButton, launchPad, ON_STAGE, partyScreen, roomBar, sidesChoice, stateOf } from './party.ts';
 
 const BOT_WORDS: [RoomView['setup']['bots'], Text][] = [
@@ -73,7 +73,7 @@ function teams(app: App, room: RoomView): HTMLElement {
   }
   return el(
     'section',
-    { class: 'teams', attrs: { 'data-keep': 'teams' } },
+    { class: `teams${size > 3 ? ' tight' : ''}`, attrs: { 'data-keep': 'teams' } },
     el('div', { class: 'team mine' }, el('h2', { text: t('Your team') }), list(mine)),
     el('div', { class: 'team theirs' }, el('h2', { text: t('Other team') }), list(1 - mine)),
   );
@@ -96,15 +96,9 @@ function everyone(app: App, room: RoomView): HTMLElement {
 function rules(app: App, room: RoomView): HTMLElement {
   const { setup } = room;
   const locked = room.you !== room.host || isBusy(room);
-  const mode = findMode(setup.mode);
-  const maps = mapsFor(setup.mode);
-  const map = findMap(setup.map) ?? maps[0];
-  const step = (by: number) => app.changeSetup({ map: maps[(maps.indexOf(map) + by + maps.length) % maps.length].id });
-  const arrow = (name: 'back' | 'next', label: string, by: number) => {
-    const node = iconButton(name, label, () => step(by), 'flip');
-    node.disabled = locked || maps.length < 2;
-    return node;
-  };
+  const mode = findMode(setup.mode) ?? MODES[0];
+  const card = matchCard(mode, mapOrSurprise(setup.map), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
+  card.disabled = locked;
   const size = (by: number) => {
     const node = iconButton(by < 0 ? 'minus' : 'plus', t(by < 0 ? 'Fewer players' : 'More players'), () => app.changeSetup({ size: setup.size + by }));
     const wanted = setup.size + by;
@@ -114,20 +108,11 @@ function rules(app: App, room: RoomView): HTMLElement {
   return el(
     'section',
     { class: `rules${together(room) ? ' simple' : ''}`, attrs: { 'data-keep': 'rules' } },
-    modeTiles(setup.mode, (id) => app.changeSetup({ mode: id }), locked),
-    el('p', { class: 'goal', text: mode ? modeGoal(mode) : '' }),
-    // Against others the map is a surprise.
-    !together(room) && el(
-      'div',
-      { class: 'map' },
-      arrow('back', t('Map before'), -1),
-      el('figure', {}, mapPicture(map), el('figcaption', { text: mapName(map) })),
-      arrow('next', t('Next map'), 1),
-    ),
+    card,
     !together(room) && el(
       'div',
       { class: 'details' },
-      mode?.teams &&
+      mode.teams &&
         el(
           'div',
           { class: 'setting' },

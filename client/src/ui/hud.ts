@@ -4,16 +4,40 @@
 import type { MatchView, PlayerView } from '../../../shared/protocol.ts';
 import { EMOTES } from '../../../shared/protocol.ts';
 import { findMode } from '../../../shared/modes/index.ts';
-import type { ModeState } from '../../../shared/modes/types.ts';
+import type { ModeState, Practice } from '../../../shared/modes/types.ts';
 import { playerName, t } from '../lang/index.ts';
 import type { Portraits } from '../view/portraits.ts';
 import { el, icon, type IconName, nameOf } from './dom.ts';
+import { MODE_ICONS } from './parts.ts';
+
+/** The buttons of the training ground. */
+export interface PracticePanel {
+  wishes: Practice;
+  change(wishes: Partial<Practice>): void;
+  /** Become somebody else. */
+  swap(): void;
+}
 
 export type Tone = 'plain' | 'good' | 'bad' | 'gold';
 
-const SCORE_ICONS: Record<string, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'people', duos: 'pair', trios: 'trio' };
+const SCORE_ICONS: Record<string, IconName> = { ...MODE_ICONS, showdown: 'people' };
 /** Knockouts in the corner: how many at once. */
 const LINES = 3;
+
+function practiceButtons({ wishes, change, swap }: PracticePanel): HTMLElement[] {
+  const toggle = (name: keyof Practice, sign: IconName, words: string) => {
+    const node = el('button', { class: 'wish', attrs: { 'aria-pressed': String(wishes[name]) } }, icon(sign), el('span', { text: words }));
+    node.addEventListener('click', () => {
+      change({ [name]: !wishes[name] });
+      node.setAttribute('aria-pressed', String(wishes[name]));
+    });
+    return node;
+  };
+  return [
+    el('button', { class: 'wish swap', tap: swap }, icon('swap'), el('span', { text: t('Change brawler') })),
+    el('div', { class: 'wishes' }, toggle('super', 'bolt', t('Endless super')), toggle('fight', 'target', t('Dummies shoot'))),
+  ];
+}
 
 export class Hud {
   readonly node = el('div', { class: 'hud' });
@@ -56,6 +80,7 @@ export class Hud {
     emote: (index: number) => void;
     /** Big changes on the scoreboard also make a sound. */
     onHold: (mine: boolean) => void;
+    practice?: PracticePanel;
   }) {
     const { match } = options;
     this.match = match;
@@ -66,7 +91,10 @@ export class Hud {
     const mode = findMode(match.mode);
     const sign = SCORE_ICONS[match.mode] ?? 'star';
 
-    const board = mode?.teams
+    const { practice } = options;
+    const board = practice
+      ? el('div', { class: 'board meter' }, icon('target'), this.mine, el('span', { text: t('damage') }), this.theirs, el('span', { text: t('per second') }))
+      : mode?.teams
       ? el(
           'div',
           { class: 'board' },
@@ -90,7 +118,12 @@ export class Hud {
       );
     }
     this.grow = el('button', { class: 'round grow', tap: options.fill, attrs: { 'aria-label': t('Full screen') } }, icon('expand'));
-    this.signal.hidden = this.eyes.hidden = this.grow.hidden = true;
+    this.signal.hidden = this.eyes.hidden = this.grow.hidden = this.holding.hidden = true;
+    if (practice) {
+      this.measure(0, 0);
+      this.node.classList.add('training');
+      this.node.append(...practiceButtons(practice));
+    }
     this.node.append(
       this.alarm,
       board,
@@ -111,7 +144,14 @@ export class Hud {
     );
   }
 
+  /** The training ground counts what you do, not who wins. */
+  measure(damage: number, perSecond: number): void {
+    this.mine.textContent = String(damage);
+    this.theirs.textContent = String(Math.round(perSecond));
+  }
+
   state(state: ModeState): void {
+    if (this.node.classList.contains('training')) return;
     const teams = findMode(this.match.mode)?.teams;
     const score = teams && this.myTeam === 1 ? [state.score[1], state.score[0]] : state.score;
     const outOf = state.target ? `/${state.target}` : '';

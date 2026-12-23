@@ -4,10 +4,10 @@
 import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../shared/brawlers/types.ts';
 import { type Kit, readKit } from '../../shared/kit.ts';
-import { mapsFor } from '../../shared/maps/index.ts';
+import { findMap } from '../../shared/maps/index.ts';
 import { findMode } from '../../shared/modes/index.ts';
-import type { ModeId } from '../../shared/modes/types.ts';
-import type { ErrorCode, MatchResults, MemberView, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
+import type { ModeId, Practice } from '../../shared/modes/types.ts';
+import type { ClientMessage, ErrorCode, MatchResults, MatchView, MemberView, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
 import { canFill, fillScreen, isFull, keepAwake, onFillChange } from './browser.ts';
 import { Game } from './game/game.ts';
 import { type Language, setLanguage, t, type Text } from './lang/index.ts';
@@ -24,10 +24,13 @@ import { save, saved } from './store.ts';
 import { brawlersScreen } from './ui/brawlers.ts';
 import { el } from './ui/dom.ts';
 import { friendsWindow, noServerWindow } from './ui/friends.ts';
+import type { PracticePanel } from './ui/hud.ts';
 import { homeScreen } from './ui/home.ts';
 import { lobbyScreen } from './ui/lobby.ts';
+import { matchesScreen } from './ui/matches.ts';
 import { button, windowBox } from './ui/parts.ts';
 import { ON_STAGE } from './ui/party.ts';
+import { practiceWindow } from './ui/practice.ts';
 import { resultsScreen } from './ui/results.ts';
 import { statsScreen } from './ui/stats.ts';
 import { waitingScreen } from './ui/waiting.ts';
@@ -35,16 +38,20 @@ import type { Portraits } from './view/portraits.ts';
 import type { Mood, Showcase } from './view/showcase.ts';
 import type { Quality, Screen } from './view/stage.ts';
 
-export type Place = 'home' | 'brawlers' | 'lobby' | 'waiting' | 'match' | 'results' | 'stats';
+export type Place = 'home' | 'brawlers' | 'matches' | 'lobby' | 'waiting' | 'match' | 'results' | 'stats';
 
 const SCREENS = {
   home: homeScreen,
   brawlers: brawlersScreen,
+  matches: matchesScreen,
   lobby: lobbyScreen,
   waiting: waitingScreen,
   results: resultsScreen,
   stats: statsScreen,
 };
+
+/** Here you choose something and go back to where you came from. */
+const PICKERS: Place[] = ['brawlers', 'matches'];
 
 const PROBLEMS: Record<ErrorCode, Text> = {
   'old-version': 'There is a newer version of the game.',
@@ -91,8 +98,14 @@ export class App {
   connectingSince = 0;
 
   private place: Place = 'home';
-  /** Where the brawler picker goes back to. */
+  /** Where the pickers go back to. */
   private before: Place = 'home';
+  /** The training ground runs next to the room of your friends, which stays open. */
+  private practice: { link: SoloLink; from: Place } | null = null;
+  /** Stays the way you want it while you change brawlers. */
+  private readonly wishes: Practice = { super: true, fight: false };
+  /** The one you tried last. The brawler picker shows them when you come back. */
+  private tried: BrawlerDef | null = null;
   private link: Link | null = null;
   private game: Game | null = null;
   private token = '';
@@ -221,8 +234,9 @@ export class App {
   back(): boolean {
     if (this.windows.childElementCount) this.closeWindow();
     else if (this.place === 'home') return false;
+    else if (this.practice) this.leaveTraining();
     else if (this.place === 'match') this.askToLeave();
-    else if (this.place === 'brawlers') this.leavePicker();
+    else if (PICKERS.includes(this.place)) this.leavePicker();
     else if (this.place === 'stats') this.go('home');
     else if (this.place === 'results' && this.room?.kind === 'friends') this.go('lobby');
     else this.leaveRoom();
@@ -231,6 +245,7 @@ export class App {
 
   frame(dt: number): void {
     this.link?.tick(dt);
+    this.practice?.link.tick(dt);
     if (this.game && this.place === 'match') {
       // First this: a new sharpness empties the picture, and drawing fills it again.
       this.screen.watch(dt);
@@ -241,13 +256,17 @@ export class App {
   // --------------------------------------------------------------- screens
 
   go(place: Place): void {
-    if (place === 'brawlers' && this.place !== 'brawlers') this.before = this.place;
+    if (PICKERS.includes(place) && this.place !== 'match') {
+      if (!PICKERS.includes(this.place)) this.before = this.place;
+      this.tried = null;
+    }
     // Nobody is pulled into a match while they still choose.
-    if (place === 'brawlers' && this.me?.ready) this.wait();
+    if (PICKERS.includes(place) && this.me?.ready) this.wait();
     const changed = place !== this.place;
     this.place = place;
     this.pressing = false;
     if (place !== 'match') {
+      this.stopTraining();
       this.endGame();
       clearTimeout(this.resultsTimer);
     }
@@ -355,6 +374,29 @@ export class App {
     return findBrawler(saved.brawler) ?? BRAWLERS[0];
   }
 
+  /** Who stands on the stage of the brawler picker first. */
+  get looksAt(): BrawlerDef {
+    return this.tried ?? this.brawler;
+  }
+
+  /** The map you want in this mode. Empty is a surprise. */
+  wishFor(mode: ModeId): string {
+    const id = saved.maps[mode] ?? '';
+    return findMap(id)?.modes.includes(mode) ? id : '';
+  }
+
+  /** What is chosen right now: in your room, or for yourself. */
+  get match(): Pick<Setup, 'mode' | 'map'> {
+    return this.before === 'lobby' && this.room ? this.room.setup : { mode: saved.mode, map: this.wishFor(saved.mode) };
+  }
+
+  pickMatch(mode: ModeId, map: string): void {
+    save({ mode, maps: { ...saved.maps, [mode]: map } });
+    this.click('pick');
+    if (this.before === 'lobby' && this.room) this.changeSetup({ mode, map });
+    this.leavePicker();
+  }
+
   private get playerName(): string {
     return saved.name || t('Player');
   }
@@ -423,13 +465,46 @@ export class App {
   playSolo(mode: ModeId): void {
     this.hangUp();
     this.fullscreen();
-    const maps = mapsFor(mode);
     this.link = new SoloLink(
       { name: saved.name || t('You'), brawler: saved.brawler, kit: this.kitOf(this.brawler) },
-      { mode, bots: saved.bots, map: maps[Math.floor(Math.random() * maps.length)].id },
+      { mode, bots: saved.bots, map: this.wishFor(mode) },
       { message: (m) => this.hear(m) },
     );
     this.link.send({ t: 'play', on: true });
+  }
+
+  /** To the training ground with this brawler, or change into them when we are there already. */
+  train(def: BrawlerDef = this.brawler, star: 0 | 1 = this.kitOf(def).star): void {
+    const from = this.practice?.from ?? this.place;
+    this.stopTraining();
+    this.closeWindow();
+    this.fullscreen();
+    this.tried = def;
+    const link = new SoloLink({ name: saved.name || t('You'), brawler: def.id, kit: { ...this.kitOf(def), star } }, { mode: 'training' }, {
+      message: (message) => {
+        if (message.t === 's') this.game?.receive(message);
+        else if (message.t === 'match') {
+          this.startGame(message.match, (m) => link.send(m), () => this.leaveTraining(), {
+            wishes: this.wishes,
+            change: (wishes) => link.send({ t: 'train', wishes: Object.assign(this.wishes, wishes) }),
+            swap: () => this.open(practiceWindow(this, def, star)),
+          });
+        }
+      },
+    });
+    this.practice = { link, from };
+    link.send({ t: 'play', on: true });
+    link.send({ t: 'train', wishes: this.wishes });
+  }
+
+  private leaveTraining(): void {
+    this.closeWindow();
+    this.go(this.practice?.from ?? 'home');
+  }
+
+  private stopTraining(): void {
+    this.practice?.link.close();
+    this.practice = null;
   }
 
   playOnline(mode: ModeId): void {
@@ -437,7 +512,7 @@ export class App {
     this.fullscreen();
     if (gameServer()) {
       this.connect();
-      this.link?.send({ t: 'quick', mode });
+      this.link?.send({ t: 'quick', mode, map: this.wishFor(mode) });
     } else {
       this.hangUp();
       this.search = { mode, tries: 0 };
@@ -450,7 +525,7 @@ export class App {
     if (!this.canGoOnline) return this.open(noServerWindow(this));
     if (!gameServer()) return this.host();
     this.connect();
-    this.link?.send({ t: 'create', setup: { mode: saved.mode } });
+    this.link?.send({ t: 'create', setup: { mode: saved.mode, map: this.wishFor(saved.mode) } });
     this.go('waiting');
   }
 
@@ -472,7 +547,7 @@ export class App {
       again,
       build: BUILD,
       me: { name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) },
-      setup: { mode: saved.mode },
+      setup: { mode: saved.mode, map: this.wishFor(saved.mode) },
       listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       opened: rememberRoom,
       taken: () => {},
@@ -504,7 +579,7 @@ export class App {
       open: true,
       build: BUILD,
       me: { name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) },
-      setup: { mode: search.mode },
+      setup: { mode: search.mode, map: this.wishFor(search.mode) },
       listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       opened: () => {},
       taken: () => this.call(openName(search.mode), search),
@@ -658,8 +733,9 @@ export class App {
 
   private lineChanged(state: LinkState): void {
     this.linkState = state;
-    if (state === 'lost') this.game?.lostConnection();
-    if (state === 'open') this.game?.reconnected();
+    // The training ground needs no line.
+    if (state === 'lost' && !this.practice) this.game?.lostConnection();
+    if (state === 'open' && !this.practice) this.game?.reconnected();
     if (state === 'failed' && this.link instanceof OnlineLink && this.searchAgain()) return;
     if (state === 'failed' || state === 'taken-over') {
       let problem: Text = 'There is no room with this code.';
@@ -684,7 +760,7 @@ export class App {
   private hear(message: ServerMessage): void {
     switch (message.t) {
       case 's':
-        this.game?.receive(message);
+        if (!this.practice) this.game?.receive(message);
         return;
       case 'welcome':
         // The website was updated while this page was open.
@@ -695,22 +771,11 @@ export class App {
         if (!this.switchInto(message.room.code)) this.enterRoom(message.room);
         return;
       case 'match':
+        this.stopTraining();
         this.startAgain = false;
         this.results = null;
         clearTimeout(this.resultsTimer);
-        this.closeWindow();
-        this.endGame();
-        this.game = new Game({
-          screen: this.screen,
-          sound: this.sound,
-          portraits: this.portraits,
-          match: message.match,
-          send: (m) => this.link?.send(m),
-          leave: () => this.askToLeave(),
-          fill: () => this.setFullscreen(true),
-        });
-        this.go('match');
-        keepAwake(true);
+        this.startGame(message.match, (m) => this.link?.send(m), () => this.askToLeave());
         return;
       case 'end':
         this.results = message.results;
@@ -734,6 +799,16 @@ export class App {
     }
   }
 
+  /** Puts a match on the screen. */
+  private startGame(match: MatchView, send: (message: ClientMessage) => void, leave: () => void, practice?: PracticePanel): void {
+    this.closeWindow();
+    this.endGame();
+    const { screen, sound, portraits } = this;
+    this.game = new Game({ screen, sound, portraits, match, send, leave, fill: () => this.setFullscreen(true), practice });
+    this.go('match');
+    keepAwake(true);
+  }
+
   private won({ mode, rows, you, winner }: MatchResults): boolean {
     const me = rows.find((r) => r.id === you);
     return findMode(mode)?.teams ? winner === me?.team : me?.place === 1;
@@ -755,11 +830,12 @@ export class App {
       return;
     }
     // The match is gone, and nobody said how it ended.
+    if (this.practice) return;
     if (this.place === 'match' && room.kind === 'friends' && !this.results && !this.me?.playing) return this.go('lobby');
     // Shows who is ready for the next match.
     if (this.place === 'results' && room.kind === 'friends') this.refresh();
     // Do not pull anyone out of a match, the results or the brawler picker.
-    if (this.place === 'match' || this.place === 'results' || (this.place === 'brawlers' && this.before === 'lobby')) return;
+    if (this.place === 'match' || this.place === 'results' || (PICKERS.includes(this.place) && this.before === 'lobby')) return;
     // Against bots there is nothing to wait for.
     if (room.kind === 'solo' && this.place !== 'lobby') return;
     const goal = room.kind === 'public' ? 'waiting' : 'lobby';

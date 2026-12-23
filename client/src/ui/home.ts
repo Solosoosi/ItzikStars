@@ -1,42 +1,20 @@
 // The first screen: your brawler in the middle, everything else around it.
 
 import { findMode, MODES } from '../../../shared/modes/index.ts';
-import type { ModeId } from '../../../shared/modes/types.ts';
 import type { App } from '../app.ts';
 import { canFill, isFull } from '../browser.ts';
 import { brawlerName, brawlerTitle, hebrew, t } from '../lang/index.ts';
 import { iPhoneBrowser } from '../phone.ts';
-import { save, saved } from '../store.ts';
+import { saved } from '../store.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { friendsWindow } from './friends.ts';
-import { button, face, GEAR_ICONS, iconButton, modeCard, nameField, windowBox } from './parts.ts';
+import { mapOrSurprise } from './matches.ts';
+import { button, face, GEAR_ICONS, iconButton, matchCard, nameField } from './parts.ts';
 import { freeSpot } from './party.ts';
 import { homeScreenTip, settingsWindow } from './settings.ts';
 
 export const logo = (): HTMLElement =>
   el('h1', { class: 'logo inked', attrs: { 'aria-label': 'ItzikStars', dir: 'ltr' } }, 'Itzik', el('b', { attrs: { 'aria-hidden': 'true' } }, 'St', icon('star'), 'rs'));
-
-/** All modes. `pick` runs after one was chosen. */
-export function modesWindow(app: App, pick?: (mode: ModeId) => void): HTMLElement {
-  return windowBox(
-    app,
-    t('Choose a game mode'),
-    el(
-      'div',
-      { class: 'mode-list' },
-      ...MODES.map((mode) => {
-        const card = modeCard(mode, () => {
-          save({ mode: mode.id });
-          app.closeWindow();
-          pick?.(mode.id);
-          app.refresh();
-        });
-        card.setAttribute('aria-pressed', String(mode.id === saved.mode));
-        return card;
-      }),
-    ),
-  );
-}
 
 export function homeScreen(app: App): HTMLElement {
   const { brawler } = app;
@@ -63,6 +41,7 @@ export function homeScreen(app: App): HTMLElement {
       { class: 'ways' },
       button(t('Play with friends'), { icon: 'people', look: 'green', big: true, tap: () => app.open(friendsWindow(app)) }),
       button(t('Brawlers'), { icon: 'fist', tap: () => app.go('brawlers') }),
+      button(t('Training'), { icon: 'target', look: 'ink', tap: () => app.train() }),
     ),
     el(
       'button',
@@ -93,7 +72,7 @@ export function homeScreen(app: App): HTMLElement {
     el(
       'section',
       { class: 'launch' },
-      modeCard(mode, () => app.open(modesWindow(app)), icon('swap', 'icon turn')),
+      matchCard(mode, mapOrSurprise(app.wishFor(mode.id)), () => app.go('matches'), icon('swap', 'icon turn')),
       el(
         'div',
         { class: 'row' },

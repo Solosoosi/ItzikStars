@@ -2,9 +2,10 @@
 
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
-import { SPEEDS } from '../../../shared/config.ts';
+import { MAX_AMMO, SPEEDS } from '../../../shared/config.ts';
 import { findGear, type GearId, GEARS } from '../../../shared/gears.ts';
 import { withStar } from '../../../shared/kit.ts';
+import { damageOf } from '../../../shared/sim/tactics.ts';
 import type { App } from '../app.ts';
 import { saved } from '../store.ts';
 import { abilityWords, brawlerName, brawlerTitle, t, type Text, upgradeWords } from '../lang/index.ts';
@@ -27,6 +28,10 @@ const move = (def: BrawlerDef, ability: Ability, name: IconName, kind: string): 
   );
 };
 
+/** What one attack does when all of it hits. */
+const fullDamage = (attack: Ability): number =>
+  attack.kind === 'shoot' && !attack.cloud ? Math.max(attack.damage, attack.farDamage ?? 0) * (attack.bullets ?? 1) * (attack.bursts ?? 1) : attack.kind === 'punch' ? attack.damage * (attack.hits ?? 1) : attack.kind === 'throw' ? attack.damage : damageOf(attack);
+
 type Page = 'powers' | 'star' | 'gears';
 
 const heading = (def: BrawlerDef): HTMLElement[] => [
@@ -35,6 +40,9 @@ const heading = (def: BrawlerDef): HTMLElement[] => [
 ];
 
 function facts(def: BrawlerDef): HTMLElement[] {
+  const damage = fullDamage(def.attack);
+  const range = 'range' in def.attack ? def.attack.range : 0;
+  const shots = def.ammo ?? MAX_AMMO;
   return [
     el(
       'dl',
@@ -42,6 +50,9 @@ function facts(def: BrawlerDef): HTMLElement[] {
       fact('heart', t('Health'), String(def.hp), def.hp / 9000),
       fact('shoe', t('Speed'), t(SPEED_WORDS[def.speed]), (SPEEDS[def.speed] - 1.9) / 0.95),
       fact('clock', t('Reload'), t('{n} s', { n: def.reload }), 1.25 - def.reload / 2.4),
+      fact('fist', t('Damage'), String(damage), damage / 2200),
+      fact('range', t('Range'), String(range), range / 10),
+      fact('shots', t('Shots'), String(shots), shots / 8),
     ),
     move(def, def.attack, 'target', 'attack-info'),
     move(def, def.super, 'bolt', 'super-info'),
@@ -102,7 +113,7 @@ function addOns(app: App, def: BrawlerDef, latest: GearId, again: (latest: GearI
 let page: Page = 'powers';
 
 export function brawlersScreen(app: App): HTMLElement {
-  let shown = app.brawler;
+  let shown = app.looksAt;
   const info = el('section', { class: 'about' });
   const cards = BRAWLERS.map((def) => {
     const wins = saved.stats.brawlers[def.id]?.wins ?? 0;
@@ -148,16 +159,21 @@ export function brawlersScreen(app: App): HTMLElement {
     el('header', { class: 'bar' }, iconButton('back', t('Back'), () => app.leavePicker(), 'flip'), el('h1', { class: 'inked', text: t('Brawlers') })),
     el('div', { class: 'cards', attrs: { 'data-keep': 'cards' } }, ...cards),
     info,
-    button(t('Choose'), {
-      icon: 'check',
-      look: 'sun',
-      big: true,
-      tap: () => {
-        app.choose(shown);
-        app.click('pick');
-        app.leavePicker();
-      },
-    }),
+    el(
+      'div',
+      { class: 'row decide' },
+      button(t('Try'), { icon: 'target', look: 'ink', big: true, tap: () => app.train(shown) }),
+      button(t('Choose'), {
+        icon: 'check',
+        look: 'sun',
+        big: true,
+        tap: () => {
+          app.choose(shown);
+          app.click('pick');
+          app.leavePicker();
+        },
+      }),
+    ),
   );
   // The colors change once the screen is on the page.
   queueMicrotask(() => look(shown));

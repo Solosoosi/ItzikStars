@@ -1,11 +1,11 @@
 // Runs one match: takes what players press, moves the world, and tells every
 // player what they can see.
 
-import { findBrawler } from '../brawlers/index.ts';
+import { findFighter } from '../brawlers/_dummy.ts';
 import { INTRO_SECONDS, ticks } from '../config.ts';
 import type { Kit } from '../kit.ts';
 import type { GameMap } from '../maps/types.ts';
-import type { ModeDef } from '../modes/types.ts';
+import type { ModeDef, Practice } from '../modes/types.ts';
 import {
   Flag,
   type MatchResults,
@@ -15,6 +15,7 @@ import {
   type WireFighter,
 } from '../protocol.ts';
 import { Bot, type BotLevel } from '../sim/bots.ts';
+import { DummyBot } from '../sim/dummies.ts';
 import { canWalk, type Command, createFighter, type Fighter, isStunned, walkingSpeed } from '../sim/fighter.ts';
 import { World } from '../sim/world.ts';
 
@@ -30,7 +31,7 @@ export interface Seat {
 interface Player {
   fighter: Fighter;
   /** Set while the computer plays: for bots, and for people who lost their connection. */
-  bot: Bot | null;
+  bot: Bot | DummyBot | null;
   commands: Command[];
   /** Steps this player may still use up. Stops anyone from moving faster than time. */
   budget: number;
@@ -55,6 +56,8 @@ const MAX_SAVED_STEPS = 8;
 /** With more than this many waiting, use two per step to catch up. */
 const COMFORTABLE_QUEUE = 2;
 const MAX_QUEUE = 30;
+/** Nobody waits for others on the training ground. */
+const QUICK_INTRO = 0.5;
 
 export class Match {
   readonly world: World;
@@ -64,16 +67,17 @@ export class Match {
   constructor(options: { mode: ModeDef; map: GameMap; seats: Seat[]; level: BotLevel; seed: number }) {
     this.level = options.level;
     const fighters = options.seats.map((seat, id) => {
-      const def = findBrawler(seat.brawler);
+      const def = findFighter(seat.brawler);
       if (!def) throw new Error(`Unknown brawler "${seat.brawler}"`);
       // Without teams everyone is their own team.
       return createFighter(id, seat.name, def, options.mode.teams || options.mode.group ? seat.team : id, seat.bot, seat.kit);
     });
     this.world = new World(options.map, options.mode, fighters, options.seed);
-    this.world.frozenUntil = ticks(INTRO_SECONDS);
+    const { dummies } = options.mode;
+    this.world.frozenUntil = ticks(dummies ? QUICK_INTRO : INTRO_SECONDS);
     this.players = fighters.map((fighter, i) => ({
       fighter,
-      bot: fighter.bot ? new Bot(this.world, fighter, options.level) : null,
+      bot: !fighter.bot ? null : dummies ? new DummyBot(this.world, fighter, dummies[i - 1] ?? 'stand') : new Bot(this.world, fighter, options.level),
       commands: [],
       budget: 0,
       star: options.seats[i].kit?.star ?? 0,
@@ -141,6 +145,11 @@ export class Match {
       }
     }
     this.world.step();
+  }
+
+  /** Changes something about the training ground. */
+  train(wishes: Partial<Practice>): void {
+    if (this.world.rules.wishes) Object.assign(this.world.rules.wishes, wishes);
   }
 
   emote(id: number, e: number): void {

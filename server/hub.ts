@@ -193,7 +193,7 @@ export class Hub {
         return;
       }
       case 'quick': {
-        const room = this.findPublic(message.mode, 1);
+        const room = this.findPublic(message.mode, 1, message.map ?? '');
         if (!room) return fail(socket, 'server-full');
         this.enterRoom(session, room);
         return;
@@ -221,9 +221,9 @@ export class Hub {
   }
 
   /** Where these people can play with others: a room that waits for players, or a new one. */
-  private readonly findPublic: Matchmaker = (mode, people) => {
+  private readonly findPublic: Matchmaker = (mode, people, map) => {
     const waiting = [...this.rooms.values()].find((r) => r.kind === 'public' && r.mode === mode && !r.empty && r.placesFor(people));
-    return waiting ?? this.open('public', { mode });
+    return waiting ?? this.open('public', { mode, map });
   };
 
   private open(kind: 'friends' | 'public', setup?: ConstructorParameters<typeof Room>[0]['setup']): Room | null {

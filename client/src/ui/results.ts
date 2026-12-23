@@ -54,7 +54,7 @@ export function resultsScreen(app: App): HTMLElement {
     el('h1', { class: 'inked', text: title }),
     el(
       'section',
-      { class: `teams${teams ? '' : ' single'}`, attrs: { 'data-keep': 'teams' } },
+      { class: `teams${teams ? '' : ' single'}${teams && results.rows.length > 6 ? ' tight' : ''}`, attrs: { 'data-keep': 'teams' } },
       ...(teams
         ? [
             el('div', { class: 'team mine' }, list(byScore.filter((r) => r.team === me.team))),

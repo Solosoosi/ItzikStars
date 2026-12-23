@@ -15,11 +15,10 @@ const FRICTION = 1.6;
 const GRAB = 0.85;
 const CELEBRATE = 2.5;
 
-export const football: ModeDef = {
-  id: 'football',
-  name: 'Football',
+const match = (words: Pick<ModeDef, 'id' | 'name' | 'size'>, hebrewName: string): ModeDef => ({
+  ...words,
   goal: `Carry or kick the ball into the other goal. First to ${GOALS_TO_WIN} goals wins`,
-  hebrew: { name: 'כדורגל', goal: `מכניסים את הכדור לשער השני. מנצחים עם ${GOALS_TO_WIN} שערים` },
+  hebrew: { name: hebrewName, goal: `מכניסים את הכדור לשער השני. מנצחים עם ${GOALS_TO_WIN} שערים` },
   teams: true,
   respawn: 3,
 
@@ -204,4 +203,7 @@ export const football: ModeDef = {
       },
     };
   },
-};
+});
+
+export const football = match({ id: 'football', name: 'Football' }, 'כדורגל');
+export const football5 = match({ id: 'football5', name: 'Football 5v5', size: 5 }, 'כדורגל 5 על 5');

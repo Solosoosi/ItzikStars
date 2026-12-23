@@ -3,23 +3,22 @@ import { distance } from '../math.ts';
 import type { Fighter } from '../sim/fighter.ts';
 import type { ModeDef, ModeResult } from './types.ts';
 
-/** Hold this many stars... */
-const GOAL = 10;
-/** ...for this many seconds to win. */
+/** Hold the stars for this many seconds to win. */
 const HOLD = 15;
 const TIME = 210;
 /** With a tie at the end the match goes on for this long. The next lead wins. */
 const OVERTIME = 60;
 const FIRST_STAR = 2;
-const STAR_EVERY = 6;
 /** The fountain rests while this many stars lie around. */
 const MAX_ON_GROUND = 8;
 
-export const starGrab: ModeDef = {
-  id: 'starGrab',
-  name: 'Star Grab',
-  goal: `Collect ${GOAL} stars with your team and hold them for ${HOLD} seconds`,
-  hebrew: { name: 'ציד כוכבים', goal: `אוספים עם הקבוצה ${GOAL} כוכבים ומחזיקים אותם ${HOLD} שניות` },
+/** `goal` stars win, and a new one comes out `every` so many seconds. */
+const grab = ({ goal, every, ...words }: Pick<ModeDef, 'id' | 'name' | 'size'> & { hebrewName: string; goal: number; every: number }): ModeDef => ({
+  id: words.id,
+  name: words.name,
+  size: words.size,
+  goal: `Collect ${goal} stars with your team and hold them for ${HOLD} seconds`,
+  hebrew: { name: words.hebrewName, goal: `אוספים עם הקבוצה ${goal} כוכבים ומחזיקים אותם ${HOLD} שניות` },
   teams: true,
   respawn: 3,
 
@@ -42,7 +41,7 @@ export const starGrab: ModeDef = {
         if (world.tick < start()) return;
         if (nextStar < 0) nextStar = start() + ticks(FIRST_STAR);
         if (world.tick >= nextStar) {
-          nextStar = world.tick + ticks(STAR_EVERY);
+          nextStar = world.tick + ticks(every);
           const lying = world.pickups.filter((p) => p.kind === 'star').length;
           if (lying < MAX_ON_GROUND) world.dropPickup('star', center.x, center.y, 1.8);
         }
@@ -52,7 +51,7 @@ export const starGrab: ModeDef = {
         const leader = blue === red ? -1 : blue > red ? 0 : 1;
         const best = Math.max(blue, red);
 
-        if (leader >= 0 && best >= GOAL) {
+        if (leader >= 0 && best >= goal) {
           if (hold?.team !== leader) hold = { team: leader, until: world.tick + ticks(HOLD) };
           if (world.tick >= hold.until) result = { winner: leader };
         } else {
@@ -74,7 +73,7 @@ export const starGrab: ModeDef = {
       state: () => ({
         time: timeLeft(),
         score: [count(0), count(1)],
-        target: GOAL,
+        target: goal,
         ...(hold && { countdown: { team: hold.team, seconds: Math.ceil((hold.until - world.tick) / ticks(1)) } }),
       }),
 
@@ -83,7 +82,9 @@ export const starGrab: ModeDef = {
 
       objective(f: Fighter) {
         const home = world.map.teamSpawns[f.team][0] ?? center;
-        const side = (f.id % 3) - 1;
+        const team = world.fighters.filter((o) => o.team === f.team);
+        /** Everybody has their own lane, from the left to the right. */
+        const side = team.indexOf(f) - (team.length - 1) / 2;
         if (hold?.team === f.team) {
           // We are winning: whoever carries many stars stays back, and the others stand in front of them.
           if (f.carry >= 3) return { x: (center.x + home.x) / 2, y: center.y + (home.y - center.y) * 0.75, rank: 'critical' };
@@ -112,4 +113,7 @@ export const starGrab: ModeDef = {
       },
     };
   },
-};
+});
+
+export const starGrab = grab({ id: 'starGrab', name: 'Star Grab', hebrewName: 'ציד כוכבים', goal: 10, every: 6 });
+export const starGrab5 = grab({ id: 'starGrab5', name: 'Star Grab 5v5', hebrewName: 'ציד כוכבים 5 על 5', size: 5, goal: 15, every: 4 });

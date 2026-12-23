@@ -499,9 +499,11 @@ export class World {
       // Fill the places from the middle outwards.
       const spots = teamSpawns[f.team];
       const place = this.fighters.filter((other) => other.team === f.team).indexOf(f);
+      // On the training ground everybody has their own place.
+      const own = this.mode.dummies ? spots[place] : undefined;
       const offset = Math.ceil(place / 2) * (place % 2 === 0 ? 1 : -1);
       const index = Math.floor((spots.length - 1) / 2) + offset;
-      spot = spots[((index % spots.length) + spots.length) % spots.length];
+      spot = own ?? spots[((index % spots.length) + spots.length) % spots.length];
       f.facing = f.team === 0 ? 270 : 90;
     } else if (this.mode.group) {
       const team = this.fighters.filter((other) => other.team === f.team);

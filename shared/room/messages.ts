@@ -5,7 +5,7 @@ import { findBrawler } from '../brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../config.ts';
 import { readKit } from '../kit.ts';
 import { findMap } from '../maps/index.ts';
-import { findMode } from '../modes/index.ts';
+import { MODES } from '../modes/index.ts';
 import type { ModeId } from '../modes/types.ts';
 import type { BotSetting, ClientMessage, Setup, WireCommand } from '../protocol.ts';
 
@@ -22,11 +22,14 @@ export function cleanName(raw: unknown): string {
   return [...visible].slice(0, MAX_NAME_LENGTH).join('').trim() || 'Player';
 }
 
+/** One of the modes that people play together. */
+const isMode = (raw: unknown): raw is ModeId => MODES.some((mode) => mode.id === raw);
+
 function readSetup(raw: unknown): Partial<Setup> | null {
   if (!isObject(raw)) return null;
   const setup: Partial<Setup> = {};
-  if (typeof raw.mode === 'string' && findMode(raw.mode)) setup.mode = raw.mode as ModeId;
-  if (typeof raw.map === 'string' && findMap(raw.map)) setup.map = raw.map;
+  if (isMode(raw.mode)) setup.mode = raw.mode;
+  if (typeof raw.map === 'string' && (raw.map === '' || findMap(raw.map))) setup.map = raw.map;
   if (isInt(raw.size, 1, 5)) setup.size = raw.size;
   if (['off', 'easy', 'normal', 'hard'].includes(raw.bots as string)) setup.bots = raw.bots as BotSetting;
   if (raw.against === 'others' || raw.against === 'friends') setup.against = raw.against;
@@ -63,7 +66,7 @@ export function readMessage(text: string): ClientMessage | null {
         kit: readKit(raw.kit),
       };
     case 'quick':
-      return typeof raw.mode === 'string' && findMode(raw.mode) ? { t: 'quick', mode: raw.mode as ModeId } : null;
+      return isMode(raw.mode) ? { t: 'quick', mode: raw.mode, ...(typeof raw.map === 'string' && findMap(raw.map) && { map: raw.map }) } : null;
     case 'create':
       return { t: 'create', setup: readSetup(raw.setup) ?? {} };
     case 'join':

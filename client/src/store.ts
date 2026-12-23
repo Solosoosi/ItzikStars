@@ -17,6 +17,8 @@ export interface Saved {
   /** The chosen star power and add-ons, for every brawler where somebody chose. */
   kits: Record<string, Kit>;
   mode: ModeId;
+  /** The map you like, for every mode where you chose one. */
+  maps: Partial<Record<ModeId, string>>;
   /** How good the computer players are when you play alone. */
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
@@ -47,6 +49,7 @@ function load(): Saved {
     brawler: BRAWLERS[0].id,
     kits: {},
     mode: MODES[0].id,
+    maps: {},
     bots: 'normal',
     sound: true,
     wins: 0,

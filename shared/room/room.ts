@@ -6,6 +6,7 @@
 // either it runs them itself, or, against other people, it sends its friends into a
 // public room together (the arena) and waits here until they are back.
 
+import { dummy } from '../brawlers/_dummy.ts';
 import { BRAWLERS, findBrawler } from '../brawlers/index.ts';
 import { TICK_RATE, ticks } from '../config.ts';
 import { type Kit, randomKit } from '../kit.ts';
@@ -23,8 +24,9 @@ import { Match, type Seat } from './match.ts';
 export const MAX_TEAM_SIZE = 5;
 /** Most people in one room. */
 export const MAX_MEMBERS = 10;
-/** Players per team in a match against other people. */
+/** Players per team in a match against other people, in most modes. */
 export const TEAM_SIZE = 3;
+const sizeOf = (mode: Setup['mode']): number => findMode(mode)?.size ?? TEAM_SIZE;
 /** Players in a match without teams, once bots have filled it up. */
 const SOLO_PLAYERS = 8;
 /** How long a public room waits for more people. */
@@ -71,8 +73,8 @@ export interface Newcomer {
   team?: number;
 }
 
-/** Finds a public room with places for this many friends, or opens one. */
-export type Matchmaker = (mode: Setup['mode'], people: number) => Room | null;
+/** Finds a public room with places for this many friends, or opens one with the map they like. */
+export type Matchmaker = (mode: Setup['mode'], people: number, map: string) => Room | null;
 
 /** How many teams a mode has and how many fit in each, or null when everybody is alone. */
 function teamsOf(setup: Setup, people: number): { count: number; size: number } | null {
@@ -86,7 +88,7 @@ function teamsOf(setup: Setup, people: number): { count: number; size: number } 
 /** Most friends who can play this mode together against others. */
 export function mostTogether(mode: Setup['mode']): number {
   const def = findMode(mode);
-  return def?.teams ? TEAM_SIZE : def?.group ? Math.min(MAX_MEMBERS, def.group.size * def.group.teams) : SOLO_PLAYERS;
+  return def?.teams ? sizeOf(mode) : def?.group ? Math.min(MAX_MEMBERS, def.group.size * def.group.teams) : SOLO_PLAYERS;
 }
 
 export class Room {
@@ -116,9 +118,8 @@ export class Room {
     this.random = options.random ?? Math.random;
     this.find = options.find ?? null;
     const mode = MODES[0];
-    this.setup = { mode: mode.id, map: mapsFor(mode.id)[0].id, size: TEAM_SIZE, bots: 'normal', against: 'others' };
+    this.setup = { mode: mode.id, map: '', size: TEAM_SIZE, bots: 'normal', against: 'others' };
     if (options.setup) this.changeSetup(options.setup);
-    if (this.kind === 'public') this.setup.map = this.pick(mapsFor(this.setup.mode)).id;
   }
 
   // ---------------------------------------------------------------- members
@@ -285,6 +286,9 @@ export class Room {
         this.tellEveryone();
         this.startWhenReady();
         return;
+      case 'train':
+        if (this.kind === 'solo') this.match?.train(message.wishes);
+        return;
       case 'exit':
         this.exit(member);
         return;
@@ -301,10 +305,14 @@ export class Room {
 
   private changeSetup(change: Partial<Setup>): void {
     const next = { ...this.setup, ...change };
-    const mode = findMode(next.mode) ?? MODES[0];
+    let mode = findMode(next.mode) ?? MODES[0];
+    // The dummies have no time for guests.
+    if (mode.dummies && this.kind !== 'solo') [mode] = MODES;
     next.mode = mode.id;
-    // Keep the map if it works for this mode, otherwise take one that does.
-    if (!findMap(next.map)?.modes.includes(mode.id)) next.map = mapsFor(mode.id)[0].id;
+    // Another kind of match: as many players as it is made for, unless somebody says how many.
+    if (change.size === undefined && sizeOf(mode.id) !== sizeOf(this.setup.mode)) next.size = sizeOf(mode.id);
+    // Keep the map if it works for this mode. Otherwise it is a surprise.
+    if (!findMap(next.map)?.modes.includes(mode.id)) next.map = '';
     next.size = Math.min(MAX_TEAM_SIZE, Math.max(1, Math.round(next.size)));
     const apart = next.against === 'friends' && this.setup.against === 'others';
     this.setup = next;
@@ -368,17 +376,16 @@ export class Room {
 
   /** All friends in one team, against whoever else wants to play right now. */
   private playTogether(): void {
-    const { mode } = this.setup;
+    const { mode, map } = this.setup;
     const party = this.members.filter((m) => m.online);
-    const arena = this.find?.(mode, party.length) ?? null;
+    const arena = this.find?.(mode, party.length, map) ?? null;
     const places = arena?.placesFor(party.length);
     if (!arena || !places) {
       // Nobody to ask, or no place left: the bots always have time.
       for (const m of this.members) m.team = 0;
-      const maps = mapsFor(mode);
-      this.setup.size = TEAM_SIZE;
+      this.setup.size = sizeOf(mode);
       this.makeRoomForTeams();
-      this.start({ ...this.setup, map: this.pick(maps).id, bots: 'normal' });
+      this.start({ ...this.setup, bots: 'normal' });
       return;
     }
     this.arena = arena;
@@ -412,8 +419,8 @@ export class Room {
 
   private start(setup: Setup): void {
     const mode = findMode(setup.mode);
-    const map = findMap(setup.map);
-    if (!mode || !map || this.members.length === 0) return;
+    if (!mode || this.members.length === 0) return;
+    const map = findMap(setup.map) ?? this.pick(mapsFor(mode.id));
 
     // Whoever lost the connection just now also gets a place. A bot plays there until they are back.
     const seats: Seat[] = this.members.map((m, i) => {
@@ -436,7 +443,9 @@ export class Room {
     const { bots } = setup;
     const teams = teamsOf(setup, this.members.length);
     const count = (team: number) => seats.filter((s) => s.team === team).length;
-    if (teams) {
+    if (mode.dummies) {
+      for (const [i] of mode.dummies.entries()) seats.push({ name: `Dummy ${i + 1}`, brawler: dummy.id, team: 1, bot: true });
+    } else if (teams) {
       for (let team = 0; team < teams.count; team++) {
         // Even with bots turned off, nobody plays against an empty team.
         const wanted = bots !== 'off' ? teams.size : team < 2 ? Math.max(1, count(team)) : count(team);

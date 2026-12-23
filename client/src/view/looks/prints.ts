@@ -73,6 +73,16 @@ export function drawPrint(pen: CanvasRenderingContext2D, print: PrintStyle): voi
       for (let y = 88; y < 146; y += 9) pen.fillRect(62, y, 118 + ((y * 7) % 23), 3.5);
       for (const [x, w] of [[54, 24], [84, 40], [130, 26], [162, 38]]) pen.fillRect(x, 154, w, 50);
       return;
+    case 'target':
+      // Three circles, one inside the other.
+      for (const [radius, width] of [[62, 17], [33, 15]]) {
+        pen.lineWidth = width;
+        pen.beginPath();
+        pen.arc(128, 118, radius, 0, Math.PI * 2);
+        pen.stroke();
+      }
+      dot(128, 118, 12);
+      return;
     case 'frame':
       // Only the edge of a picture, in one thin line.
       pen.fillStyle = 'rgba(20, 60, 70, 0.28)';

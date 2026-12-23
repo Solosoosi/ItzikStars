@@ -2,7 +2,18 @@ import type { Fighter, Fire } from '../sim/fighter.ts';
 import type { Point } from '../maps/types.ts';
 import type { World } from '../sim/world.ts';
 
-export type ModeId = 'starGrab' | 'football' | 'knockout' | 'showdown' | 'duos' | 'trios';
+export type ModeId = 'starGrab' | 'football' | 'knockout' | 'starGrab5' | 'football5' | 'knockout5' | 'showdown' | 'duos' | 'trios' | 'training';
+
+/** What a wooden person on the training ground does all day. */
+export type DummyKind = 'stand' | 'walk';
+
+/** What you want on the training ground. */
+export interface Practice {
+  /** The super is always ready. */
+  super: boolean;
+  /** The dummies shoot back. */
+  fight: boolean;
+}
 
 /** What the scoreboard at the top of the screen shows. Sent to players when it changes. */
 export interface ModeState {
@@ -44,6 +55,9 @@ export interface ModeRules {
   /** False where the storm is, or will be soon. `margin` keeps some more tiles away from it. */
   isSafe?(x: number, y: number, margin: number): boolean;
 
+  /** Only on the training ground. */
+  wishes?: Practice;
+
   // Only for modes with a ball:
   ball?: Ball;
   /** The fighter with the ball pressed attack or super. */
@@ -79,6 +93,8 @@ export interface ModeDef {
   hebrew: { name: string; goal: string };
   /** Two teams, or everyone for themselves. */
   teams: boolean;
+  /** Players in each of the two teams. Default 3. */
+  size?: number;
   /**
    * Many small teams instead of everyone for themselves: how many play in each, how many teams there
    * are, and after how many seconds you are `back` while somebody of your team is still in.
@@ -86,5 +102,7 @@ export interface ModeDef {
   group?: { size: number; teams: number; back: number };
   /** Seconds until a knocked out player is back. `null` means they are out. */
   respawn: number | null;
+  /** The training ground: you against wooden people, in the order in which they stand on the map. */
+  dummies?: DummyKind[];
   create(world: World): ModeRules;
 }

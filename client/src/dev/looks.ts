@@ -126,9 +126,9 @@ const PARTS: Part[] = [
     title: 'Drawings on shirts',
     code: 'look.shirt.print',
     view: 'person',
-    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8', poster: '#ffffff', frame: '#4a4852' }).map(([print, color]) => ({
+    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8', poster: '#ffffff', frame: '#4a4852', target: '#f4e6c8' }).map(([print, color]) => ({
       name: print,
-      look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'frame' ? '#5fc3cf' : print === 'dancers' || print === 'badge' ? '#ffffff' : '#1d1a24', print } },
+      look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'frame' ? '#5fc3cf' : print === 'dancers' || print === 'badge' ? '#ffffff' : print === 'target' ? '#e0443e' : '#1d1a24', print } },
     })),
   },
   {

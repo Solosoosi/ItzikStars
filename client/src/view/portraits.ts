@@ -2,12 +2,14 @@
 // from the 3D models when the game starts, so a new brawler gets one for free.
 
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from 'three';
+import { dummy } from '../../../shared/brawlers/_dummy.ts';
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { Character, forgetModel } from './character.ts';
 import type { Screen } from './stage.ts';
 
 const SIZE = 384;
+const EVERYBODY = [...BRAWLERS, dummy];
 
 /** Where the pictures wait for the next start. They stay until there is a new version of the game. */
 const SHELF = 'itzikstars-portraits';
@@ -50,7 +52,7 @@ export class Portraits {
   /** Takes all pictures, behind the loading screen. Tells how much is done, from 0 to 1. */
   async shoot(screen: Screen, progress: (done: number) => void): Promise<void> {
     const before = await fromShelf();
-    if (before && BRAWLERS.every(({ id }) => before[id])) {
+    if (before && EVERYBODY.every(({ id }) => before[id])) {
       for (const [id, picture] of Object.entries(before)) this.pictures.set(id, picture);
       return;
     }
@@ -65,7 +67,7 @@ export class Portraits {
     renderer.setSize(SIZE, SIZE, false);
     renderer.setClearColor(0x000000, 0);
     let rested = performance.now();
-    for (const def of BRAWLERS) {
+    for (const def of EVERYBODY) {
       const character = this.pose(def);
       scene.add(character.root);
       const eyes = character.height - 0.36;
@@ -79,7 +81,7 @@ export class Portraits {
       // Matches use simpler models and the lobby rounder ones. Nobody needs this one again.
       forgetModel(def.id);
       if (performance.now() - rested > 60) {
-        progress(this.pictures.size / BRAWLERS.length);
+        progress(this.pictures.size / EVERYBODY.length);
         await new Promise(requestAnimationFrame);
         rested = performance.now();
       }

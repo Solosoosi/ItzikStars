@@ -1,8 +1,11 @@
-// Every map in the game. `types.ts` explains what the letters mean.
+// Every map in the game. `types.ts` explains what the letters mean. The bigger ones, for
+// 5 against 5 and for Trios, are in their own files.
 // Add your own here. `npm test` checks that all rows line up and everyone can get around.
 
 import type { ModeId } from '../modes/types.ts';
 import { buildMap } from './build.ts';
+import { FIVE } from './five.ts';
+import { TRIOS } from './trios.ts';
 import type { GameMap, MapSource } from './types.ts';
 
 const SOURCES: MapSource[] = [
@@ -497,7 +500,7 @@ const SOURCES: MapSource[] = [
     name: 'Dust Bowl',
     hebrew: 'קערת האבק',
     theme: 'desert',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -527,7 +530,7 @@ const SOURCES: MapSource[] = [
     name: 'Hide and Seek',
     hebrew: 'מחבואים',
     theme: 'park',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -557,7 +560,7 @@ const SOURCES: MapSource[] = [
     name: 'Ice Island',
     hebrew: 'האי הקפוא',
     theme: 'snow',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -587,7 +590,7 @@ const SOURCES: MapSource[] = [
     name: 'Flea Market',
     hebrew: 'שוק הפשפשים',
     theme: 'night',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -617,7 +620,7 @@ const SOURCES: MapSource[] = [
     name: 'Treasure Beach',
     hebrew: 'חוף האוצר',
     theme: 'beach',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -647,7 +650,7 @@ const SOURCES: MapSource[] = [
     name: 'Old Village',
     hebrew: 'הכפר הישן',
     theme: 'desert',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -677,7 +680,7 @@ const SOURCES: MapSource[] = [
     name: 'Moon Jungle',
     hebrew: 'ג׳ונגל הירח',
     theme: 'night',
-    modes: ['showdown', 'duos', 'trios'],
+    modes: ['showdown', 'duos'],
     mirror: 'quarter',
     rows: [
       '....................',
@@ -702,9 +705,40 @@ const SOURCES: MapSource[] = [
       '.P....#..***..=.....',
     ],
   },
+  {
+    id: 'training-ground',
+    name: 'Training Ground',
+    hebrew: 'מגרש אימונים',
+    theme: 'desert',
+    modes: ['training'],
+    mirror: 'none',
+    rows: [
+      '**.................**',
+      '*...................*',
+      '..........2..........',
+      '.....................',
+      '.....................',
+      '..#2#..........~~~...',
+      '..###..........~~~...',
+      '.....................',
+      '.....................',
+      '...2....2.2.2...***..',
+      '................*2*..',
+      '................***..',
+      '.....................',
+      '..==......1......##..',
+      '..=...............#..',
+      '.....................',
+      '.........*...........',
+      '.....................',
+      '.....................',
+      '..**.............**..',
+      '.....................',
+    ],
+  },
 ];
 
-export const MAPS: GameMap[] = SOURCES.map(buildMap);
+export const MAPS: GameMap[] = [...SOURCES, ...FIVE, ...TRIOS].map(buildMap);
 
 export const findMap = (id: string): GameMap | undefined => MAPS.find((map) => map.id === id);
 

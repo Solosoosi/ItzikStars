@@ -1,7 +1,7 @@
 // The messages between the game on your screen and the server.
 // Matches against bots use the same messages, only without a network in between.
 
-import type { ModeId, ModeState } from './modes/types.ts';
+import type { ModeId, ModeState, Practice } from './modes/types.ts';
 import type { Kit } from './kit.ts';
 import type { BotLevel } from './sim/bots.ts';
 import type { GameEvent, PickupKind, Source } from './sim/events.ts';
@@ -16,6 +16,7 @@ export type BotSetting = BotLevel | 'off';
 
 export interface Setup {
   mode: ModeId;
+  /** Empty: another one every time. */
   map: string;
   /** Players per team. */
   size: number;
@@ -28,7 +29,8 @@ export interface Setup {
 export type ClientMessage =
   /** First message on every connection. The token is a secret that lets you come back after losing signal. */
   | { t: 'hello'; v: number; token: string; name: string; brawler: string; kit: Kit }
-  | { t: 'quick'; mode: ModeId }
+  /** `map` counts when nobody waits yet. */
+  | { t: 'quick'; mode: ModeId; map?: string }
   | { t: 'create'; setup?: Partial<Setup> }
   | { t: 'join'; code: string }
   | { t: 'leave' }
@@ -44,6 +46,8 @@ export type ClientMessage =
   | { t: 'ready' }
   | { t: 'in'; c: WireCommand[] }
   | { t: 'emote'; e: number }
+  /** Something else about the training ground, which never needs a network. */
+  | { t: 'train'; wishes: Partial<Practice> }
   | { t: 'ping'; at: number };
 
 // ------------------------------------------------------------ server → player
