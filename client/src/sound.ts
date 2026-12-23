@@ -134,6 +134,13 @@ const RECIPES = {
   miss: { hisses: [{ from: 900, to: 4200, filter: 'bandpass', sharp: 2, seconds: 0.16, volume: 0.6 }], vary: 0.1 },
   /** Three bites. */
   snack: { hisses: [0, 0.13, 0.26].map((delay) => ({ from: 2600, to: 900, filter: 'bandpass' as const, sharp: 0.9, seconds: 0.07, volume: 0.7, delay })), beeps: melody([7, 12, 16], 0.13, 0.12, 'sine', 0.16), vary: 0.08 },
+  /** The whistle of a train that comes closer. */
+  whistle: { beeps: [0, 0.62].flatMap((delay) => [523, 622, 784].map((from) => ({ from, to: from * 0.985, wave: 'square' as const, seconds: delay ? 0.8 : 0.42, volume: 0.09, delay }))), hisses: [{ from: 3200, to: 2600, filter: 'bandpass', sharp: 1.2, seconds: 1.3, volume: 0.2 }] },
+  /** Wheels over the gaps between the rails. */
+  chug: { hisses: [{ from: 900, to: 200, seconds: 0.12, volume: 0.6 }, { from: 700, to: 160, seconds: 0.14, volume: 0.5, delay: 0.13 }], beeps: [{ from: 82, to: 50, wave: 'triangle', seconds: 0.24, volume: 0.5 }], vary: 0.08 },
+  /** In here, out there. */
+  port: { beeps: [{ from: 280, to: 1700, wave: 'sine', seconds: 0.2, volume: 0.3 }, { from: 1900, to: 520, wave: 'triangle', seconds: 0.24, volume: 0.22, delay: 0.14 }], hisses: [{ from: 700, to: 5200, filter: 'bandpass', sharp: 2, seconds: 0.3, volume: 0.3 }] },
+  spring: { beeps: [{ from: 130, to: 620, wave: 'triangle', seconds: 0.16, volume: 0.5 }, { from: 420, to: 980, wave: 'sine', seconds: 0.22, volume: 0.22, delay: 0.08 }], vary: 0.08 },
   pop: { beeps: [{ from: 420, to: 1000, wave: 'sine', seconds: 0.08, volume: 0.36 }], vary: 0.2 },
 } satisfies Record<string, Recipe>;
 

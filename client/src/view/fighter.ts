@@ -192,7 +192,7 @@ export class FighterView {
     return { x, y: z, z: y, heading: this.heading };
   }
 
-  jump(steps: number, tiles: number, how?: DashAbility): void {
+  jump(steps: number, tiles: number, how?: Pick<DashAbility, 'height' | 'flip' | 'sits'> | null): void {
     this.hop = { age: 0, seconds: steps * DT, height: how?.height ?? 1.2 + tiles * 0.14, flip: !!how?.flip };
     if (how?.sits) this.seated = steps * DT + SEATED;
   }

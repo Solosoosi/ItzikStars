@@ -33,14 +33,21 @@ A map is a drawing made of letters, in [`shared/maps/index.ts`](../shared/maps/i
 | `S` | the star fountain, for Star Grab |
 | `B` | the football, for Football |
 | `G` | the goal of the red team, for Football |
-| `V` | the safe of the red team, for Safe Breakers |
+| `K` | the safe of the red team, for Safe Breakers |
 | `O` | box with a power-up, for Last One Standing |
+| `_` | ice. It takes a moment to get going, and you slide on when you let go |
+| `^` `v` `<` `>` | jump pad. It throws you 5 and a half tiles that way, over walls |
+| `T` `U` `W` | teleporter. It brings you to the farthest one with the same letter, so draw them in pairs (or let the mirror make the other one) |
+| `-` | rails for a train. A whole row of them, from one side to the other |
+| `|` | rails that go down. A whole column of them |
 
 You only draw a part. The game makes the rest, so that both sides are fair:
 
 - `mirror: 'turn'`: draw the upper half and the middle row. The lower half is the same, turned around. The last row must look the same from both ends.
 - `mirror: 'quarter'`: draw the upper left quarter. The game copies it to all four corners.
 - `mirror: 'none'`: draw everything yourself.
+
+Jump pads turn around with the rest. A train comes every 17 seconds, with red lights and a whistle before it. In the upper half it drives right, in the lower half left, and in the middle it takes turns, so it is fair.
 
 The modes are called `safe` (Safe Breakers), `hill` (King of the Hill: keep the middle free, the circle is 6 tiles wide), `starGrab`, `football` and `knockout` (Team Fight), the last three with a 5 at the end for 5 against 5 (`starGrab5`), and `showdown` (Last One Standing), `duos` and `trios` (the same in small teams). Good sizes: 21 letters wide for teams of three, 27 for teams of five, 40 for `showdown` and `duos`, 54 for `trios`.
 

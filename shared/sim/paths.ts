@@ -82,19 +82,28 @@ export function distancesTo(grid: Grid, goalTile: number): Float32Array {
   let tail = 0;
   steps[goalTile] = 0;
   queue[tail++] = goalTile;
+  const reach = (tile: number, count: number) => {
+    if (steps[tile] !== Infinity) return;
+    steps[tile] = count;
+    queue[tail++] = tile;
+  };
+  /** From where jump pads and teleporters bring you to a tile. */
+  const sources = new Map<number, number[]>();
+  for (const [from, to] of grid.launches) sources.set(to, [...(sources.get(to) ?? []), from]);
   while (head < tail) {
     const tile = queue[head++];
     const column = tile % width;
     const row = (tile - column) / width;
+    if (!grid.launches.has(tile)) for (const from of sources.get(tile) ?? []) reach(from, steps[tile] + 1);
     // Straight steps only: the diagonal shortcuts are taken when following the path.
     for (let i = 0; i < 4; i++) {
       const c = column + AROUND[i][0];
       const r = row + AROUND[i][1];
       if (blocksWalking(grid.tile(c, r))) continue;
       const next = r * width + c;
-      if (steps[next] !== Infinity) continue;
-      steps[next] = steps[tile] + 1;
-      queue[tail++] = next;
+      // Nobody walks over a jump pad or a teleporter. But whoever comes out there can go on.
+      if (grid.launches.has(next)) for (const from of sources.get(next) ?? []) reach(from, steps[tile] + 2);
+      else reach(next, steps[tile] + 1);
     }
   }
   return steps;

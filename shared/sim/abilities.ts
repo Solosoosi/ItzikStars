@@ -56,6 +56,7 @@ function jumpTo(world: World, f: Fighter, ability: DashAbility, slot: Part, goal
 /** The next one of many jumps: where the player steers, or to the closest enemy, or just further ahead. */
 export function hopOn(world: World, f: Fighter, last: Motion & { kind: 'jump' }): void {
   const { ability, slot, steer } = last;
+  if (!ability) return;
   const ahead = steer >= 0 ? toRad(steer) : Math.atan2(last.toY - last.fromY, last.toX - last.fromX);
   const reach = steer >= 0 ? ability.range * 0.7 : 1.5;
   const spot = world.aimedSpot(f, toDeg(ahead), reach, ability.range);

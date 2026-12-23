@@ -9,7 +9,7 @@ import type { Ability, BrawlerDef, Look, Pool, SummonAbility } from '../../../sh
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
-import type { GameMap } from '../../../shared/maps/types.ts';
+import type { GameMap, Rail } from '../../../shared/maps/types.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { ModeDef, ModeState } from '../../../shared/modes/types.ts';
@@ -27,6 +27,7 @@ import {
 } from '../../../shared/protocol.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { abilityOf, type Slot } from '../../../shared/sim/fighter.ts';
+import { PAD_REACH, TRAIN, trainOn } from '../../../shared/sim/machines.ts';
 import { Tile } from '../../../shared/sim/grid.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
@@ -44,10 +45,10 @@ import { Particles, Shape } from '../view/particles.ts';
 import { type Plate, Plates } from '../view/plates.ts';
 import { Pointers } from '../view/pointers.ts';
 import type { Portraits } from '../view/portraits.ts';
-import { FAR, withDetail } from '../view/sculpt.ts';
+import { darker, FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
-import { TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, carriageModel, chillModel, helperModel, houseModel, houseSign, powerModel, safeModel, scooterModel, SIGN, snowboardModel, starModel, wheelModel, WHEELS } from '../view/things.ts';
+import { PORTAL_COLORS, TEAM_COLORS, THEMES } from '../view/themes.ts';
+import { boxModel, carriageModel, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wheelModel, WHEELS } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -176,6 +177,11 @@ export class Game {
   private later: { left: number; run: () => void }[] = [];
   /** When the next warning about our safe can come. */
   private nextAlarm = 0;
+  /** When each jump pad threw somebody the last time. */
+  private readonly sprung = new Map<number, number>();
+  /** Rails with a train that is about to come. */
+  private readonly whistling = new Set<number>();
+  private nextChug = 0;
   /** The circle in the middle that somebody has to hold. */
   private zone: ModeState['zone'];
 
@@ -723,11 +729,21 @@ export class Game {
       case 'jump': {
         const spot = this.spotOf(event.id);
         const view = this.fighters[event.id];
+        if (event.pad) {
+          this.onPad(view, event.n);
+          return;
+        }
         const jump = jumpOf(view.def);
         view.jump(event.n, spot ? distance(spot.x, spot.y, event.tx, event.ty) : 4, jump);
         if (jump?.height && spot) effects.boom(spot.x, spot.y, 0.9, view.color);
         // A hunting jump does not know yet where it comes down.
         if (!jump?.hunts) this.markLanding(view, event.tx, event.ty, event.n);
+        return;
+      }
+      case 'port': {
+        const view = this.fighters[event.id];
+        for (const [x, y] of [[event.x, event.y], [event.tx, event.ty]]) effects.arrive(x, y, PORTAL_COLORS[this.map.portals.find((p) => distance(p.x, p.y, x, y) < 0.8)?.pair ?? 0]);
+        this.noise('port', event.tx, event.ty, view === this.me ? 1 : 0.6);
         return;
       }
       case 'land':
@@ -896,7 +912,7 @@ export class Game {
     }
     this.down.add(event.id);
     const by = this.fighters[event.by] ?? null;
-    this.hud.knockout(view.player, by?.player ?? null);
+    this.hud.knockout(view.player, by?.player ?? null, event.train === 1);
     if (view === this.me) {
       this.knockedBy = event.by;
       this.diedAt = this.now;
@@ -907,7 +923,7 @@ export class Game {
     // In a small team you are out when the last one is.
     const mine = view.relation !== 'enemy';
     if (mine && !this.me.alive && this.mode.respawn === null && !this.partner) {
-      this.hud.say(t('{place} place', { place: ordinal(this.left + 1) }), { small: by ? t('{name} got you', { name: playerName(by.player) }) : t('The storm got you'), tone: 'bad', seconds: 2.6 });
+      this.hud.say(t('{place} place', { place: ordinal(this.left + 1) }), { small: by ? t('{name} got you', { name: playerName(by.player) }) : t(event.train ? 'The train got you' : 'The storm got you'), tone: 'bad', seconds: 2.6 });
     }
     if (view === this.me) return;
     if (event.by === this.match.you) {
@@ -1113,6 +1129,99 @@ export class Game {
     particles.draw({ shape: Shape.Fire, param, x, y: y - this.stage.side * 0.02, z: 0.6, size: 0.17 * flicker * alpha, color, alpha });
   }
 
+  /** Thrown through the air, with a somersault. */
+  private onPad(view: FighterView, steps: number): void {
+    const { x, y } = this.spotOf(view.player.id) ?? view;
+    const pad = this.map.pads.findIndex((p) => distance(p.x, p.y, x, y) < 1);
+    if (pad >= 0) this.sprung.set(pad, this.now);
+    view.jump(steps, PAD_REACH, { height: 2.3, flip: true });
+    this.effects.poof(x, y);
+    this.noise('spring', x, y, view === this.me ? 1 : 0.6);
+  }
+
+  /** Jump pads, teleporters and trains. */
+  private drawMachines(step: number): void {
+    const { pads, portals } = this.map;
+    const { particles, now } = this;
+    pads.forEach(({ x, y, dx, dy }, i) => {
+      // It jumps up with whoever it throws, and shakes for a moment.
+      const since = now - (this.sprung.get(i) ?? -9);
+      const spring = since < 0.6 ? Math.exp(-since * 7) * Math.cos(since * 26) * 0.2 : 0;
+      this.batch('pad', padModel, 0.03).put({ x, y, z: Math.max(-0.05, spring), size: 0.86, heading: Math.atan2(dy, dx) });
+      // Arrows that run ahead, so you know where it goes.
+      const t = (now * 0.9 + i * 0.37) % 1;
+      particles.draw({ shape: Shape.Slice, flat: true, param: 0.9, turn: Math.atan2(dy, dx) + Math.PI, x: x + dx * (0.75 + t * 0.9), y: y + dy * (0.75 + t * 0.9), z: 0.03, size: 0.3, color: '#ffd23f', alpha: Math.sin(t * Math.PI) * 0.75 });
+    });
+    for (const { x, y, pair } of portals) {
+      const color = PORTAL_COLORS[pair];
+      this.batch(`portal ${pair}`, () => portalModel(color), 0.03).put({ x, y, z: 0, size: 1, heading: 0 });
+      particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.62, color: darker(color, 0.55).getStyle(), alpha: 0.95 });
+      for (const shift of [0, 0.33, 0.66]) {
+        const t = (now * 0.6 + shift) % 1;
+        particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: 0.034 + t * 0.01, size: 0.6 * (1 - t), color, alpha: Math.min(1, t * 4) });
+      }
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.05, size: 1.05 + Math.sin(now * 3 + x) * 0.08, color, alpha: 0.5 });
+    }
+    this.map.rails.forEach((rail, i) => this.drawTrain(rail, i, step - this.match.begins));
+  }
+
+  private drawTrain(rail: Rail, i: number, step: number): void {
+    const { particles, now, map } = this;
+    const { across, at } = rail;
+    const long = across ? map.width : map.height;
+    const { head, way, wait } = trainOn(rail, map, step);
+    /** From a distance along the way of the train to a place on the map. */
+    const spot = (along: number, side = 0) => {
+      const a = way === 1 ? along : long - along;
+      return across ? { x: a, y: at + side } : { x: at + side, y: a };
+    };
+    const heading = (across ? 0 : Math.PI / 2) + (way === 1 ? 0 : Math.PI);
+    const soon = wait > 0 && wait < TRAIN.warning;
+    const alert = soon || wait === 0;
+    // Two signals at the sides of the map, one at each end.
+    for (const [along, side] of [[1.2, -1], [long - 1.2, 1]]) {
+      const lamp = across ? { x: along, y: at + side } : { x: at + side, y: along };
+      this.batch('signal', signalModel, 0.03).put({ ...lamp, z: 0, size: 1, heading: (this.stage.side * Math.PI) / 2 });
+      if (alert && now % 0.5 < 0.28) particles.draw({ shape: Shape.Glow, x: lamp.x, y: lamp.y, z: 1.08, size: 0.75, color: '#ff3b3b', alpha: 0.95 });
+    }
+    if (soon) {
+      const beat = 0.5 + 0.5 * Math.sin(now * 13);
+      for (let a = 0.5; a < long; a++) {
+        // Red spots that run the way the train will come.
+        const { x, y } = spot(a);
+        const run = (((a / 5 - now * 2.2) % 1) + 1) % 1;
+        particles.draw({ shape: Shape.Slice, flat: true, param: 1, turn: heading + Math.PI, x, y, z: 0.04, size: 0.62, color: '#ff3b3b', alpha: 0.22 + beat * 0.18 + run * 0.4 });
+      }
+    }
+    // A bit before it comes in and after it leaves you can see it on the rails outside.
+    const front = wait > 0 ? (wait < 1 ? -wait * TRAIN.speed : NaN) : head;
+    const last = trainOn(rail, map, step - Math.round(TICK_RATE * 0.8));
+    const tail = wait > 0 && last.wait === 0 ? last.head + TRAIN.speed * 0.8 : NaN;
+    for (const [nose, turned] of [[front, false], [tail, last.way !== way]] as const) {
+      if (Number.isNaN(nose)) continue;
+      const point = (along: number) => (turned ? spot(long - along) : spot(along));
+      const ahead = heading + (turned ? Math.PI : 0);
+      const rattle = Math.sin(now * 40) * 0.012;
+      for (const { kind, behind } of TRAIN_PARTS) {
+        this.batch(kind, kind === 'engine' ? engineModel : wagonModel, 0.03).put({ ...point(nose - behind), z: 0.03 + rattle * (kind === 'engine' ? 1 : -1), size: 1, heading: ahead });
+      }
+      const { x, y } = point(nose - 0.55);
+      if (Math.random() < 0.45) particles.emit({ shape: Shape.Puff, x, y, z: 1.95, size: 0.2, grow: 0.75, color: '#e9e4f2', alpha: 0.75, life: 0.9, dz: 1.2 });
+      const beside = point(clamp(nose - 3, 0, long));
+      const away = distance(beside.x, beside.y, this.me.x, this.me.y);
+      if (now > this.nextChug) {
+        this.nextChug = now + 0.27;
+        this.noise('chug', beside.x, beside.y, 1);
+      }
+      if (away < 6) this.stage.bump(0.22 * (1 - away / 6));
+    }
+    if (soon && !this.whistling.has(i)) {
+      this.whistling.add(i);
+      // Everybody hears it, wherever they are.
+      if (i === 0) this.options.sound.play('whistle', { volume: 0.6 });
+    } else if (!soon) this.whistling.delete(i);
+  }
+
   /** The circle on the floor, in the color of whoever has it. */
   private drawZone({ radius, team }: NonNullable<ModeState['zone']>): void {
     const { particles, now } = this;
@@ -1149,6 +1258,7 @@ export class Game {
     for (const batch of this.batches.values()) batch.begin();
     const { particles, now } = this;
     if (this.zone) this.drawZone(this.zone);
+    this.drawMachines(step);
 
     for (const [id, thing] of this.things) {
       const { wire, track } = thing;

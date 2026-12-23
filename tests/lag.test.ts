@@ -51,16 +51,18 @@ interface Report {
 }
 
 /** Two people run around for a while. Reports what the first one sees. */
-function run(lagMs: number, jitterMs: number, seconds = 25): Report {
+function run(lagMs: number, jitterMs: number, mapId = 'star-square', seconds = 25): Report {
   const random = numbers(lagMs * 31 + jitterMs + 7);
   const lag = () => (lagMs + random() * jitterMs) / 1000;
-  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'knockout', map: 'star-square', bots: 'off', size: 1 }, random });
+  const room = new Room({ code: '1', kind: 'friends', setup: { against: 'friends', mode: 'knockout', map: mapId, bots: 'off', size: 1 }, random });
   const speed = SPEEDS.normal;
+  // On ice you go on when you let go.
+  const icy = mapId === 'frozen-lake';
 
   const people = ['a', 'b'].map((id, i) => {
     const down = new Wire<ServerMessage>(lag);
     const up = new Wire<WireCommand>(lag);
-    const map = findMap('star-square');
+    const map = findMap(mapId);
     if (!map) throw new Error('map is gone');
     return { id, i, down, up, clock: new Clock(), self: new Self(new Grid(map.width, map.height, map.tiles), MAX_AMMO), other: new Track(), move: -1, turnAt: 0, waiting: 0, x: 0, y: 0, ox: NaN, oy: NaN, alive: true, seen: false, begins: 1e9 };
   });
@@ -110,7 +112,7 @@ function run(lagMs: number, jitterMs: number, seconds = 25): Report {
       p.self.place(frame, move, p.waiting, view);
       if (p.i !== 0) continue;
       if (started && now > 5) {
-        const steered = move < 0 ? 0 : speed * frame;
+        const steered = move < 0 && !icy ? 0 : speed * frame;
         // Walls may stop you, but nothing may push you further than you walk.
         report.ownJump = Math.max(report.ownJump, distance(p.self.x, p.self.y, p.x, p.y) - steered);
         const { gapX, gapY } = p.self as unknown as { gapX: number; gapY: number };
@@ -144,5 +146,12 @@ describe('online play feels smooth', () => {
     expect(report.ownGap).toBeLessThan(0.25);
     expect(report.ownJump).toBeLessThan(0.05);
     expect(report.otherJump).toBeLessThan(0.12);
+  });
+
+  test('also on ice', () => {
+    const report = run(45, 25, 'frozen-lake');
+    expect(report.walked).toBeGreaterThan(15);
+    expect(report.ownGap).toBeLessThan(0.3);
+    expect(report.ownJump).toBeLessThan(0.05);
   });
 });

@@ -8,7 +8,7 @@ A fast arena game for you and your friends, in the browser and on Android. Two t
 - **11 game modes**: Safe Breakers, King of the Hill, Star Grab, Football and Team Fight (the last three also 5 against 5), and Last One Standing alone, in duos or in trios
 - A **training ground** with wooden dummies, to try every brawler before a match
 - **2 star powers for everybody** and **8 blue add-ons**, like a shield that grows back. Choose them on the page of a brawler
-- **36 maps**, and [you can draw more](docs/draw-a-map.md)
+- **51 maps**, some with ice, jump pads, teleporters or a train, and [you can draw more](docs/draw-a-map.md)
 - Works on iPhones, Android phones, tablets and computers, all in the same room
 - In English and **Hebrew**. The button at the top of the start page changes it
 

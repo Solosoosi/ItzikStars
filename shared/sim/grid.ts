@@ -16,11 +16,13 @@ export const Tile = {
   Water: 5,
   /** The floor under a power box, blocked until the box breaks. */
   Box: 6,
+  /** Floor, but slippery. */
+  Ice: 7,
 } as const;
 
 type BlockTest = (tile: number) => boolean;
 
-export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bush;
+export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bush && t !== Tile.Ice;
 export const blocksShots: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Solid;
 export const isBreakable: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Bush;
 
@@ -31,6 +33,8 @@ export class Grid {
   readonly width: number;
   readonly height: number;
   readonly tiles: Uint8Array;
+  /** Whoever steps on one of these tiles is thrown or sent to another one. */
+  readonly launches = new Map<number, number>();
 
   constructor(width: number, height: number, tiles: ArrayLike<number>) {
     this.width = width;

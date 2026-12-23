@@ -190,6 +190,7 @@ export const HEBREW = {
   'You won!': 'מקום ראשון!',
   '{place} place': 'מקום {place}',
   '{name} got you': 'נפלת מול {name}',
+  'The train got you': 'הרכבת דרסה אותך',
   'The storm got you': 'נתפסת בסערה',
   'Back in {n}': 'חוזרים בעוד {n}',
 

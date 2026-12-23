@@ -232,7 +232,7 @@ export class Hud {
     this.heads.get(id)?.classList.remove('out');
   }
 
-  knockout(victim: PlayerView, by: PlayerView | null): void {
+  knockout(victim: PlayerView, by: PlayerView | null, train = false): void {
     // The face goes dark, and lights up from below until they are back.
     const wait = findMode(this.match.mode)?.respawn;
     const head = this.heads.get(victim.id);
@@ -240,7 +240,7 @@ export class Hud {
       head.classList.add('out');
       head.lastElementChild?.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(0)' }], { duration: wait * 1000 });
     }
-    const line = el('div', { class: 'line' }, by && this.person(by), icon('burst'), this.person(victim));
+    const line = el('div', { class: 'line' }, by && this.person(by), icon(train ? 'train' : 'burst'), this.person(victim));
     this.feedList.append(line);
     if (by?.id === this.match.you) line.classList.add('yours');
     while (this.feedList.children.length > LINES) this.feedList.firstChild?.remove();

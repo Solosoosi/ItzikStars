@@ -21,7 +21,7 @@ import {
   TICK_RATE,
   ticks,
 } from '../config.ts';
-import type { GameMap, Point } from '../maps/types.ts';
+import type { GameMap, Point, Rail } from '../maps/types.ts';
 import { angleDelta, clamp, createRandom, distance, distanceToSegment, headingTo, toDeg, toRad, wrapDeg } from '../math.ts';
 import type { ModeDef, ModeRules } from '../modes/types.ts';
 import { castAbility, hopOn } from './abilities.ts';
@@ -41,6 +41,8 @@ import {
   walkingSpeed,
 } from './fighter.ts';
 import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
+import { connect, landingOf, PAD_FLIGHT, STEP_ON, TRAIN, trainOn } from './machines.ts';
+import { walk } from './walk.ts';
 
 /** How far apart two people in a hug stand, in tiles. */
 const HUG_REACH = 0.8;
@@ -174,11 +176,14 @@ export class World {
   bullets: FlyingBullet[] = [];
   lobs: Lob[] = [];
   private scheduled: Scheduled[] = [];
+  /** Whoever goes out right now was hit by a train. */
+  private crashed = false;
   private nextId = 100;
 
   constructor(map: GameMap, mode: ModeDef, fighters: Fighter[], seed: number) {
     this.map = map;
     this.grid = new Grid(map.width, map.height, map.tiles);
+    connect(this.grid, map);
     this.mode = mode;
     this.fighters = fighters;
     this.random = createRandom(seed);
@@ -199,6 +204,7 @@ export class World {
     this.tick++;
     this.runScheduled();
     for (const f of this.fighters) this.stepFighter(f);
+    for (const rail of this.map.rails) this.stepTrain(rail);
     this.stepStructures();
     this.stepBullets();
     this.stepLobs();
@@ -210,14 +216,10 @@ export class World {
   /** One step worth of what a player asked for. */
   command(f: Fighter, command: Command): void {
     if (!f.alive || this.tick < this.frozenUntil || this.rules.result) return;
-    if (command.move >= 0 && canWalk(f, this.tick)) {
-      const heading = toRad(command.move);
-      const reach = walkingSpeed(f, this.tick) * DT;
-      const next = slide(this.grid, f.x, f.y, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS);
-      f.x = next.x;
-      f.y = next.y;
+    if (canWalk(f, this.tick)) {
+      Object.assign(f, walk(this.grid, f, command.move, walkingSpeed(f, this.tick)));
       // Keep looking at the target for a moment after attacking.
-      if (this.tick - f.lastAttack > ticks(0.35)) f.facing = command.move;
+      if (command.move >= 0 && this.tick - f.lastAttack > ticks(0.35)) f.facing = command.move;
     }
     if (f.motion?.kind === 'jump') f.motion.steer = command.move;
     if (command.fire && !this.fire(f, command.fire)) {
@@ -306,7 +308,9 @@ export class World {
     if (f.perks.length > 0) this.stepPerks(f);
     const room = f.magazine - this.thrown(f);
     if (f.ammo < room) f.ammo = Math.min(room, f.ammo + (DT * this.rate(f) * (1 + f.edge.reload)) / f.def.reload);
+    if (f.motion || isStunned(f, tick)) f.vx = f.vy = 0;
     if (f.motion) this.stepMotion(f);
+    else this.stepOn(f);
     if (f.ride) this.stepRide(f, f.ride);
     if (f.dance) this.stepDance(f, f.dance);
     if (f.burn && tick >= f.burn.next) {
@@ -418,6 +422,54 @@ export class World {
     this.strike(f, slot, target, ability.damage / (ability.hugs?.squeezes ?? 1), last ? ability.effects : undefined, dx, dy);
   }
 
+  /** Jump pads and teleporters under their feet. */
+  private stepOn(f: Fighter): void {
+    const { pads, portals } = this.map;
+    if (pads.length + portals.length === 0 || !canWalk(f, this.tick)) return;
+    const at = portals.find((p) => distance(p.x, p.y, f.x, f.y) < STEP_ON);
+    // Off it and on again, or everybody would go back and forth.
+    if (!at) f.ported = false;
+    else if (!f.ported) {
+      const { x, y } = portals[at.to];
+      this.events.push({ t: 'port', id: f.id, x: round(f.x), y: round(f.y), tx: x, ty: y });
+      Object.assign(f, { x, y, ported: true });
+      return;
+    }
+    const pad = pads.find((p) => distance(p.x, p.y, f.x, f.y) < STEP_ON);
+    if (!pad) return;
+    const to = landingOf(this.grid, pad);
+    const n = ticks(PAD_FLIGHT);
+    f.motion = { kind: 'jump', fromX: f.x, fromY: f.y, toX: to.x, toY: to.y, start: this.tick, until: this.tick + n, ability: null, slot: 0, prey: null, hops: 0, steer: -1 };
+    f.facing = wrapDeg(toDeg(Math.atan2(pad.dy, pad.dx)));
+    this.events.push({ t: 'jump', id: f.id, tx: round(to.x), ty: round(to.y), n, pad: 1 });
+  }
+
+  /** The train runs over everybody who stands in its way, whatever their team. */
+  private stepTrain(rail: Rail): void {
+    const step = this.tick - this.frozenUntil;
+    const { head, way, wait } = trainOn(rail, this.map, step);
+    if (wait > 0) return;
+    const length = rail.across ? this.map.width : this.map.height;
+    /** Is this place under the train? */
+    const under = (x: number, y: number, radius: number) => {
+      const [along, side] = rail.across ? [x, y - rail.at] : [y, x - rail.at];
+      const behind = head - (way === 1 ? along : length - along);
+      return Math.abs(side) < TRAIN.half + radius * 0.6 && behind > -radius && behind < TRAIN.length;
+    };
+    for (const f of this.fighters) {
+      if (!f.alive || isAirborne(f) || f.immuneUntil > this.tick || f.runOver > this.tick || !under(f.x, f.y, f.radius)) continue;
+      f.runOver = this.tick + ticks(1.5);
+      this.crashed = true;
+      this.hurt(f, TRAIN.damage, null, false);
+      this.crashed = false;
+      if (!f.alive) continue;
+      // Off to the closer side, and a bit along with it.
+      const off = (rail.across ? f.y : f.x) >= rail.at ? 1 : -1;
+      this.push(f, rail.across ? way * 0.8 : off, rail.across ? off : way * 0.8, 2.6);
+    }
+    for (const s of this.structures) if (s.alive && s.kind !== 'box' && s.kind !== 'safe' && under(s.x, s.y, s.radius)) this.hurt(s, 99999, null, false);
+  }
+
   private stepMotion(f: Fighter): void {
     const motion = f.motion;
     if (!motion) return;
@@ -433,7 +485,7 @@ export class World {
       if (t >= 1) {
         f.motion = null;
         const { ability, slot } = motion;
-        this.explode(f, slot, f.x, f.y, ability.radius ?? 1.5, ability.damage, ability.effects, ability.breaksWalls);
+        if (ability) this.explode(f, slot, f.x, f.y, ability.radius ?? 1.5, ability.damage, ability.effects, ability.breaksWalls);
         if (motion.hops > 0 && f.alive && !this.rules.result) hopOn(this, f, motion);
       }
       return;
@@ -471,7 +523,7 @@ export class World {
   /** Steers a jump after its prey. The last moment is fixed, so whoever is quick can get away. */
   private hunt(f: Fighter, jump: Motion & { kind: 'jump' }): void {
     const { prey, ability } = jump;
-    if (!prey) return;
+    if (!prey || !ability) return;
     const spot = this.grid.nearestFit(prey.x, prey.y, BODY_RADIUS);
     const far = distance(jump.fromX, jump.fromY, spot.x, spot.y) > ability.range + 2;
     const lost = far || !prey.alive || !this.isVisible(f.team, prey);
@@ -767,7 +819,7 @@ export class World {
       // Nobody is left to wait for them.
       else for (const f of team) f.respawnAt = -1;
     }
-    this.events.push({ t: 'ko', id: target.id, by: by?.id ?? -1 });
+    this.events.push({ t: 'ko', id: target.id, by: by?.id ?? -1, ...(this.crashed && { train: 1 as const }) });
     this.rules.onKnockout?.(target, by);
     // The power cubes stay where they fell.
     target.maxHp -= target.power * POWER_HP;

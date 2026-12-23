@@ -189,6 +189,8 @@ export class Match {
         canWalk(self, world.tick) && world.tick >= world.frozenUntil ? 1 : 0,
         self.respawnAt,
         Math.max(0, self.hackedUntil - world.tick),
+        Math.round(self.vx * 1000),
+        Math.round(self.vy * 1000),
       ],
     };
     if (world.events.length > 0) snapshot.e = world.events;

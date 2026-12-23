@@ -5,6 +5,7 @@ import type { Ability } from '../brawlers/types.ts';
 import { POWER_DAMAGE, TICK_RATE } from '../config.ts';
 import { clamp, distance } from '../math.ts';
 import { abilityOf, type Fighter } from './fighter.ts';
+import { TRAIN, trainComes } from './machines.ts';
 import { type FlyingBullet, type Lob, paceOf, sizeOf, skipsDone, splashOf, type Unit, type World } from './world.ts';
 
 /** A fan this wide is only good up close. */
@@ -92,6 +93,8 @@ export function might(f: Fighter): number {
 
 /** Seconds that somebody looks ahead when shots come at them. */
 const AHEAD = 0.75;
+/** Seconds before a train comes when everybody gets off the rails. */
+const TRAIN_FEAR = 1.1;
 /** Tiles that a shot may miss by and still feels too close. */
 const CLOSE = 0.3;
 
@@ -140,6 +143,13 @@ export function danger(world: World, f: Fighter, seen: Noticed, vx: number, vy: 
     if (p.owner.team === f.team || !(p.spec.damage || p.spec.slow || p.spec.burns)) continue;
     const gap = distance(f.x + vx * 0.4, f.y + vy * 0.4, p.x, p.y) - p.spec.radius - 0.2;
     if (gap < CLOSE) bad += 0.5 * (gap > 0 ? 1 - gap / CLOSE : 1 - gap * 0.4);
+  }
+  for (const rail of world.map.rails) {
+    const [along, side, speed] = rail.across ? [f.x, f.y - rail.at, vy] : [f.y, f.x - rail.at, vx];
+    const soon = trainComes(rail, world.map, world.tick - world.frozenUntil, along);
+    if (soon > TRAIN_FEAR) continue;
+    const gap = Math.abs(side + speed * 0.3) - TRAIN.half - f.radius;
+    if (gap < CLOSE) bad += 3 * (gap > 0 ? 1 - gap / CLOSE : 1 - gap * 0.5);
   }
   return bad;
 }

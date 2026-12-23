@@ -54,6 +54,103 @@ export function safeModel(color: string): BufferGeometry {
   return model.build().rotateX(-0.36).translate(0, -0.1, 0.12);
 }
 
+/** A round plate on springs with an arrow. It throws people towards +z. */
+export function padModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [blue, yellow, dark] = ['#2f7df0', '#ffd23f', '#2b3350'];
+  model.add(0, tube(0.54, 0.6, 0.09, 24), dark, { at: [0, 0.045, 0] });
+  for (const turn of [45, 135, 225, 315]) {
+    const r = (turn * Math.PI) / 180;
+    model.add(0, tube(0.05, 0.05, 0.12, 8), '#aeb7cc', { at: [Math.sin(r) * 0.38, 0.13, Math.cos(r) * 0.38], shine: 0.7 });
+  }
+  model.add(0, tube(0.5, 0.52, 0.07, 24), yellow, { at: [0, 0.21, 0], shine: 0.4 });
+  model.add(0, tube(0.42, 0.42, 0.05, 24), blue, { at: [0, 0.235, 0], shine: 0.4 });
+  // The arrow: two chevrons, one behind the other.
+  for (const z of [-0.13, 0.13]) for (const side of [-1, 1]) model.add(0, block(0.09, 0.05, 0.31, 0.02), '#ffffff', { at: [side * 0.095, 0.265, z], turn: [0, side * -45, 0] });
+  return model.build();
+}
+
+/** The stone ring around a teleporter. */
+export function portalModel(color: string): BufferGeometry {
+  const model = new Sculpture();
+  for (let i = 0; i < 10; i++) {
+    const r = (i / 10) * Math.PI * 2;
+    model.add(0, block(0.33, 0.15, 0.2, 0.05), i % 2 ? '#8a84a8' : '#6f688f', { at: [Math.sin(r) * 0.62, 0.06, Math.cos(r) * 0.62], turn: [0, (r * 180) / Math.PI, 0] });
+    if (i % 2) model.add(0, ball(0.055, 10), color, { at: [Math.sin(r) * 0.62, 0.15, Math.cos(r) * 0.62], shine: 0.9 });
+  }
+  return model.build();
+}
+
+/** The parts of a train: how long they are, and where their middle is behind the front. */
+export const TRAIN_PARTS: { kind: 'engine' | 'wagon'; behind: number }[] = [
+  { kind: 'engine', behind: 1.7 },
+  { kind: 'wagon', behind: 5.05 },
+  { kind: 'wagon', behind: 8.15 },
+];
+
+const addWheels = (model: Sculpture, at: number[], size: number): void => {
+  for (const z of at) {
+    for (const side of [-1, 1]) {
+      model.add(0, tube(size, size, 0.1, 16), '#2b2f40', { at: [side * 0.5, size, z], turn: [0, 0, 90] });
+      model.add(0, tube(size * 0.45, size * 0.45, 0.12, 12), '#ffc93c', { at: [side * 0.5, size, z], turn: [0, 0, 90], shine: 0.7 });
+    }
+  }
+};
+
+/** A steam engine. It drives towards +z, and its middle is in the middle. */
+export function engineModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [red, dark, gold, black] = ['#e0413d', '#a32a33', '#ffc93c', '#2b2f40'];
+  model.add(0, block(1.02, 0.2, 3.1, 0.06), black, { at: [0, 0.42, 0] });
+  addWheels(model, [-1.05, -0.35], 0.33);
+  addWheels(model, [0.45, 1.05], 0.24);
+  // The boiler with its golden bands, and the face in front.
+  model.add(0, tube(0.46, 0.46, 1.95, 22), red, { at: [0, 0.95, 0.52], turn: [90, 0, 0], shine: 0.5 });
+  for (const z of [-0.2, 0.42, 1.04]) model.add(0, tube(0.475, 0.475, 0.09, 22), gold, { at: [0, 0.95, z], turn: [90, 0, 0], shine: 0.8 });
+  model.add(0, tube(0.4, 0.44, 0.12, 22), black, { at: [0, 0.95, 1.53], turn: [90, 0, 0] });
+  model.add(0, ball(0.15, 14), '#fff3b0', { at: [0, 1.12, 1.6], shine: 1 });
+  // The shovel that clears the way.
+  model.add(0, block(1.04, 0.34, 0.16, 0.05), gold, { at: [0, 0.25, 1.62], turn: [-32, 0, 0], shine: 0.6 });
+  for (const x of [-0.36, -0.12, 0.12, 0.36]) model.add(0, block(0.09, 0.36, 0.18, 0.03), dark, { at: [x, 0.25, 1.63], turn: [-32, 0, 0] });
+  // The chimney and the bell.
+  model.add(0, tube(0.13, 0.12, 0.42, 14), black, { at: [0, 1.52, 1.15] });
+  model.add(0, tube(0.21, 0.14, 0.16, 16), gold, { at: [0, 1.76, 1.15], shine: 0.6 });
+  model.add(0, ball(0.17, 14), gold, { at: [0, 1.42, 0.42], shine: 0.9 });
+  // Where the driver sits.
+  model.add(0, block(1.06, 1.05, 1.0, 0.08), red, { at: [0, 1.05, -0.98], shine: 0.3 });
+  for (const side of [-1, 1]) model.add(0, block(0.05, 0.38, 0.5, 0.03), '#bfe6ff', { at: [side * 0.52, 1.25, -0.98], shine: 0.8 });
+  model.add(0, block(0.7, 0.34, 0.05, 0.03), '#bfe6ff', { at: [0, 1.32, -0.47], shine: 0.8 });
+  model.add(0, block(1.24, 0.12, 1.24, 0.05), black, { at: [0, 1.62, -0.98] });
+  return model.build();
+}
+
+/** A wagon full of presents nobody ordered. */
+export function wagonModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [blue, black, wood] = ['#2f7df0', '#2b2f40', '#c98f4e'];
+  model.add(0, block(0.94, 0.16, 2.8, 0.05), black, { at: [0, 0.4, 0] });
+  model.add(0, block(0.14, 0.1, 0.5, 0.03), black, { at: [0, 0.4, 1.5] });
+  addWheels(model, [-0.95, 0.95], 0.26);
+  model.add(0, block(1.08, 0.62, 2.7, 0.07), blue, { at: [0, 0.76, 0], shine: 0.3 });
+  model.add(0, block(1.12, 0.1, 2.74, 0.04), '#ffc93c', { at: [0, 1.06, 0], shine: 0.6 });
+  for (const [x, z, size, color] of [[-0.2, 0.82, 0.62, wood], [0.22, 0.12, 0.54, '#e0413d'], [-0.18, -0.55, 0.6, '#35b56a'], [0.2, -1.0, 0.46, wood]] as const) {
+    model.add(0, block(size, size, size, 0.05), color, { at: [x, 1.08 + size / 2, z], turn: [0, x * 60, 0] });
+    model.add(0, block(size + 0.02, size + 0.02, 0.1, 0.02), '#fff6df', { at: [x, 1.08 + size / 2, z], turn: [0, x * 60, 0] });
+  }
+  return model.build();
+}
+
+/** Two lamps on a post, next to the rails. They look towards +z. */
+export function signalModel(): BufferGeometry {
+  const model = new Sculpture();
+  model.add(0, tube(0.05, 0.06, 1.2, 10), '#e8e6ee', { at: [0, 0.6, 0] });
+  for (const y of [0.25, 0.65]) model.add(0, tube(0.057, 0.06, 0.16, 10), '#e0413d', { at: [0, y, 0] });
+  for (const turn of [35, -35]) model.add(0, block(0.62, 0.1, 0.03, 0.01), '#ffffff', { at: [0, 1.36, 0.03], turn: [0, 0, turn] });
+  model.add(0, block(0.56, 0.2, 0.08, 0.04), '#2b2f40', { at: [0, 1.06, 0.04] });
+  for (const side of [-1, 1]) model.add(0, ball(0.08, 12), '#ff4b4b', { at: [side * 0.18, 1.06, 0.09], shine: 1 });
+  return model.build();
+}
+
 /** The box with a power-up inside. */
 export function boxModel(): BufferGeometry {
   const box = new Sculpture()

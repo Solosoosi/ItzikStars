@@ -10,7 +10,7 @@ import { Tile } from '../../../shared/sim/grid.ts';
 import type { App } from '../app.ts';
 import { modeGoal, modeName, t } from '../lang/index.ts';
 import { saved } from '../store.ts';
-import { THEMES } from '../view/themes.ts';
+import { PORTAL_COLORS, THEMES } from '../view/themes.ts';
 import { el, icon, type IconName } from './dom.ts';
 
 export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', safe: 'safe', hill: 'flag', starGrab5: 'star', football5: 'ball', knockout5: 'burst', showdown: 'crown', duos: 'pair', trios: 'trio', training: 'target' };
@@ -180,6 +180,31 @@ export function mapPicture(map: GameMap): HTMLCanvasElement {
     pen.fillStyle = theme.water.light;
     pen.fillRect(x * unit, y * unit, unit, unit * 0.2);
   });
+  each(Tile.Ice, (x, y) => tile(x, y, Tile.Ice, (x + y) % 2 ? '#b9e4f8' : '#a9dcf5'));
+  for (const { across, at: middle } of map.rails) {
+    const long = across ? map.width : map.height;
+    const bar = (along: number, side: number, length: number, wide: number, color: string) => {
+      pen.fillStyle = color;
+      if (across) pen.fillRect(along * unit, (middle + side) * unit, length * unit, wide * unit);
+      else pen.fillRect((middle + side) * unit, along * unit, wide * unit, length * unit);
+    };
+    for (let i = 0; i < long; i += 0.75) bar(i + 0.15, -0.5, 0.35, 1, '#7d4f33');
+    for (const side of [-0.36, 0.18]) bar(0, side, long, 0.18, '#e4e7ef');
+  }
+  for (const { x, y, dx, dy } of map.pads) {
+    disc(x, y, 0.56, '#2f7df0');
+    pen.fillStyle = '#ffd23f';
+    pen.beginPath();
+    pen.moveTo((x + dx * 0.45) * unit, (y + dy * 0.45) * unit);
+    pen.lineTo((x - dx * 0.25 + dy * 0.36) * unit, (y - dy * 0.25 + dx * 0.36) * unit);
+    pen.lineTo((x - dx * 0.25 - dy * 0.36) * unit, (y - dy * 0.25 - dx * 0.36) * unit);
+    pen.fill();
+  }
+  for (const { x, y, pair } of map.portals) {
+    disc(x, y, 0.72, '#4a4468');
+    disc(x, y, 0.52, PORTAL_COLORS[pair]);
+    disc(x, y, 0.22, '#ffffff');
+  }
   for (const [team, color] of ['#2f9bff', '#ff4b4b'].entries()) {
     for (const { x, y } of map.goals[team]) {
       pen.fillStyle = color;

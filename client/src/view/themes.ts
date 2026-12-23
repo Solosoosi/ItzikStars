@@ -17,6 +17,9 @@ export interface Theme {
 /** Your own team is always blue on your screen, whichever side you play on. */
 export const TEAM_COLORS = { mine: '#2f9bff', theirs: '#ff4b4b', me: '#4ade5b' } as const;
 
+/** One for each pair of teleporters. */
+export const PORTAL_COLORS = ['#b45cff', '#ff9a3d', '#35d6c0'];
+
 export const THEMES: Record<ThemeId, Theme> = {
   desert: {
     ground: ['#f0c27c', '#e9b86f'],

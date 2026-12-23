@@ -22,8 +22,10 @@ export type GameEvent =
   /** Something was thrown and lands after `n` steps. */
   | { t: 'lob'; id: number; by: number; src: Source; x: number; y: number; tx: number; ty: number; n: number }
   | { t: 'boom'; by: number; src: Source; x: number; y: number; r: number }
-  /** A fighter jumps and lands after `n` steps. */
-  | { t: 'jump'; id: number; tx: number; ty: number; n: number }
+  /** A fighter jumps and lands after `n` steps. `pad`: a jump pad threw them. */
+  | { t: 'jump'; id: number; tx: number; ty: number; n: number; pad?: 1 }
+  /** A fighter went into a teleporter at one place and came out at the other. */
+  | { t: 'port'; id: number; x: number; y: number; tx: number; ty: number }
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
   | { t: 'buff'; id: number; slot: Part }
@@ -31,7 +33,8 @@ export type GameEvent =
   | { t: 'hack'; id: number }
   | { t: 'hit'; id: number; n: number; by: number }
   | { t: 'heal'; id: number; n: number }
-  | { t: 'ko'; id: number; by: number }
+  /** `train`: it was the train. */
+  | { t: 'ko'; id: number; by: number; train?: 1 }
   | { t: 'spawn'; id: number }
   | { t: 'pick'; id: number; k: PickupKind }
   /** A wall, crate or bush was destroyed. `i` is its place in the tile list. */

@@ -41,7 +41,8 @@ export type Motion =
       toY: number;
       start: number;
       until: number;
-      ability: DashAbility;
+      /** null: a jump pad threw them. */
+      ability: DashAbility | null;
       slot: Part;
       /** Whoever this jump follows until shortly before it comes down. */
       prey: Fighter | null;
@@ -128,6 +129,13 @@ export interface Fighter {
   /** `next` is the step of the next beat. */
   dance: { every: number; damage: number; radius: number; effects?: HitEffects; slot: Part; until: number; next: number } | null;
   motion: Motion | null;
+  /** Speed in tiles per second. Only ice remembers it. */
+  vx: number;
+  vy: number;
+  /** Came out of a teleporter and still stands on it. */
+  ported: boolean;
+  /** A train cannot hit them again before this step. */
+  runOver: number;
   /** Who they are after, and since when. Computer players help their team with that. */
   foe: { unit: Unit; at: number } | null;
   lastHurt: number;
@@ -188,6 +196,10 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     ride: null,
     dance: null,
     motion: null,
+    vx: 0,
+    vy: 0,
+    ported: false,
+    runOver: 0,
     foe: null,
     lastHurt: -9999,
     lastAttack: -9999,

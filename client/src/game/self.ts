@@ -1,10 +1,10 @@
 // Your own brawler moves the moment you push the stick, without waiting for the
 // server. When the server's answer arrives, small differences are smoothed out.
 
-import { BODY_RADIUS, DT } from '../../../shared/config.ts';
-import { toRad } from '../../../shared/math.ts';
+import { BODY_RADIUS } from '../../../shared/config.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
 import { type Grid, slide } from '../../../shared/sim/grid.ts';
+import { pace, walk, type Walker } from '../../../shared/sim/walk.ts';
 import { Track } from './track.ts';
 
 interface Step {
@@ -37,6 +37,9 @@ export class Self {
   /** Where the last command took you. */
   atX = 0;
   atY = 0;
+  /** How fast, for the ice. */
+  private vx = 0;
+  private vy = 0;
   /** Commands the server has not answered yet. */
   private waiting: Step[] = [];
   private seq = 0;
@@ -68,19 +71,22 @@ export class Self {
 
   private apply({ move }: Step): void {
     this.hacked--;
-    if (this.free) ({ x: this.atX, y: this.atY } = this.ahead(move, DT));
+    if (this.free) ({ x: this.atX, y: this.atY, vx: this.vx, vy: this.vy } = walk(this.grid, this.spot, move, this.speed));
   }
 
   private ahead(move: number, seconds: number): { x: number; y: number } {
-    if (move < 0) return { x: this.atX, y: this.atY };
-    const reach = this.speed * seconds;
-    const heading = toRad(move);
-    return slide(this.grid, this.atX, this.atY, Math.cos(heading) * reach, Math.sin(heading) * reach, BODY_RADIUS);
+    const { vx, vy } = pace(this.grid, this.spot, move, this.speed);
+    if (vx === 0 && vy === 0) return { x: this.atX, y: this.atY };
+    return slide(this.grid, this.atX, this.atY, vx * seconds, vy * seconds, BODY_RADIUS);
+  }
+
+  private get spot(): Walker {
+    return { x: this.atX, y: this.atY, vx: this.vx, vy: this.vy };
   }
 
   /** The server says where you were after command number `ack`. */
   update(step: number, x: number, y: number, facing: number, ack: number, facts: WireSelf): void {
-    const [ammo, charge, speed, free, returnsAt, hacked] = facts;
+    const [ammo, charge, speed, free, returnsAt, hacked, vx, vy] = facts;
     this.hacked = hacked;
     this.ammo = ammo / 100;
     this.charge = charge / 100;
@@ -97,6 +103,8 @@ export class Self {
     const { atX, atY } = this;
     this.atX = x;
     this.atY = y;
+    this.vx = vx / 1000;
+    this.vy = vy / 1000;
     for (const c of this.waiting) this.apply(c);
     if (!this.placed || !wasFree) return;
     const offX = atX - this.atX;
@@ -123,9 +131,9 @@ export class Self {
       this.gapY = this.y - goal.y;
     } else if (this.free && move !== this.lastMove) {
       // You turned in the middle of a step. Go on from where you were drawn, not from where the step began.
-      const reach = move < 0 ? 0 : this.speed * dt;
-      this.gapX += this.lastGoal.x + Math.cos(toRad(move)) * reach - goal.x;
-      this.gapY += this.lastGoal.y + Math.sin(toRad(move)) * reach - goal.y;
+      const { vx, vy } = pace(this.grid, this.spot, move, this.speed);
+      this.gapX += this.lastGoal.x + vx * dt - goal.x;
+      this.gapY += this.lastGoal.y + vy * dt - goal.y;
     }
     this.lastFree = this.free;
     this.lastMove = move;

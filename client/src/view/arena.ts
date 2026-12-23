@@ -89,6 +89,7 @@ export class Arena {
       this.addBlocks(Tile.Crate, woodenCrate(this.theme.crate), random);
       this.addBlocks(Tile.Solid, pillar(this.theme.solid), random);
       this.addBorder(random);
+      this.addRails();
       this.addGoals();
       this.addBushes(random);
     });
@@ -146,7 +147,7 @@ export class Arena {
   }
 
   private addPatches(): InstancedMesh {
-    const breakable = this.grid.tiles.filter((tile) => tile !== Tile.Floor && tile !== Tile.Water && tile !== Tile.Solid).length;
+    const breakable = this.grid.tiles.filter((tile) => tile !== Tile.Floor && tile !== Tile.Water && tile !== Tile.Solid && tile !== Tile.Ice).length;
     const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const material = new MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const mesh = new InstancedMesh(geometry, material, Math.max(1, breakable));
@@ -207,6 +208,8 @@ export class Arena {
       }
     }
 
+    this.paintIce(pen);
+    this.paintRails(pen);
     this.paintGoals(pen);
     this.paintCenter(pen);
 
@@ -245,7 +248,7 @@ export class Arena {
     pen.fillStyle = 'rgba(40, 20, 50, 0.4)';
     for (let i = 0; i < grid.tiles.length; i++) {
       const tile = grid.tiles[i];
-      if (tile === Tile.Floor || tile === Tile.Water) continue;
+      if (tile === Tile.Floor || tile === Tile.Water || tile === Tile.Ice) continue;
       if (tile !== Tile.Bush) pen.fillRect((i % width) + 0.03, Math.floor(i / width) + 0.07, 0.94, 0.94);
     }
     pen.restore();
@@ -259,6 +262,108 @@ export class Arena {
       pen.fillStyle = shade;
       pen.fillRect(x - 0.62, y - 0.62, 1.24, 1.24);
     }
+  }
+
+  /** Slippery, so it shines, and skates have left a few scratches. */
+  private paintIce(pen: CanvasRenderingContext2D): void {
+    const { width } = this.map;
+    const tiles = this.tilesOf(Tile.Ice);
+    if (!tiles.length) return;
+    const random = createRandom(11);
+    /** Rounded where the ice ends. */
+    const shape = (grow: number) => {
+      pen.beginPath();
+      for (const tile of tiles) {
+        const [x, y] = [tile % width, Math.floor(tile / width)];
+        const same = (dx: number, dy: number) => this.grid.tile(x + dx, y + dy) === Tile.Ice;
+        const [left, right, up, down] = [same(-1, 0), same(1, 0), same(0, -1), same(0, 1)].map((on) => (on ? 0.02 : -grow));
+        const corner = (a: number, b: number) => (a > 0 || b > 0 ? 0 : 0.34);
+        pen.roundRect(x - left, y - up, 1 + left + right, 1 + up + down, [corner(left, up), corner(right, up), corner(right, down), corner(left, down)]);
+      }
+    };
+    pen.save();
+    pen.fillStyle = '#ffffff';
+    shape(0.02);
+    pen.fill();
+    shape(0.09);
+    pen.fillStyle = '#a9dcf5';
+    pen.fill();
+    pen.clip();
+    for (const tile of tiles) {
+      const [x, y] = [tile % width, Math.floor(tile / width)];
+      if ((x + y) % 2) {
+        pen.fillStyle = 'rgba(255,255,255,0.12)';
+        pen.fillRect(x, y, 1, 1);
+      }
+      if (random() < 0.5) {
+        // Bright stripes, all in the same direction.
+        const [sx, sy, long] = [x + random(), y + random(), 0.35 + random() * 0.6];
+        pen.strokeStyle = `rgba(255,255,255,${0.35 + random() * 0.4})`;
+        pen.lineWidth = 0.04 + random() * 0.09;
+        pen.lineCap = 'round';
+        pen.beginPath();
+        pen.moveTo(sx, sy);
+        pen.lineTo(sx + long, sy - long);
+        pen.stroke();
+      }
+      if (random() < 0.16) {
+        pen.strokeStyle = 'rgba(70,140,190,0.4)';
+        pen.lineWidth = 0.025;
+        pen.beginPath();
+        pen.arc(x + random(), y + random(), 0.5 + random() * 0.8, random() * 6, random() * 6 + 1);
+        pen.stroke();
+      }
+    }
+    pen.restore();
+  }
+
+  private paintRails(pen: CanvasRenderingContext2D): void {
+    for (const { across, at } of this.map.rails) {
+      const long = across ? this.map.width : this.map.height;
+      const bar = (along: number, side: number, length: number, wide: number, color: string) => {
+        pen.fillStyle = color;
+        if (across) pen.fillRect(along, at + side, length, wide);
+        else pen.fillRect(at + side, along, wide, length);
+      };
+      // Gravel, with yellow lines: stay behind them.
+      bar(0, -0.6, long, 1.2, 'rgba(70, 50, 70, 0.34)');
+      for (let i = 0; i < long; i += 0.5) for (const side of [-0.72, 0.66]) bar(i + 0.06, side, 0.38, 0.07, '#ffd23f');
+      for (let i = 0; i < long; i += 0.5) {
+        bar(i + 0.13, -0.5, 0.26, 1.04, 'rgba(40, 20, 40, 0.3)');
+        bar(i + 0.12, -0.52, 0.24, 1.04, '#8a5a3a');
+      }
+      for (const side of [-0.38, 0.28]) {
+        bar(0, side + 0.03, long, 0.1, 'rgba(40, 20, 40, 0.4)');
+        bar(0, side, long, 0.1, '#c9cedb');
+        bar(0, side, long, 0.035, '#ffffff');
+      }
+    }
+  }
+
+  /** Is this place outside of the map where rails go on? `free`: how much room on both sides. */
+  private onRails(x: number, y: number, free: number): boolean {
+    return this.map.rails.some(({ across, at }) => Math.abs((across ? y : x) - at) < free);
+  }
+
+  /** The rails go on outside of the walls, to where nobody can see. */
+  private addRails(): void {
+    const { width, height, rails } = this.map;
+    if (!rails.length) return;
+    const model = new Sculpture();
+    for (let i = 0; i < MARGIN * 2; i++) model.add(0, block(0.24, 0.05, 1.04, 0.01), '#8a5a3a', { at: [i * 0.5 + 0.25, 0.0, 0] });
+    for (const side of [-0.33, 0.33]) model.add(0, block(MARGIN, 0.06, 0.1, 0.01), '#c9cedb', { at: [MARGIN / 2, 0.035, side], shine: 0.5 });
+    const geometry = model.build();
+    const material = toon();
+    for (const { across, at } of rails) {
+      const ends: [number, number, number][] = across ? [[width, at, 0], [0, at, Math.PI]] : [[at, 0, Math.PI / 2], [at, height, -Math.PI / 2]];
+      for (const [x, y, turn] of ends) {
+        const mesh = new Mesh(geometry, material);
+        mesh.position.set(x, 0, y);
+        mesh.rotation.y = turn;
+        this.root.add(mesh);
+      }
+    }
+    this.trash.push(geometry, material);
   }
 
   private paintGoals(pen: CanvasRenderingContext2D): void {
@@ -406,8 +511,10 @@ export class Arena {
     const spots: [number, number][] = [];
     for (let x = -1; x <= width; x++) spots.push([x, -1], [x, height]);
     for (let y = 0; y < height; y++) spots.push([-1, y], [width, y]);
+    const { rails } = this.map;
+    const gap = ([x, y]: [number, number]) => rails.some(({ across, at }) => (across ? (x < 0 || x === width) && Math.abs(y + 0.5 - at) < 0.6 : (y < 0 || y === height) && Math.abs(x + 0.5 - at) < 0.6));
     const material = toon();
-    const rocks = spots.map(([x, y]) =>
+    const rocks = spots.filter((spot) => !gap(spot)).map(([x, y]) =>
       new Matrix4().compose(
         new Vector3(x + 0.5, 0, y + 0.5),
         new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (random() - 0.5) * 0.25),
@@ -426,6 +533,7 @@ export class Arena {
       const x = -MARGIN + random() * (width + MARGIN * 2);
       const y = -MARGIN + random() * (height + MARGIN * 2);
       if (x > -2.6 && x < width + 2.6 && y > -2.6 && y < height + 2.6) continue;
+      if (this.onRails(x, y, 1.8)) continue;
       places.push([x, y]);
     }
     const trees = places.map(([x, y]) => {
