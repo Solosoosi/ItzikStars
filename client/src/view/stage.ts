@@ -107,6 +107,8 @@ export class Stage {
   private shake = 0;
   private time = 0;
   private readonly stopListening: () => void;
+  /** How many tiles the camera may look past the left and right edge. */
+  overlook = 1.6;
 
   constructor(screen: Screen, theme: Theme, size: { width: number; height: number }, flipped: boolean) {
     this.screen = screen;
@@ -168,7 +170,7 @@ export class Stage {
   follow(x: number, y: number, dt: number, instantly = false): void {
     const { width: wide, up, down } = this.reach;
     const keep = (value: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(value, min, max));
-    const targetX = keep(x, wide - 1.6, this.mapWidth - wide + 1.6);
+    const targetX = keep(x, wide - this.overlook, this.mapWidth - wide + this.overlook);
     const [before, after] = this.side === 1 ? [up, down] : [down, up];
     // The far half of the screen shows more ground than the near half, so look a little closer.
     const targetZ = keep(y + this.side * 0.9, before - 2.2, this.mapHeight - after + 2.2);

@@ -181,6 +181,8 @@ export class Game {
       this.node.append(hint);
       setTimeout(() => hint.remove(), 11000);
     }
+    // On a phone your thumbs cover the lower corners, so nobody should stand there.
+    if (this.controls.touch) this.stage.overlook = 5;
     this.stage.follow(map.center.x, map.center.y, 0, true);
   }
 
@@ -583,7 +585,7 @@ export class Game {
     if (view === this.me) {
       this.knockedBy = event.by;
       this.diedAt = this.now;
-      this.controls.letGo();
+      this.controls.dropAim();
       this.stage.bump(0.8);
       this.options.sound.play('defeated');
       if (this.mode.respawn === null) this.hud.say("You're out!", { small: by ? `${by.player.name} got you` : 'The storm got you', tone: 'bad', seconds: 2.6 });
@@ -816,6 +818,7 @@ export class Game {
     }
   }
 
+  /** Frees everything. The app takes `node` off the page itself when it shows the next screen. */
   dispose(): void {
     this.controls.dispose();
     this.hud.dispose();
@@ -827,7 +830,6 @@ export class Game {
     this.particles.dispose();
     this.arena.dispose();
     this.stage.dispose();
-    this.node.remove();
   }
 }
 

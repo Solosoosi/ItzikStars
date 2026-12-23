@@ -1,0 +1,69 @@
+// Who won, and what everybody did.
+
+import { findMode } from '../../../shared/modes/index.ts';
+import type { MatchResults, ResultRow } from '../../../shared/protocol.ts';
+import type { App } from '../app.ts';
+import { ordinal } from '../game/game.ts';
+import { el, icon, nameOf } from './dom.ts';
+import { button, face } from './parts.ts';
+
+const short = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(n >= 9950 ? 0 : 1)}k` : String(n));
+
+function row(app: App, results: MatchResults, player: ResultRow, teams: boolean): HTMLElement {
+  const star = player.id === results.best && teams;
+  return el(
+    'li',
+    { class: `score${player.id === results.you ? ' you' : ''}` },
+    !teams && el('b', { class: 'place', text: player.place }),
+    face(app, player.brawler),
+    el('div', { class: 'who-is' }, nameOf(player.name), star && el('small', { class: 'best' }, icon('star'), 'Star player')),
+    el('span', { class: 'stat', attrs: { title: 'Knockouts', 'aria-label': `${player.knockouts} knockouts` } }, icon('burst'), String(player.knockouts)),
+    el(
+      'span',
+      { class: 'stat', attrs: { title: 'Damage', 'aria-label': `${player.damage} damage` } },
+      icon('target'),
+      short(player.damage),
+    ),
+  );
+}
+
+export function resultsScreen(app: App): HTMLElement {
+  const { results, room } = app;
+  if (!results) return el('main');
+  const teams = findMode(results.mode)?.teams ?? true;
+  const me = results.rows.find((r) => r.id === results.you) ?? results.rows[0];
+  const byScore = [...results.rows].sort((a, b) =>
+    teams ? b.knockouts - a.knockouts || b.damage + b.healing - a.damage - a.healing : a.place - b.place,
+  );
+  const won = teams ? results.winner === me.team : me.place === 1;
+  const title = teams ? (results.winner < 0 ? 'Draw!' : won ? 'Victory!' : 'Defeat') : won ? 'You won!' : `${ordinal(me.place)} place`;
+  const list = (rows: ResultRow[]) => el('ul', {}, ...rows.map((r) => row(app, results, r, teams)));
+
+  const main =
+    room?.kind === 'friends'
+      ? button('Back to the room', { icon: 'people', look: 'sun', big: true, tap: () => app.again() })
+      : button('Play again', { icon: 'play', look: 'sun', big: true, tap: () => app.again() });
+  return el(
+    'main',
+    { class: `results ${won ? 'won' : results.winner < 0 ? 'draw' : 'lost'}` },
+    app.stand(),
+    el('h1', { class: 'inked', text: title }),
+    el(
+      'section',
+      { class: `teams${teams ? '' : ' single'}`, attrs: { 'data-keep': 'teams' } },
+      ...(teams
+        ? [
+            el('div', { class: 'team mine' }, list(byScore.filter((r) => r.team === me.team))),
+            el('div', { class: 'team theirs' }, list(byScore.filter((r) => r.team !== me.team))),
+          ]
+        : [el('div', { class: 'team all' }, list(byScore))]),
+    ),
+    el(
+      'footer',
+      {},
+      button('Home', { icon: 'back', tap: () => app.leave() }),
+      room?.kind === 'solo' && button('Change', { icon: 'gear', tap: () => app.go('lobby') }),
+      main,
+    ),
+  );
+}

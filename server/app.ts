@@ -12,8 +12,8 @@ export interface GameServer {
   close(): Promise<void>;
 }
 
-export function createGameServer(pages: Pages): GameServer {
-  const hub = new Hub();
+export function createGameServer(pages: Pages, options: { build?: string } = {}): GameServer {
+  const hub = new Hub(options);
   const http = createServer((req, res) => {
     // Hosting services call this to see if the game is still running.
     if (req.url === '/health') {

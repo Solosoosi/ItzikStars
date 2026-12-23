@@ -173,6 +173,12 @@ export class Controls {
     }
   }
 
+  /** Forgets an attack that is being aimed. Walking goes on. */
+  dropAim(): void {
+    this.superKey = false;
+    for (const stick of [this.attack, this.special]) if (stick.pointer >= 0) stick.release();
+  }
+
   letGo(): void {
     this.keys.clear();
     this.mouse.down = this.superKey = false;

@@ -146,7 +146,8 @@ export interface MatchResults {
 export type ErrorCode = 'old-version' | 'no-room' | 'room-full' | 'server-full' | 'bad-message';
 
 export type ServerMessage =
-  | { t: 'welcome'; v: number }
+  /** `build` changes with every new version of the website, so old pages know they should reload. */
+  | { t: 'welcome'; v: number; build?: string }
   | { t: 'room'; room: RoomView }
   /** You are not in a room any more. */
   | { t: 'left' }
@@ -158,6 +159,5 @@ export type ServerMessage =
 
 export const EMOTES = ['😂', '😎', '😡', '😭', '👍', '🔥'];
 
-/** Codes have no letters or numbers that look alike. */
-export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
+/** Room codes are only digits. Easy to say out loud and to type, whatever keyboard you have. */
 export const CODE_LENGTH = 4;

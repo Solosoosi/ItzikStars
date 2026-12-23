@@ -4,7 +4,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { BRAWLERS, findBrawler } from '../shared/brawlers/index.ts';
 import { PROTOCOL_VERSION, TICK_RATE } from '../shared/config.ts';
-import { type ClientMessage, CODE_LENGTH, CODE_LETTERS, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
+import { type ClientMessage, CODE_LENGTH, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
 import { Room } from '../shared/room/room.ts';
 import { readMessage } from './messages.ts';
 
@@ -16,6 +16,8 @@ const MAX_MESSAGES = 90;
 /** Bytes that may wait for a slow connection before we let go of it. */
 const MAX_WAITING = 512 * 1024;
 const HEARTBEAT_MS = 10_000;
+/** Wrong room codes per connection. Nobody mistypes this often, so it stops programs that try every code. */
+const MAX_WRONG_CODES = 25;
 
 interface Session {
   token: string;
@@ -26,6 +28,7 @@ interface Session {
   room: Room | null;
   socket: WebSocket | null;
   lostAt: number;
+  wrongCodes: number;
 }
 
 export class Hub {
@@ -34,6 +37,11 @@ export class Hub {
   private timer: NodeJS.Timeout | null = null;
   private heartbeat: NodeJS.Timeout | null = null;
   private readonly alive = new Map<WebSocket, boolean>();
+  private readonly build: string | undefined;
+
+  constructor(options: { build?: string } = {}) {
+    this.build = options.build;
+  }
 
   get stats(): { players: number; rooms: number } {
     let players = 0;
@@ -143,7 +151,7 @@ export class Hub {
   private enter(socket: WebSocket, hello: Extract<ClientMessage, { t: 'hello' }>): Session {
     let session = this.sessions.get(hello.token);
     if (!session) {
-      session = { token: hello.token, id: randomUUID().slice(0, 8), name: '', brawler: '', room: null, socket, lostAt: 0 };
+      session = { token: hello.token, id: randomUUID().slice(0, 8), name: '', brawler: '', room: null, socket, lostAt: 0, wrongCodes: 0 };
       this.sessions.set(hello.token, session);
     }
     const old = session.socket;
@@ -151,9 +159,13 @@ export class Hub {
     session.name = hello.name;
     session.brawler = findBrawler(hello.brawler)?.id ?? BRAWLERS[0].id;
     if (old && old !== socket) old.close(4001, 'opened somewhere else');
-    send(socket, { t: 'welcome', v: PROTOCOL_VERSION });
+    send(socket, { t: 'welcome', v: PROTOCOL_VERSION, build: this.build });
     if (session.room?.has(session.id)) session.room.setOnline(session.id, (m) => send(socket, m));
-    else session.room = null;
+    else {
+      // Tells someone who comes back too late that their place is gone.
+      session.room = null;
+      send(socket, { t: 'left' });
+    }
     return session;
   }
 
@@ -170,7 +182,11 @@ export class Hub {
       }
       case 'join': {
         const room = this.rooms.get(message.code);
-        if (!room || room.kind !== 'friends') return fail(socket, 'no-room');
+        if (!room || room.kind !== 'friends') {
+          if (++session.wrongCodes > MAX_WRONG_CODES) socket?.close(4008, 'too many wrong codes');
+          return fail(socket, 'no-room');
+        }
+        session.wrongCodes = 0;
         if (room === session.room) return;
         if (room.full) return fail(socket, 'room-full');
         this.enterRoom(session, room);
@@ -210,7 +226,7 @@ export class Hub {
     if (this.rooms.size >= MAX_ROOMS) return null;
     let code: string;
     do {
-      code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+      code = String(randomInt(10 ** CODE_LENGTH)).padStart(CODE_LENGTH, '0');
     } while (this.rooms.has(code));
     const room = new Room({ code, kind, setup });
     this.rooms.set(code, room);

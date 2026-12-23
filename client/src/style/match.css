@@ -510,7 +510,7 @@
 
 .super {
   right: calc(158px + var(--right));
-  bottom: calc(6px + var(--bottom));
+  bottom: calc(20px + var(--bottom));
   width: 84px;
   height: 84px;
 }

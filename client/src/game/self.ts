@@ -102,6 +102,8 @@ export class Self {
   }
 
   private lastFree = false;
+  private lastMove = -1;
+  private lastGoal = { x: 0, y: 0 };
 
   /** Works out where to draw you. `rest` is the time since the last step. */
   place(dt: number, move: number, rest: number, step: number): void {
@@ -110,8 +112,15 @@ export class Self {
       // The server took over or gave back control: glide over instead of jumping.
       this.gapX = this.x - goal.x;
       this.gapY = this.y - goal.y;
+    } else if (this.free && move !== this.lastMove) {
+      // You turned in the middle of a step. Go on from where you were drawn, not from where the step began.
+      const reach = move < 0 ? 0 : this.speed * dt;
+      this.gapX += this.lastGoal.x + Math.cos(toRad(move)) * reach - goal.x;
+      this.gapY += this.lastGoal.y + Math.sin(toRad(move)) * reach - goal.y;
     }
     this.lastFree = this.free;
+    this.lastMove = move;
+    this.lastGoal = goal;
     if (!this.placed || Math.hypot(this.gapX, this.gapY) > TELEPORT) this.gapX = this.gapY = 0;
     this.placed = true;
     const keep = Math.exp(-dt * 13);

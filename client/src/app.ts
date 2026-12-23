@@ -1,0 +1,558 @@
+// The boss of the client: knows which screen is open, talks to the server or to
+// the bots, and starts and ends matches.
+
+import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
+import type { BrawlerDef } from '../../shared/brawlers/types.ts';
+import { mapsFor } from '../../shared/maps/index.ts';
+import { findMode } from '../../shared/modes/index.ts';
+import type { ModeId } from '../../shared/modes/types.ts';
+import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
+import { Game } from './game/game.ts';
+import { inApp, inviteLink, socketAddress, website } from './net/address.ts';
+import { type Link, type LinkState, OnlineLink, SoloLink } from './net/link.ts';
+import { reloadFor, rememberedRoom, rememberRoom } from './net/seat.ts';
+import { claimToken } from './net/token.ts';
+import type { Sound, SoundName } from './sound.ts';
+import { save, saved } from './store.ts';
+import { brawlersScreen } from './ui/brawlers.ts';
+import { el } from './ui/dom.ts';
+import { friendsWindow, noServerWindow } from './ui/friends.ts';
+import { homeScreen } from './ui/home.ts';
+import { lobbyScreen } from './ui/lobby.ts';
+import { button, windowBox } from './ui/parts.ts';
+import { resultsScreen } from './ui/results.ts';
+import { waitingScreen } from './ui/waiting.ts';
+import type { Portraits } from './view/portraits.ts';
+import type { Mood, Showcase } from './view/showcase.ts';
+import type { Quality, Screen } from './view/stage.ts';
+
+export type Place = 'home' | 'brawlers' | 'lobby' | 'waiting' | 'match' | 'results';
+
+const SCREENS = {
+  home: homeScreen,
+  brawlers: brawlersScreen,
+  lobby: lobbyScreen,
+  waiting: waitingScreen,
+  results: resultsScreen,
+};
+
+const PROBLEMS: Record<ErrorCode, string> = {
+  'old-version': 'There is a newer version of the game.',
+  'no-room': 'There is no room with this code.',
+  'room-full': 'This room is full.',
+  'server-full': 'The server is full right now. Try again in a minute.',
+  'bad-message': 'Something went wrong. Try again.',
+};
+
+/** How long you see the winners dance before the results open. */
+const DANCE = 2600;
+
+/** Set by the build. Tells an old page that the website has been updated. */
+const BUILD = (import.meta.env.VITE_BUILD as string | undefined) ?? '';
+
+export interface AppOptions {
+  root: HTMLElement;
+  /** The colored paper behind the menus. */
+  paper: HTMLElement;
+  screen: Screen;
+  sound: Sound;
+  portraits: Portraits;
+  showcase: Showcase;
+}
+
+export class App {
+  readonly sound: Sound;
+  readonly portraits: Portraits;
+  private readonly screen: Screen;
+  private readonly showcase: Showcase;
+  private readonly paper: HTMLElement;
+  private readonly toasts = el('div', { class: 'toasts', attrs: { role: 'status' } });
+  private readonly windows = el('div', { class: 'windows' });
+  private page: HTMLElement = el('main');
+
+  room: RoomView | null = null;
+  results: MatchResults | null = null;
+  linkState: LinkState = 'connecting';
+  /** When the current attempt to reach the server started. */
+  connectingSince = 0;
+
+  private place: Place = 'home';
+  /** Where the brawler picker goes back to. */
+  private before: Place = 'home';
+  private link: Link | null = null;
+  private game: Game | null = null;
+  private token = '';
+  private startAgain = false;
+  private resultsTimer = 0;
+  /** A finger is on the screen, so the buttons must stay where they are. */
+  private pressing = false;
+  private stale = false;
+
+  constructor(options: AppOptions) {
+    const { root } = options;
+    this.paper = options.paper;
+    this.screen = options.screen;
+    this.sound = options.sound;
+    this.portraits = options.portraits;
+    this.showcase = options.showcase;
+    this.sound.on = saved.sound;
+    this.screen.setQuality(saved.quality);
+    root.replaceChildren(this.page, this.windows, this.toasts);
+
+    root.addEventListener('click', (e) => {
+      if ((e.target as Element).closest('button')) this.sound.play('tap');
+    });
+    root.addEventListener('pointerdown', () => (this.pressing = true), { capture: true });
+    const release = () => setTimeout(() => this.released(), 60);
+    for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, release, { capture: true });
+    addEventListener('keydown', (e) => e.key === 'Escape' && this.closeWindow());
+    this.draw(true);
+  }
+
+  /** Called once at the start, with the room code of an invite link if there was one. */
+  async begin(invite: string): Promise<void> {
+    this.token = await claimToken();
+    const mine = rememberedRoom();
+    if (mine && (!invite || invite === mine)) this.joinRoom(mine);
+    else if (invite) this.invited(invite);
+  }
+
+  /** Someone opened an invite link. */
+  invited(code: string): void {
+    if (this.place === 'match' || this.room?.code === code) return;
+    this.open(friendsWindow(this, code));
+  }
+
+  frame(dt: number): void {
+    this.link?.tick(dt);
+    if (this.game && this.place === 'match') {
+      this.game.frame(dt);
+      this.screen.watch(dt);
+    } else this.showcase.frame(dt);
+  }
+
+  // --------------------------------------------------------------- screens
+
+  go(place: Place): void {
+    if (place === 'brawlers' && this.place !== 'brawlers') this.before = this.place;
+    const changed = place !== this.place;
+    this.place = place;
+    this.pressing = false;
+    if (place !== 'match') this.endGame();
+    this.paper.hidden = place === 'match';
+    this.draw(changed);
+  }
+
+  leavePicker(): void {
+    // The room may have closed in the meantime.
+    this.go(this.before === 'lobby' && this.room ? 'lobby' : 'home');
+  }
+
+  /** Draws the open screen again after something changed. */
+  refresh(): void {
+    // A button that moves away while you press it would swallow the tap.
+    if (this.pressing) this.stale = true;
+    else this.draw(false);
+  }
+
+  private released(): void {
+    this.pressing = false;
+    if (!this.stale) return;
+    this.stale = false;
+    this.draw(false);
+  }
+
+  private draw(entering: boolean): void {
+    this.stale = false;
+    if (this.place === 'match') {
+      if (this.game && this.page !== this.game.node) {
+        this.page.replaceWith(this.game.node);
+        this.page = this.game.node;
+      }
+      return;
+    }
+    const next = SCREENS[this.place](this);
+    next.classList.add('screen');
+    if (entering) next.classList.add('entering');
+    // Lists stay scrolled to where they were, and keyboard players keep their place.
+    const lists = [...this.page.querySelectorAll<HTMLElement>('[data-keep]')].map((n) => [n.dataset.keep, n.scrollTop] as const);
+    const controls = [...this.page.querySelectorAll<HTMLElement>('button, input')];
+    const focused = controls.indexOf(document.activeElement as HTMLElement);
+    this.page.replaceWith(next);
+    this.page = next;
+    if (!entering) {
+      for (const [name, top] of lists) next.querySelector<HTMLElement>(`[data-keep="${name}"]`)?.scrollTo(0, top);
+      if (focused >= 0) next.querySelectorAll<HTMLElement>('button, input')[focused]?.focus({ preventScroll: true });
+    }
+    const { results } = this;
+    if (this.place !== 'results' || !results) this.paint(this.brawler);
+    else {
+      const me = results.rows.find((r) => r.id === results.you);
+      const teams = findMode(results.mode)?.teams;
+      const happy = teams ? results.winner === me?.team : (me?.place ?? 9) <= 3;
+      this.paint(findBrawler(me?.brawler ?? '') ?? this.brawler, happy ? 'happy' : results.winner < 0 ? 'normal' : 'sad');
+    }
+  }
+
+  /** Puts this brawler on the stage. The paper behind takes on their color. */
+  paint(def: BrawlerDef, mood?: Mood): void {
+    this.showcase.show(def, mood);
+    this.paper.style.setProperty('--world', def.color);
+  }
+
+  /** The part of a screen where the 3D brawler stands. */
+  stand(): HTMLElement {
+    const node = el('div', { class: 'stand', attrs: { 'aria-hidden': 'true' } });
+    this.showcase.standIn(node);
+    return node;
+  }
+
+  open(content: HTMLElement): void {
+    const shade = el('div', { class: 'shade' }, content);
+    shade.addEventListener('pointerdown', (e) => e.target === shade && this.closeWindow());
+    this.windows.replaceChildren(shade);
+  }
+
+  closeWindow(): void {
+    this.windows.replaceChildren();
+  }
+
+  toast(text: string, tone: 'plain' | 'bad' | 'good' = 'plain'): void {
+    const node = el('div', { class: `toast ${tone}`, text });
+    this.toasts.replaceChildren(node);
+    setTimeout(() => node.remove(), 3600);
+  }
+
+  click(name: SoundName): void {
+    this.sound.play(name);
+  }
+
+  // --------------------------------------------------------- your settings
+
+  get brawler(): BrawlerDef {
+    return findBrawler(saved.brawler) ?? BRAWLERS[0];
+  }
+
+  private get playerName(): string {
+    return saved.name || 'Player';
+  }
+
+  get canGoOnline(): boolean {
+    return website() !== null;
+  }
+
+  rename(name: string): void {
+    save({ name: name.trim() });
+    this.link?.send({ t: 'me', name: this.playerName });
+  }
+
+  choose(def: BrawlerDef): void {
+    save({ brawler: def.id });
+    this.link?.send({ t: 'me', brawler: def.id });
+  }
+
+  setSound(on: boolean): void {
+    save({ sound: on });
+    this.sound.on = on;
+  }
+
+  setQuality(quality: Quality): void {
+    save({ quality });
+    this.screen.setQuality(quality);
+  }
+
+  // --------------------------------------------------------------- playing
+
+  playSolo(mode: ModeId): void {
+    this.hangUp();
+    this.fullscreen();
+    const maps = mapsFor(mode);
+    this.link = new SoloLink(
+      { name: saved.name || 'You', brawler: saved.brawler },
+      { mode, bots: saved.bots, map: maps[Math.floor(Math.random() * maps.length)].id },
+      { message: (m) => this.hear(m) },
+    );
+    this.link.send({ t: 'start' });
+  }
+
+  playOnline(mode: ModeId): void {
+    if (!this.connect()) return;
+    this.fullscreen();
+    this.link?.send({ t: 'quick', mode });
+    this.go('waiting');
+  }
+
+  createRoom(): void {
+    if (!this.connect()) return;
+    this.link?.send({ t: 'create', setup: { mode: saved.mode } });
+    this.go('waiting');
+  }
+
+  joinRoom(code: string): void {
+    if (!this.connect()) return;
+    this.link?.send({ t: 'join', code });
+    this.go('waiting');
+  }
+
+  changeSetup(setup: Partial<Setup>): void {
+    if (setup.mode) save({ mode: setup.mode });
+    if (setup.bots && setup.bots !== 'off' && this.room?.kind === 'solo') save({ bots: setup.bots });
+    this.link?.send({ t: 'setup', setup });
+  }
+
+  changeTeam(team: number): void {
+    this.link?.send({ t: 'me', team });
+  }
+
+  start(): void {
+    this.fullscreen();
+    this.link?.send({ t: 'start' });
+  }
+
+  /** The big button after a match. */
+  again(): void {
+    const { room } = this;
+    if (room?.kind === 'friends') this.go('lobby');
+    else if (room?.kind === 'solo') {
+      // The arena may still be behind its curtain. Then start as soon as it is free.
+      if (room.playing) this.startAgain = true;
+      else this.start();
+    } else this.playOnline(this.results?.mode ?? saved.mode);
+  }
+
+  leave(): void {
+    this.link?.send({ t: 'leave' });
+    this.hangUp();
+    this.go('home');
+  }
+
+  /** Sends the invite link the way your phone sends things, or copies it. */
+  async invite(): Promise<void> {
+    if (!this.room) return;
+    const url = inviteLink(this.room.code);
+    const text = `Play ItzikStars with me! Room ${this.room.code}`;
+    const android = (window as { ItzikApp?: { share(text: string): void } }).ItzikApp;
+    if (android) {
+      android.share(`${text}\n${url}`);
+      return;
+    }
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        await navigator.share({ title: 'ItzikStars', text, url });
+        return;
+      } catch (error) {
+        // Closing the menu is fine. Anything else: copy the link instead.
+        if ((error as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.toast('Link copied. Send it to your friends!', 'good');
+    } catch {
+      this.open(
+        windowBox(
+          this,
+          'Invite friends',
+          el('p', { text: 'Send them this link:' }),
+          el('input', { attrs: { value: url, readonly: true, 'aria-label': 'Invite link' } }),
+        ),
+      );
+    }
+  }
+
+  /** Makes sure there is a line to the server. Explains what to do when there is no server. */
+  private connect(): boolean {
+    const site = website();
+    if (!site) {
+      this.open(noServerWindow(this));
+      return false;
+    }
+    if (this.link instanceof OnlineLink) return true;
+    this.hangUp();
+    this.linkState = 'connecting';
+    this.connectingSince = performance.now();
+    this.link = new OnlineLink(
+      socketAddress(site),
+      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler }),
+      { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
+    );
+    return true;
+  }
+
+  private hangUp(): void {
+    this.link?.close();
+    this.link = null;
+    this.startAgain = false;
+    this.leftRoom();
+    clearTimeout(this.resultsTimer);
+  }
+
+  private leftRoom(): void {
+    this.room = null;
+    rememberRoom(null);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  private lineChanged(state: LinkState): void {
+    this.linkState = state;
+    if (state === 'lost') this.game?.lostConnection();
+    if (state === 'open') this.game?.reconnected();
+    if (state === 'failed' || state === 'taken-over') {
+      this.goHomeWith(state === 'failed' ? 'Could not reach the game server.' : 'You opened the game in another window.');
+      return;
+    }
+    if (this.place === 'waiting') this.refresh();
+  }
+
+  private goHomeWith(problem: string): void {
+    this.hangUp();
+    this.go('home');
+    this.toast(problem, 'bad');
+  }
+
+  // ----------------------------------------------------------- messages in
+
+  private hear(message: ServerMessage): void {
+    switch (message.t) {
+      case 's':
+        this.game?.receive(message);
+        return;
+      case 'welcome':
+        // The website was updated while this page was open.
+        if (BUILD && message.build && message.build !== BUILD && !inApp) reloadFor(message.build);
+        return;
+      case 'room':
+        this.enterRoom(message.room);
+        return;
+      case 'match':
+        this.startAgain = false;
+        this.results = null;
+        clearTimeout(this.resultsTimer);
+        this.closeWindow();
+        this.endGame();
+        this.game = new Game({
+          screen: this.screen,
+          sound: this.sound,
+          portraits: this.portraits,
+          match: message.match,
+          send: (m) => this.link?.send(m),
+          leave: () => this.askToLeave(),
+        });
+        this.go('match');
+        return;
+      case 'end':
+        this.results = message.results;
+        this.game?.finish(message.results);
+        this.closeWindow();
+        this.resultsTimer = window.setTimeout(() => this.go('results'), DANCE);
+        return;
+      case 'left':
+        this.sentAway();
+        return;
+      case 'error':
+        this.failed(message.code);
+        return;
+      default:
+    }
+  }
+
+  private enterRoom(room: RoomView): void {
+    const known = this.room;
+    this.room = room;
+    if (known && known.members.length < room.members.length) this.sound.play('join');
+    if (room.kind === 'friends' && known?.code !== room.code) {
+      rememberRoom(room.code);
+      if (!inApp) history.replaceState(null, '', `#${room.code}`);
+    }
+    if (this.startAgain && !room.playing) {
+      this.startAgain = false;
+      this.start();
+      return;
+    }
+    // Do not pull anyone out of a match, the results or the brawler picker.
+    if (this.place === 'match' || this.place === 'results' || (this.place === 'brawlers' && this.before === 'lobby')) return;
+    // Against bots there is nothing to wait for.
+    if (room.kind === 'solo' && this.place !== 'lobby') return;
+    const goal = room.kind === 'public' ? 'waiting' : 'lobby';
+    if (this.place === goal) this.refresh();
+    else this.go(goal);
+  }
+
+  /** The server says that we are in no room. */
+  private sentAway(): void {
+    const { room } = this;
+    // Right after connecting this is normal.
+    if (!room) return;
+    this.leftRoom();
+    // A public room lets go of everyone when its match is over.
+    if (this.results && (this.place === 'match' || this.place === 'results')) return;
+    this.goHomeWith('The room is closed.');
+  }
+
+  private failed(code: ErrorCode): void {
+    if (code === 'old-version') {
+      this.hangUp();
+      this.go('home');
+      this.open(
+        windowBox(
+          this,
+          'Time for an update',
+          el('p', { text: inApp ? 'There is a newer version of the game. Close the app and open it again.' : 'There is a newer version of the game.' }),
+          !inApp && button('Get it', { icon: 'check', look: 'sun', tap: () => location.reload() }),
+        ),
+      );
+      return;
+    }
+    if (this.place !== 'waiting' || this.room) {
+      this.toast(PROBLEMS[code], 'bad');
+      return;
+    }
+    this.goHomeWith(PROBLEMS[code]);
+    if (code === 'no-room' || code === 'room-full') this.open(friendsWindow(this));
+  }
+
+  private askToLeave(): void {
+    if (this.results) {
+      this.leave();
+      return;
+    }
+    const alone = this.room?.kind === 'solo';
+    this.open(
+      windowBox(
+        this,
+        'Leave the match?',
+        el('p', { text: alone ? 'The match against the bots ends here.' : 'A bot will take over for you.' }),
+        el(
+          'div',
+          { class: 'row' },
+          button('Keep playing', { look: 'sun', tap: () => this.closeWindow() }),
+          button('Leave', {
+            icon: 'door',
+            tap: () => {
+              this.closeWindow();
+              this.leave();
+            },
+          }),
+        ),
+      ),
+    );
+  }
+
+  private endGame(): void {
+    this.game?.dispose();
+    this.game = null;
+  }
+
+  // ----------------------------------------------------------------- misc
+
+  /** Phones get the whole screen, sideways. Computers stay as they are. */
+  private fullscreen(): void {
+    if (inApp || document.fullscreenElement || !matchMedia('(pointer: coarse)').matches || window.top !== window) return;
+    document.documentElement
+      .requestFullscreen?.({ navigationUI: 'hide' })
+      .then(() => (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape'))
+      .catch(() => {
+        // Not every phone allows it. The game works without.
+      });
+  }
+}

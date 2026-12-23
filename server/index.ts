@@ -1,6 +1,6 @@
 // Starts the game:  `npm start` for real, `npm run dev` while making changes.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createGameServer } from './app.ts';
@@ -15,8 +15,17 @@ if (!dev && !existsSync(website)) {
   process.exit(1);
 }
 
+/** Which version of the website this is. `npm run build` writes it down. */
+function readBuild(): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(`${website}/build.json`, 'utf8')) as { build: string }).build;
+  } catch {
+    return undefined;
+  }
+}
+
 let pages: Parameters<typeof createGameServer>[0] = serveFiles(website);
-const server = createGameServer((req, res) => pages(req, res));
+const server = createGameServer((req, res) => pages(req, res), { build: dev ? undefined : readBuild() });
 
 if (dev) {
   // Vite serves the client straight from the source files and reloads the page on changes.
