@@ -7,7 +7,7 @@ import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { Character } from './character.ts';
 import type { Screen } from './stage.ts';
 
-const SIZE = 256;
+const SIZE = 384;
 
 /** The light of the menus: soft and warm. */
 export function studio(): { scene: Scene; sun: DirectionalLight } {
@@ -50,7 +50,7 @@ export class Portraits {
   }
 
   private pose(def: BrawlerDef): Character {
-    const character = new Character(def, { outline: 0.016 });
+    const character = new Character(def, { outline: 0.016, fine: true });
     character.face((72 * Math.PI) / 180);
     character.update(0.001, { speed: 0, heading: (72 * Math.PI) / 180 });
     return character;

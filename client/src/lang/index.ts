@@ -11,7 +11,7 @@ export type Language = 'en' | 'he';
 export type Text = keyof typeof HEBREW;
 
 /** Hebrew phones start in Hebrew. `iw` is what some old Androids call it. */
-const usual: Language = (navigator.languages ?? [navigator.language]).some((l) => /^(he|iw)\b/i.test(l ?? '')) ? 'he' : 'en';
+const usual: Language = /^(he|iw)\b/i.test(navigator.language ?? '') ? 'he' : 'en';
 
 let current: Language = saved.language ?? usual;
 

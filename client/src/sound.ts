@@ -191,7 +191,7 @@ export class Sound {
     for (const kind of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(kind, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) void this.context?.suspend();
-      else if (this.context) void this.context.resume();
+      else this.context?.resume().catch(() => {});
     });
   }
 
@@ -215,7 +215,8 @@ export class Sound {
       volume.connect(limiter).connect(this.context.destination);
       this.output = volume;
     }
-    if (this.context.state !== 'running') void this.context.resume();
+    // iPhones also stop it for phone calls. The next tap brings it back.
+    if (this.context.state !== 'running') this.context.resume().catch(() => {});
   }
 
   play(name: SoundName, options: { volume?: number; side?: number } = {}): void {

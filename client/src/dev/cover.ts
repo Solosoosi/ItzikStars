@@ -9,7 +9,7 @@ import '../style/menu.css';
 import { PerspectiveCamera, WebGLRenderer } from 'three';
 import { BRAWLERS, findBrawler } from '../../../shared/brawlers/index.ts';
 import { logo } from '../ui/home.ts';
-import { dottedPaper } from '../ui/paper.ts';
+import { paintPaper } from '../ui/paper.ts';
 import { Character } from '../view/character.ts';
 import { studio } from '../view/portraits.ts';
 
@@ -27,7 +27,7 @@ document.head.append(
       #burst { position: fixed; inset: 0; width: 100%; height: 100%; }`,
   }),
 );
-dottedPaper(find('paper'));
+paintPaper(find('paper'));
 
 /** The spiky shape behind everybody. */
 const spikes = Array.from({ length: 40 }, (_, i) => {

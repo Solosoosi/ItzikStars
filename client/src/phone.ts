@@ -19,5 +19,16 @@ export const inApp = phone !== null;
 /** True for the copy of the game that is packed into the app and works without internet. */
 export const packed = inApp && location.hostname === 'appassets.androidplatform.net';
 
+const { userAgent, maxTouchPoints } = navigator;
+/** iPhones and iPads. An iPad says that it is a Mac, but Macs have no touch screen. */
+export const onApple = /iPhone|iPad|iPod/.test(userAgent) || (userAgent.includes('Macintosh') && maxTouchPoints > 1);
+export const onAndroid = userAgent.includes('Android');
+
+/** Opened from the Home Screen, without any browser around it. */
+const standalone = (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+
+/** An iPhone where the browser takes a part of the screen away. Only the Home Screen helps there. */
+export const iPhoneBrowser = onApple && !standalone && window.top === window;
+
 /** True when the app wanted to open the website and came back because that did not work. */
 export const websiteFailed = packed && location.search === '?failed';

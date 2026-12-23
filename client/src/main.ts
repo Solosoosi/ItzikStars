@@ -6,11 +6,14 @@ import './style/menu.css';
 import './style/match.css';
 import type { ModeId } from '../../shared/modes/types.ts';
 import { App } from './app.ts';
+import { tameBrowser } from './browser.ts';
+import { applyLanguage, t } from './lang/index.ts';
 import { inApp } from './phone.ts';
 import { save } from './store.ts';
 import { Sound } from './sound.ts';
+import { el } from './ui/dom.ts';
 import { codeFrom } from './ui/friends.ts';
-import { dottedPaper } from './ui/paper.ts';
+import { paintPaper } from './ui/paper.ts';
 import { Portraits } from './view/portraits.ts';
 import { Showcase } from './view/showcase.ts';
 import { Screen } from './view/stage.ts';
@@ -40,6 +43,8 @@ function catchBackButton(app: App): void {
 }
 
 async function start(): Promise<void> {
+  applyLanguage();
+  tameBrowser();
   // Shirts and signs in the 3D world are painted with these fonts, so they have to be here first.
   await Promise.race([
     Promise.all([document.fonts.load('40px "Lilita One"'), document.fonts.load('900 40px Rubik', 'אב')]),
@@ -50,11 +55,11 @@ async function start(): Promise<void> {
   try {
     screen = new Screen(find<HTMLCanvasElement>('view'));
   } catch {
-    find('app').innerHTML =
-      '<p class="loading">This browser cannot show 3D graphics. Try another browser, or update this one.</p>';
+    const sorry = el('p', { class: 'loading', text: t('This browser cannot show 3D graphics. Try another browser, or update this one.') });
+    find('app').replaceChildren(sorry);
     return;
   }
-  dottedPaper(find('paper'));
+  paintPaper(find('paper'));
   const portraits = new Portraits();
   portraits.shoot(screen);
   const app = new App({

@@ -1,6 +1,7 @@
 // Your brawler on a little stage in the menus. Drag to turn, tap to see an attack.
 
 import {
+  BufferAttribute,
   CircleGeometry,
   type DirectionalLight,
   Group,
@@ -15,7 +16,7 @@ import {
 } from 'three';
 import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { Character } from './character.ts';
-import { INK, outlineMaterial, toon } from './materials.ts';
+import { outlineMaterial, toon } from './materials.ts';
 import { studio } from './portraits.ts';
 import { lighter, Sculpture, tube } from './sculpt.ts';
 import type { Screen } from './stage.ts';
@@ -27,21 +28,32 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 export type Mood = 'normal' | 'happy' | 'sad';
 
-/** The spiky shape behind the brawler, like in a comic. */
-function burst(): ShapeGeometry {
-  const shape = new Shape();
-  const spikes = 15;
-  for (let i = 0; i < spikes * 2; i++) {
-    const angle = (i / (spikes * 2)) * Math.PI * 2;
-    // Uneven spikes look drawn by hand.
-    const long = 1 + ((i * 7) % 5) * 0.035;
-    const radius = i % 2 ? 0.74 : long;
-    const [x, y] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  }
-  return new ShapeGeometry(shape);
+/** Rays of light behind the brawler. */
+function rays(): ShapeGeometry {
+  const count = 14;
+  const shapes = Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    const half = (Math.PI / count) * 0.52;
+    const shape = new Shape();
+    shape.moveTo(0, 0);
+    shape.lineTo(Math.cos(angle - half), Math.sin(angle - half));
+    shape.lineTo(Math.cos(angle + half), Math.sin(angle + half));
+    return shape;
+  });
+  const geometry = new ShapeGeometry(shapes);
+  // They fade out towards the end.
+  const at = geometry.getAttribute('position');
+  const colors = new Float32Array(at.count * 4);
+  for (let i = 0; i < at.count; i++) colors.set([1, 1, 1, Math.hypot(at.getX(i), at.getY(i)) < 0.5 ? 1 : 0], i * 4);
+  geometry.setAttribute('color', new BufferAttribute(colors, 4));
+  return geometry;
 }
+
+/** Where the friends of the winner stand: a step behind, left and right. */
+const BESIDE = [
+  { x: -1.12, z: -0.7, turn: 0.22 },
+  { x: 1.12, z: -0.7, turn: -0.22 },
+];
 
 export class Showcase {
   private readonly screen: Screen;
@@ -51,8 +63,9 @@ export class Showcase {
   private readonly holder = new Group();
   private readonly plinth = new Group();
   private readonly backdrop = new Group();
-  private readonly burstColor = new MeshBasicMaterial({ depthTest: false, depthWrite: false });
+  private readonly light = new MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.34, depthTest: false, depthWrite: false });
   private character: Character | null = null;
+  private friends: Character[] = [];
   private mood: Mood = 'normal';
   private turn = RESTING;
   private wantedTurn = RESTING;
@@ -68,38 +81,41 @@ export class Showcase {
     this.screen = screen;
     ({ scene: this.scene, sun: this.sun } = studio());
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(512, 512);
-    Object.assign(this.sun.shadow.camera, { left: -1.6, right: 1.6, top: 2, bottom: -1.6, near: 1, far: 16 });
+    this.sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.sun.shadow.camera, { left: -2.2, right: 2.2, top: 2, bottom: -1.6, near: 1, far: 16 });
     this.sun.shadow.radius = 4;
     this.sun.shadow.normalBias = 0.03;
 
-    const shape = burst();
-    const ink = new MeshBasicMaterial({ color: INK, depthTest: false, depthWrite: false });
-    const layers: [MeshBasicMaterial, number, number, number][] = [
-      [ink, 1.06, 0.05, -0.07],
-      [ink, 1.035, 0, 0],
-      [this.burstColor, 1, 0, 0],
-    ];
-    for (const [i, [material, size, x, y]] of layers.entries()) {
-      const layer = new Mesh(shape, material);
-      layer.scale.setScalar(size);
-      layer.position.set(x, y, 0);
-      layer.renderOrder = i - 10;
-      this.backdrop.add(layer);
-    }
+    const beams = new Mesh(rays(), this.light);
+    beams.renderOrder = -10;
+    this.backdrop.add(beams);
     this.scene.add(this.backdrop, this.holder, this.plinth);
   }
 
-  show(def: BrawlerDef, mood: Mood = 'normal'): void {
+  /** Puts a brawler on the stage, and after a match their team next to them. */
+  show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = []): void {
     this.mood = mood;
+    const same = friends.length === this.friends.length && friends.every((f, i) => f === this.friends[i].def);
+    if (!same) {
+      for (const friend of this.friends) friend.dispose();
+      this.friends = friends.map((friend, i) => {
+        const character = new Character(friend, { shadow: true, outline: 0.013 });
+        character.root.position.set(BESIDE[i].x, 0, BESIDE[i].z);
+        character.face(RESTING + BESIDE[i].turn);
+        this.holder.add(character.root);
+        return character;
+      });
+      this.entry = 0;
+      // Everybody gets floor to stand on.
+      this.plinth.scale.set(friends.length ? 2.05 : 1, 1, friends.length ? 1.6 : 1);
+    }
     if (this.character?.def === def) return;
     this.character?.dispose();
-    this.character = new Character(def, { shadow: true, outline: 0.013 });
+    this.character = new Character(def, { shadow: true, outline: 0.012, fine: true });
     this.holder.add(this.character.root);
     this.entry = 0;
     this.nextShow = 4;
     this.wantedTurn = RESTING;
-    this.burstColor.color.copy(lighter(def.color, 0.55));
     this.buildPlinth(def.color);
   }
 
@@ -174,7 +190,9 @@ export class Showcase {
     const squash = t < 0.6 ? 0 : Math.sin(((t - 0.6) / 0.4) * Math.PI) * 0.12;
     this.holder.position.y = fall * 1.6;
     this.holder.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
-    character.update(dt, { speed: 0, heading: this.turn, cheering: this.mood === 'happy', dizzy: this.mood === 'sad' });
+    const mood = { speed: 0, cheering: this.mood === 'happy', sad: this.mood === 'sad' };
+    character.update(dt, { ...mood, heading: this.turn });
+    for (const [i, friend] of this.friends.entries()) friend.update(dt * (0.93 + i * 0.11), { ...mood, heading: RESTING + BESIDE[i].turn });
 
     // The camera frames the box on the page, but draws on the whole screen,
     // so nothing is cut off at the edge of the box.
@@ -182,7 +200,7 @@ export class Showcase {
     camera.setViewOffset(box.width, box.height, -box.left, -box.top, width, height);
     const tall = character.height + 0.7;
     const half = Math.tan(MathUtils.degToRad(camera.fov) / 2);
-    const distance = Math.max(tall / 2 / half, 1 / half / camera.aspect);
+    const distance = Math.max(tall / 2 / half, (this.friends.length ? 1.85 : 1) / half / camera.aspect);
     const middle = character.height / 2 - 0.08;
     camera.position.set(0, middle + distance * 0.17, distance);
     camera.lookAt(0, middle, 0);
@@ -193,7 +211,7 @@ export class Showcase {
     this.backdrop.position.set(0, middle + 0.04, 0);
     this.backdrop.quaternion.copy(camera.quaternion);
     this.backdrop.rotateZ(this.spin);
-    this.backdrop.scale.setScalar(Math.min(tall * 0.66, distance * half * camera.aspect * 1.15) * pop);
+    this.backdrop.scale.setScalar(tall * 1.15 * pop);
 
     renderer.render(this.scene, camera);
   }

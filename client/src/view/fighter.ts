@@ -21,6 +21,8 @@ export const RELATION_COLORS: Record<Relation, string> = {
 const LEAN = 0.32;
 /** Characters are a bit bigger than life, so you can tell them apart on a small phone. */
 const SIZE = 1.2;
+/** Seconds it takes to fall over after a knockout. */
+const FALL = 0.6;
 
 export class FighterView {
   readonly player: PlayerView;
@@ -52,6 +54,8 @@ export class FighterView {
   private readonly effects: Effects;
   private readonly dust: string;
   private fade = 0;
+  /** From 0 to 1 while falling over, or -1. */
+  private fallen = -1;
   private hop: { age: number; seconds: number; height: number } | null = null;
   private time = Math.random() * 10;
   private nextDust = 0;
@@ -137,7 +141,13 @@ export class FighterView {
     this.time += dt;
     const { character, particles } = this;
     const hidden = this.has(Flag.Hidden);
-    const goal = !this.present ? 0 : hidden ? 0.5 : 1;
+    if (this.alive) {
+      if (this.fallen >= 0) character.land();
+      this.fallen = -1;
+    } else if (this.fallen < 0 && this.fade > 0.4) this.fallen = 0;
+    const falling = this.fallen >= 0 && this.fallen < 1;
+    if (falling) this.fallen = Math.min(1, this.fallen + dt / FALL);
+    const goal = falling ? 1 : !this.present ? 0 : hidden ? 0.5 : 1;
     this.fade += (goal - this.fade) * (1 - Math.exp(-dt * 16));
     if (Math.abs(this.fade - goal) < 0.01) this.fade = goal;
     const visible = this.fade > 0.03;
@@ -152,7 +162,10 @@ export class FighterView {
     if (this.hop) {
       this.hop.age += dt;
       const t = this.hop.age / this.hop.seconds;
-      if (t >= 1 || !this.alive) this.hop = null;
+      if (t >= 1 || !this.alive) {
+        this.hop = null;
+        character.land();
+      }
       else lift = Math.sin(t * Math.PI) * this.hop.height;
     }
 
@@ -165,11 +178,13 @@ export class FighterView {
       lift,
       dizzy: this.has(Flag.Stunned),
       cheering: this.cheering,
+      falling: Math.max(0, this.fallen),
     });
     if (this.has(Flag.Burning)) character.setTint('#ff7a1a', 0.22 + Math.sin(this.time * 20) * 0.08);
     else if (this.has(Flag.Slowed)) character.setTint('#4aa8ff', 0.34);
     else character.setTint(null);
 
+    if (!this.alive) return;
     const { x, y, fade } = this;
     if (this.has(Flag.SuperReady)) {
       const pulse = Math.sin(this.time * 6);

@@ -16,6 +16,8 @@ export interface Saved {
   /** How good the computer players are when you play alone. */
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
+  /** Matches won on this device. */
+  wins: number;
   quality: Quality;
   /** Missing until somebody chooses one: then it follows the phone. */
   language?: 'en' | 'he';
@@ -38,6 +40,7 @@ function load(): Saved {
     mode: MODES[0].id,
     bots: 'normal',
     sound: true,
+    wins: 0,
     quality: 'auto',
     server: '',
   };

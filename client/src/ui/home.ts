@@ -1,46 +1,91 @@
-// The first screen: your brawler, your name, and the way into a match.
+// The first screen: your brawler in the middle, everything else around it.
 
-import { findMode } from '../../../shared/modes/index.ts';
+import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { App } from '../app.ts';
+import { brawlerName, brawlerTitle, hebrew, t } from '../lang/index.ts';
+import { iPhoneBrowser } from '../phone.ts';
 import { save, saved } from '../store.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { friendsWindow } from './friends.ts';
-import { button, iconButton, modeTiles, nameField } from './parts.ts';
-import { settingsWindow } from './settings.ts';
+import { button, face, iconButton, modeCard, nameField, windowBox } from './parts.ts';
+import { homeScreenTip, settingsWindow } from './settings.ts';
 
 export const logo = (): HTMLElement =>
-  el('h1', { class: 'logo inked', attrs: { 'aria-label': 'ItzikStars' } }, 'Itzik', el('b', { attrs: { 'aria-hidden': 'true' } }, 'St', icon('star'), 'rs'));
+  el('h1', { class: 'logo inked', attrs: { 'aria-label': 'ItzikStars', dir: 'ltr' } }, 'Itzik', el('b', { attrs: { 'aria-hidden': 'true' } }, 'St', icon('star'), 'rs'));
+
+function modesWindow(app: App): HTMLElement {
+  return windowBox(
+    app,
+    t('Choose a game mode'),
+    el(
+      'div',
+      { class: 'mode-list' },
+      ...MODES.map((mode) => {
+        const card = modeCard(mode, () => {
+          save({ mode: mode.id });
+          app.closeWindow();
+          app.refresh();
+        });
+        card.setAttribute('aria-pressed', String(mode.id === saved.mode));
+        return card;
+      }),
+    ),
+  );
+}
 
 export function homeScreen(app: App): HTMLElement {
   const { brawler } = app;
+  const mode = findMode(saved.mode) ?? MODES[0];
   return el(
     'main',
     { class: 'home' },
-    logo(),
-    nameField(app),
     app.stand(),
     el(
+      'div',
+      { class: 'corner' },
+      logo(),
+      el(
+        'div',
+        { class: 'player' },
+        face(app, brawler.id),
+        nameField(app),
+        el('span', { class: 'wins', attrs: { title: t('Wins'), 'aria-label': `${t('Wins')}: ${saved.wins}` } }, icon('cup'), String(saved.wins)),
+      ),
+    ),
+    el(
+      'nav',
+      { class: 'ways' },
+      button(t('Play with friends'), { icon: 'people', look: 'green', big: true, tap: () => app.open(friendsWindow(app)) }),
+      button(t('Brawlers'), { icon: 'fist', tap: () => app.go('brawlers') }),
+    ),
+    el(
       'button',
-      { class: 'sign', tap: () => app.go('brawlers'), attrs: { 'aria-label': `${brawler.name}. Choose another brawler` } },
-      nameOf(brawler.name),
-      icon('swap'),
+      { class: 'sign', tap: () => app.go('brawlers'), attrs: { 'aria-label': `${brawlerName(brawler)}. ${t('Choose another brawler')}` } },
+      nameOf(brawlerName(brawler)),
+      el('small', { text: brawlerTitle(brawler), attrs: { dir: 'auto' } }),
+    ),
+    el(
+      'div',
+      { class: 'tools' },
+      iPhoneBrowser && iconButton('expand', t('Play in full screen'), () => app.open(homeScreenTip(app))),
+      el('button', {
+        class: 'chip words',
+        text: hebrew() ? 'EN' : 'עב',
+        tap: () => app.setLanguage(hebrew() ? 'en' : 'he'),
+        attrs: { 'aria-label': hebrew() ? 'English' : 'עברית', lang: hebrew() ? 'en' : 'he' },
+      }),
+      iconButton('gear', t('Settings'), () => app.open(settingsWindow(app))),
     ),
     el(
       'section',
-      { class: 'start' },
-      modeTiles(saved.mode, (mode) => {
-        save({ mode });
-        app.refresh();
-      }),
-      el('p', { class: 'goal', text: findMode(saved.mode)?.goal ?? '' }),
-      button('Play with friends', { icon: 'people', look: 'sun', big: true, tap: () => app.open(friendsWindow(app)) }),
+      { class: 'launch' },
+      modeCard(mode, () => app.open(modesWindow(app)), icon('swap', 'icon turn')),
       el(
         'div',
         { class: 'row' },
-        button('Against bots', { icon: 'robot', tap: () => app.playSolo(saved.mode) }),
-        button('Quick match', { icon: 'bolt', tap: () => app.playOnline(saved.mode) }),
+        app.canGoOnline && button(t('Against bots'), { icon: 'robot', look: 'ink', tap: () => app.playSolo(saved.mode) }),
+        button(t('Play'), { look: 'sun', big: true, tap: () => (app.canGoOnline ? app.playOnline(saved.mode) : app.playSolo(saved.mode)) }),
       ),
     ),
-    iconButton('gear', 'Settings', () => app.open(settingsWindow(app))),
   );
 }

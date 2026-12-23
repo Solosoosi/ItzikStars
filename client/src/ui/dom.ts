@@ -52,6 +52,8 @@ const ICONS = {
   fist: '<path d="M5 9.2C5 7.7 6 6.7 7.3 6.7c.2-1.5 1.2-2.4 2.5-2.4.7 0 1.3.2 1.7.7.4-.8 1.2-1.2 2.1-1.2 1.2 0 2.1.7 2.4 1.8.4-.2.8-.3 1.2-.3 1.5 0 2.5 1.1 2.5 2.7v5.4c0 4.3-2.9 7.2-7.2 7.2C7.8 20.6 5 17.9 5 13.7z"/>',
   burst: '<path d="M12.0 0.4L14.0 5.9L18.5 3.1L17.2 8.2L23.0 8.4L18.4 12.0L22.5 15.4L17.2 15.8L18.8 21.4L14.0 18.1L12.0 23.0L10.0 18.1L5.2 21.4L6.8 15.8L1.5 15.4L5.6 12.0L1.0 8.4L6.8 8.2L5.5 3.1L10.0 5.9z"/>',
   crown: '<path d="m2 6.2 5.3 4.3L12 3.2l4.7 7.3L22 6.2 20 18H4zM4 19.6h16V22H4z"/>',
+  cup: '<path d="M6.2 2h11.6v2.4h4.4c0 4.7-1.8 7.6-5.2 8.3-.8 1.6-2 2.7-3.5 3.1v2.6h3.7V22H6.800v-3.600h3.700v-2.600c-1.500-.4-2.700-1.500-3.500-3.100C3.600 12 1.800 9.100 1.800 4.400h4.400zM4.600 6.900c.2 1.300.7 2.200 1.500 2.800V6.900zm14.800 0h-1.500v2.800c.8-.6 1.300-1.500 1.500-2.800z"/>',
+  house: '<path d="M12 2 1.500 11.200l2.200 2.500L5 12.600V21h5.200v-5.600h3.600V21H19v-8.400l1.300 1.100 2.200-2.500z"/>',
   play: '<path d="M6 2.8v18.4L21 12z"/>',
   sound: '<path d="M2 8.5v7h4.3L13 21V3L6.3 8.5zM15.3 8c1.3 1 2 2.4 2 4s-.7 3-2 4l1.5 2c2-1.4 3.2-3.5 3.2-6s-1.2-4.6-3.2-6z"/>',
   mute: '<path d="M2 8.5v7h4.3L13 21V3L6.3 8.5zM22.8 9.8l-1.7-1.7-2.3 2.3-2.3-2.3-1.7 1.7 2.3 2.3-2.3 2.3 1.7 1.7 2.3-2.3 2.3 2.3 1.7-1.7-2.3-2.3z"/>',
@@ -73,6 +75,9 @@ const ICONS = {
 } as const;
 
 export type IconName = keyof typeof ICONS;
+
+/** The outline of an icon, for painting it on a canvas. */
+export const pathOf = (name: IconName): Path2D => new Path2D([...ICONS[name].matchAll(/ d="([^"]+)"/g)].map((found) => found[1]).join(' '));
 
 export function icon(name: IconName, className = 'icon'): HTMLElement {
   const holder = el('span', { class: className, attrs: { 'aria-hidden': 'true' } });

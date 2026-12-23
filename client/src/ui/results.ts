@@ -3,7 +3,7 @@
 import { findMode } from '../../../shared/modes/index.ts';
 import type { MatchResults, ResultRow } from '../../../shared/protocol.ts';
 import type { App } from '../app.ts';
-import { ordinal } from '../lang/index.ts';
+import { ordinal, playerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { button, face } from './parts.ts';
 
@@ -16,11 +16,11 @@ function row(app: App, results: MatchResults, player: ResultRow, teams: boolean)
     { class: `score${player.id === results.you ? ' you' : ''}` },
     !teams && el('b', { class: 'place', text: player.place }),
     face(app, player.brawler),
-    el('div', { class: 'who-is' }, nameOf(player.name), star && el('small', { class: 'best' }, icon('star'), 'Star player')),
-    el('span', { class: 'stat', attrs: { title: 'Knockouts', 'aria-label': `${player.knockouts} knockouts` } }, icon('burst'), String(player.knockouts)),
+    el('div', { class: 'who-is' }, nameOf(playerName(player)), star && el('small', { class: 'best' }, icon('star'), t('Star player'))),
+    el('span', { class: 'stat', attrs: { title: t('Knockouts'), 'aria-label': t('{n} knockouts', { n: player.knockouts }) } }, icon('burst'), String(player.knockouts)),
     el(
       'span',
-      { class: 'stat', attrs: { title: 'Damage', 'aria-label': `${player.damage} damage` } },
+      { class: 'stat', attrs: { title: t('Damage'), 'aria-label': t('{n} damage', { n: player.damage }) } },
       icon('target'),
       short(player.damage),
     ),
@@ -36,13 +36,13 @@ export function resultsScreen(app: App): HTMLElement {
     teams ? b.knockouts - a.knockouts || b.damage + b.healing - a.damage - a.healing : a.place - b.place,
   );
   const won = teams ? results.winner === me.team : me.place === 1;
-  const title = teams ? (results.winner < 0 ? 'Draw!' : won ? 'Victory!' : 'Defeat') : won ? 'You won!' : `${ordinal(me.place)} place`;
+  const title = teams ? t(results.winner < 0 ? 'Draw!' : won ? 'Victory!' : 'Defeat') : won ? t('You won!') : t('{place} place', { place: ordinal(me.place) });
   const list = (rows: ResultRow[]) => el('ul', {}, ...rows.map((r) => row(app, results, r, teams)));
 
   const main =
     room?.kind === 'friends'
-      ? button('Back to the room', { icon: 'people', look: 'sun', big: true, tap: () => app.again() })
-      : button('Play again', { icon: 'play', look: 'sun', big: true, tap: () => app.again() });
+      ? button(t('Back to the room'), { icon: 'people', look: 'sun', big: true, tap: () => app.again() })
+      : button(t('Play again'), { icon: 'play', look: 'sun', big: true, tap: () => app.again() });
   return el(
     'main',
     { class: `results ${won ? 'won' : results.winner < 0 ? 'draw' : 'lost'}` },
@@ -61,8 +61,8 @@ export function resultsScreen(app: App): HTMLElement {
     el(
       'footer',
       {},
-      button('Home', { icon: 'back', tap: () => app.leave() }),
-      room?.kind === 'solo' && button('Change', { icon: 'gear', tap: () => app.go('lobby') }),
+      button(t('Home'), { icon: 'house', look: 'ink', tap: () => app.leave() }),
+      room?.kind === 'solo' && button(t('Change'), { icon: 'gear', tap: () => app.go('lobby') }),
       main,
     ),
   );

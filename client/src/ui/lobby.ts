@@ -6,33 +6,35 @@ import { findMode } from '../../../shared/modes/index.ts';
 import type { MemberView, RoomView } from '../../../shared/protocol.ts';
 import { MAX_TEAM_SIZE } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
+import { brawlerName, mapName, modeGoal, t, type Text } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { button, choice, face, iconButton, mapPicture, modeTiles } from './parts.ts';
 
-const BOT_WORDS: [RoomView['setup']['bots'], string][] = [
+const BOT_WORDS: [RoomView['setup']['bots'], Text][] = [
   ['off', 'No bots'],
   ['easy', 'Easy'],
-  ['normal', 'Normal'],
+  ['normal', 'Medium'],
   ['hard', 'Hard'],
 ];
 
 function person(app: App, room: RoomView, member: MemberView): HTMLElement {
   const you = member.id === room.you;
+  const def = findBrawler(member.brawler);
   return el(
     'li',
     { class: `seat${you ? ' you' : ''}${member.online ? '' : ' away'}` },
     face(app, member.brawler),
-    el('div', {}, nameOf(member.name), el('small', { text: member.online ? (findBrawler(member.brawler)?.name ?? '') : 'Lost connection…', attrs: { dir: 'auto' } })),
+    el('div', {}, nameOf(member.name), el('small', { text: member.online ? (def ? brawlerName(def) : '') : t('Lost connection…'), attrs: { dir: 'auto' } })),
     room.kind === 'friends' && member.id === room.host && icon('crown', 'icon host'),
   );
 }
 
 const emptySeat = (bots: boolean): HTMLElement =>
-  el('li', { class: 'seat free' }, icon(bots ? 'robot' : 'people'), el('div', { text: bots ? 'Bot' : 'Free' }));
+  el('li', { class: 'seat free' }, icon(bots ? 'robot' : 'people'), el('div', { text: t(bots ? 'Bot' : 'Free') }));
 
 /** A free seat in the other team. Tap it to sit there. */
 const switchSeat = (app: App, team: number): HTMLElement =>
-  el('li', {}, el('button', { class: 'seat free', tap: () => app.changeTeam(team) }, icon('swap'), 'Switch here'));
+  el('li', {}, el('button', { class: 'seat free', tap: () => app.changeTeam(team) }, icon('swap'), t('Switch here')));
 
 function teams(app: App, room: RoomView): HTMLElement {
   const { setup, members } = room;
@@ -49,8 +51,8 @@ function teams(app: App, room: RoomView): HTMLElement {
   return el(
     'section',
     { class: 'teams', attrs: { 'data-keep': 'teams' } },
-    el('div', { class: 'team mine' }, el('h2', { text: 'Your team' }), list(mine)),
-    el('div', { class: 'team theirs' }, el('h2', { text: 'Other team' }), list(1 - mine)),
+    el('div', { class: 'team mine' }, el('h2', { text: t('Your team') }), list(mine)),
+    el('div', { class: 'team theirs' }, el('h2', { text: t('Other team') }), list(1 - mine)),
   );
 }
 
@@ -62,7 +64,7 @@ function everyone(app: App, room: RoomView): HTMLElement {
     el(
       'div',
       { class: 'team all' },
-      el('h2', { text: 'Everyone for themselves' }),
+      el('h2', { text: t('Everyone for themselves') }),
       el('ul', {}, ...room.members.map((m) => person(app, room, m)), bots && emptySeat(true)),
     ),
   );
@@ -76,12 +78,12 @@ function rules(app: App, room: RoomView): HTMLElement {
   const map = findMap(setup.map) ?? maps[0];
   const step = (by: number) => app.changeSetup({ map: maps[(maps.indexOf(map) + by + maps.length) % maps.length].id });
   const arrow = (name: 'back' | 'next', label: string, by: number) => {
-    const node = iconButton(name, label, () => step(by));
+    const node = iconButton(name, label, () => step(by), 'flip');
     node.disabled = locked || maps.length < 2;
     return node;
   };
   const size = (by: number) => {
-    const node = iconButton(by < 0 ? 'minus' : 'plus', by < 0 ? 'Fewer players' : 'More players', () => app.changeSetup({ size: setup.size + by }));
+    const node = iconButton(by < 0 ? 'minus' : 'plus', t(by < 0 ? 'Fewer players' : 'More players'), () => app.changeSetup({ size: setup.size + by }));
     const wanted = setup.size + by;
     node.disabled = locked || wanted < Math.max(1, Math.ceil(room.members.length / 2)) || wanted > MAX_TEAM_SIZE;
     return node;
@@ -90,13 +92,13 @@ function rules(app: App, room: RoomView): HTMLElement {
     'section',
     { class: 'rules', attrs: { 'data-keep': 'rules' } },
     modeTiles(setup.mode, (id) => app.changeSetup({ mode: id }), locked),
-    el('p', { class: 'goal', text: mode?.goal ?? '' }),
+    el('p', { class: 'goal', text: mode ? modeGoal(mode) : '' }),
     el(
       'div',
       { class: 'map' },
-      arrow('back', 'Map before', -1),
-      el('figure', {}, mapPicture(map), el('figcaption', { text: map.name })),
-      arrow('next', 'Next map', 1),
+      arrow('back', t('Map before'), -1),
+      el('figure', {}, mapPicture(map), el('figcaption', { text: mapName(map) })),
+      arrow('next', t('Next map'), 1),
     ),
     el(
       'div',
@@ -105,10 +107,10 @@ function rules(app: App, room: RoomView): HTMLElement {
         el(
           'div',
           { class: 'setting' },
-          el('span', { class: 'label', text: 'Team size' }),
-          el('div', { class: 'stepper' }, size(-1), el('b', { text: setup.size }), size(1)),
+          el('span', { class: 'label', text: t('Team size') }),
+          el('div', { class: 'stepper', attrs: { dir: 'ltr' } }, size(-1), el('b', { text: setup.size }), size(1)),
         ),
-      choice('Bots', BOT_WORDS, setup.bots, (bots) => app.changeSetup({ bots }), locked),
+      choice(t('Bots'), BOT_WORDS.map(([value, words]) => [value, t(words)]), setup.bots, (bots) => app.changeSetup({ bots }), locked),
     ),
   );
 }
@@ -119,18 +121,18 @@ export function lobbyScreen(app: App): HTMLElement {
   const host = room.members.find((m) => m.id === room.host);
   const mine = room.you === room.host;
   const friends = room.kind === 'friends';
-  const note = room.playing ? 'A match is running. You are in the next one!' : `${host?.name ?? 'The host'} starts the match`;
+  const note = room.playing ? t('A match is running. You are in the next one!') : t('{name} starts the match', { name: host?.name ?? t('Player') });
   return el(
     'main',
     { class: 'lobby' },
     el(
       'header',
       { class: 'bar' },
-      iconButton('back', 'Leave the room', () => app.leave()),
+      iconButton('back', t('Leave the room'), () => app.leave(), 'flip'),
       friends
-        ? el('h1', { class: 'inked room-code' }, el('small', { text: 'Room' }), room.code)
-        : el('h1', { class: 'inked', text: 'Against bots' }),
-      friends && button('Invite', { icon: 'share', look: 'sun', tap: () => app.invite() }),
+        ? el('h1', { class: 'inked room-code' }, el('small', { text: t('Room') }), el('bdi', { text: room.code }))
+        : el('h1', { class: 'inked', text: t('Against bots') }),
+      friends && button(t('Invite'), { icon: 'share', look: 'green', tap: () => app.invite() }),
     ),
     findMode(room.setup.mode)?.teams ? teams(app, room) : everyone(app, room),
     rules(app, room),
@@ -139,12 +141,12 @@ export function lobbyScreen(app: App): HTMLElement {
       {},
       el(
         'button',
-        { class: 'btn paper mine', tap: () => app.go('brawlers') },
+        { class: 'btn blue mine', tap: () => app.go('brawlers') },
         face(app, app.brawler.id),
-        el('span', {}, nameOf(app.brawler.name), el('small', { text: 'Change brawler' })),
+        el('span', {}, nameOf(brawlerName(app.brawler)), el('small', { text: t('Change brawler') })),
       ),
       mine && !room.playing
-        ? button('Start', { icon: 'play', look: 'sun', big: true, tap: () => app.start() })
+        ? button(t('Start'), { icon: 'play', look: 'sun', big: true, tap: () => app.start() })
         : el('p', { class: 'note' }, note),
     ),
   );

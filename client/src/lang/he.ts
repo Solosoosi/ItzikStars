@@ -75,7 +75,7 @@ export const HEBREW = {
   'More players': 'יותר שחקנים',
   'Map before': 'המפה הקודמת',
   'Next map': 'המפה הבאה',
-  'Team size': 'שחקנים בקבוצה',
+  'Team size': 'גודל הקבוצה',
   Bots: 'בוטים',
   'A match is running. You are in the next one!': 'יש עכשיו משחק. אתם בתוך הבא!',
   '{name} starts the match': 'ההתחלה בידיים של {name}',
@@ -184,6 +184,7 @@ export const HEBREW = {
   'Send them this link:': 'שלחו להם את הקישור הזה:',
   'Invite link': 'קישור להזמנה',
   'Play ItzikStars with me! Room {code}': 'בואו לשחק איתי ItzikStars! חדר {code}',
+  'This browser cannot show 3D graphics. Try another browser, or update this one.': 'הדפדפן הזה לא מציג גרפיקה תלת־ממדית. נסו דפדפן אחר או עדכנו את הדפדפן.',
   Player: 'שחקן',
   You: 'אני',
 } as const;

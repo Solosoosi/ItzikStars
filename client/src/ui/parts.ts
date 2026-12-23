@@ -4,22 +4,27 @@ import { BRAWLERS, findBrawler } from '../../../shared/brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../../../shared/config.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { MODES } from '../../../shared/modes/index.ts';
-import type { ModeId } from '../../../shared/modes/types.ts';
+import type { ModeDef, ModeId } from '../../../shared/modes/types.ts';
 import { Tile } from '../../../shared/sim/grid.ts';
 import type { App } from '../app.ts';
+import { modeGoal, modeName, t } from '../lang/index.ts';
 import { saved } from '../store.ts';
 import { THEMES } from '../view/themes.ts';
 import { el, icon, type IconName } from './dom.ts';
 
 export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'crown' };
+/** Every mode has its own color, so you find it without reading. */
+export const MODE_COLORS: Record<ModeId, string> = { starGrab: '#9a45f5', football: '#22a455', knockout: '#f2612c', showdown: '#0f97ad' };
+
+export type Look = 'sun' | 'blue' | 'green' | 'red' | 'ink';
 
 export function button(
   text: string,
-  options: { tap: () => void; icon?: IconName; look?: 'sun' | 'paper' | 'coral' | 'ink'; big?: boolean; disabled?: boolean },
+  options: { tap: () => void; icon?: IconName; look?: Look; big?: boolean; disabled?: boolean },
 ): HTMLButtonElement {
   const node = el(
     'button',
-    { class: `btn ${options.look ?? 'paper'}${options.big ? ' big' : ''}`, tap: options.tap },
+    { class: `btn ${options.look ?? 'blue'}${options.big ? ' big' : ''}`, tap: options.tap },
     options.icon && icon(options.icon),
     el('span', { text }),
   );
@@ -51,13 +56,13 @@ export function nameField(app: App): HTMLElement {
     attrs: {
       type: 'text',
       value: saved.name,
-      placeholder: 'Your name',
+      placeholder: t('Your name'),
       maxlength: MAX_NAME_LENGTH,
       dir: 'auto',
       autocomplete: 'off',
       spellcheck: 'false',
       enterkeyhint: 'done',
-      'aria-label': 'Your name',
+      'aria-label': t('Your name'),
     },
   });
   input.addEventListener('change', () => app.rename(input.value));
@@ -65,23 +70,33 @@ export function nameField(app: App): HTMLElement {
   return input;
 }
 
-/** The four game modes. The chosen one is dark. */
+/** The four game modes as small tiles. The chosen one shines. */
 export function modeTiles(chosen: ModeId, pick: (mode: ModeId) => void, locked = false): HTMLElement {
   return el(
     'div',
-    { class: 'modes', attrs: { role: 'group', 'aria-label': 'Game mode' } },
+    { class: 'modes', attrs: { role: 'group', 'aria-label': t('Game mode') } },
     ...MODES.map((mode) => {
       const tile = el(
         'button',
-        { class: 'mode', tap: () => pick(mode.id), attrs: { 'aria-pressed': String(mode.id === chosen) } },
+        { class: 'mode', vars: { mode: MODE_COLORS[mode.id] }, tap: () => pick(mode.id), attrs: { 'aria-pressed': String(mode.id === chosen) } },
         icon(MODE_ICONS[mode.id]),
-        el('span', { text: mode.name }),
+        el('span', { text: modeName(mode) }),
       );
       tile.disabled = locked;
       return tile;
     }),
   );
 }
+
+/** A wide card for one game mode, with the rule in one line. */
+export const modeCard = (mode: ModeDef, tap: () => void, ...more: (HTMLElement | false)[]): HTMLButtonElement =>
+  el(
+    'button',
+    { class: 'mode-card', vars: { mode: MODE_COLORS[mode.id] }, tap },
+    icon(MODE_ICONS[mode.id], 'icon sign'),
+    el('span', { class: 'words' }, el('b', { text: modeName(mode) }), el('small', { text: modeGoal(mode) })),
+    ...more,
+  );
 
 /** Pick one of a few words. */
 export function choice<T extends string>(
@@ -168,7 +183,7 @@ export function windowBox(app: App, title: string, ...content: (HTMLElement | st
   return el(
     'div',
     { class: 'window', attrs: { role: 'dialog', 'aria-label': title } },
-    el('header', {}, el('h2', { text: title }), iconButton('close', 'Close', () => app.closeWindow(), 'close')),
+    el('header', {}, el('h2', { text: title }), iconButton('close', t('Close'), () => app.closeWindow(), 'close')),
     ...content,
   );
 }

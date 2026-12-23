@@ -36,7 +36,7 @@ body {
 }
 
 body {
-  background: #2f9bff;
+  background: #2459dd;
   color: var(--ink);
   font: 500 1rem/1.35 var(--text);
   user-select: none;
@@ -94,6 +94,11 @@ button {
 
 /* Fat comic letters with a dark outline. --edge is how thick it is. */
 .inked,
+.btn > span:not(.icon),
+.chip.words,
+.sign .name,
+.mode span:not(.icon),
+.mode-card b,
 .shout span,
 .number span,
 .plate .name,

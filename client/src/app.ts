@@ -7,7 +7,9 @@ import { mapsFor } from '../../shared/maps/index.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { ErrorCode, MatchResults, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
+import { keepAwake } from './browser.ts';
 import { Game } from './game/game.ts';
+import { type Language, setLanguage, t, type Text } from './lang/index.ts';
 import { inviteLink, socketAddress, versionAt, website } from './net/address.ts';
 import { type Link, type LinkState, OnlineLink, SoloLink } from './net/link.ts';
 import { reloadFor, rememberedRoom, rememberRoom } from './net/seat.ts';
@@ -37,7 +39,7 @@ const SCREENS = {
   results: resultsScreen,
 };
 
-const PROBLEMS: Record<ErrorCode, string> = {
+const PROBLEMS: Record<ErrorCode, Text> = {
   'old-version': 'There is a newer version of the game.',
   'no-room': 'There is no room with this code.',
   'room-full': 'This room is full.',
@@ -117,7 +119,7 @@ export class App {
   /** Called once at the start, with the room code of an invite link if there was one. */
   async begin(invite: string): Promise<void> {
     this.token = await claimToken();
-    if (websiteFailed) this.toast('Could not reach the game website.', 'bad');
+    if (websiteFailed) this.toast(t('Could not reach the game website.'), 'bad');
     else void this.lookForNewer();
     const mine = rememberedRoom();
     if (mine && (!invite || invite === mine)) this.joinRoom(mine);
@@ -267,13 +269,18 @@ export class App {
       const me = results.rows.find((r) => r.id === results.you);
       const teams = findMode(results.mode)?.teams;
       const happy = teams ? results.winner === me?.team : (me?.place ?? 9) <= 3;
-      this.paint(findBrawler(me?.brawler ?? '') ?? this.brawler, happy ? 'happy' : results.winner < 0 ? 'normal' : 'sad');
+      const friends = teams ? results.rows.filter((r) => r.team === me?.team && r !== me) : [];
+      this.paint(
+        findBrawler(me?.brawler ?? '') ?? this.brawler,
+        happy ? 'happy' : results.winner < 0 ? 'normal' : 'sad',
+        friends.slice(0, 2).map((r) => findBrawler(r.brawler) ?? BRAWLERS[0]),
+      );
     }
   }
 
   /** Puts this brawler on the stage. The paper behind takes on their color. */
-  paint(def: BrawlerDef, mood?: Mood): void {
-    this.showcase.show(def, mood);
+  paint(def: BrawlerDef, mood?: Mood, friends?: BrawlerDef[]): void {
+    this.showcase.show(def, mood, friends);
     this.paper.style.setProperty('--world', def.color);
   }
 
@@ -311,7 +318,7 @@ export class App {
   }
 
   private get playerName(): string {
-    return saved.name || 'Player';
+    return saved.name || t('Player');
   }
 
   get canGoOnline(): boolean {
@@ -326,6 +333,11 @@ export class App {
   choose(def: BrawlerDef): void {
     save({ brawler: def.id });
     this.link?.send({ t: 'me', brawler: def.id });
+  }
+
+  setLanguage(language: Language): void {
+    setLanguage(language);
+    this.draw(false);
   }
 
   setSound(on: boolean): void {
@@ -345,7 +357,7 @@ export class App {
     this.fullscreen();
     const maps = mapsFor(mode);
     this.link = new SoloLink(
-      { name: saved.name || 'You', brawler: saved.brawler },
+      { name: saved.name || t('You'), brawler: saved.brawler },
       { mode, bots: saved.bots, map: maps[Math.floor(Math.random() * maps.length)].id },
       { message: (m) => this.hear(m) },
     );
@@ -407,7 +419,7 @@ export class App {
   async invite(): Promise<void> {
     if (!this.room) return;
     const url = inviteLink(this.room.code);
-    const text = `Play ItzikStars with me! Room ${this.room.code}`;
+    const text = t('Play ItzikStars with me! Room {code}', { code: this.room.code });
     if (phone) {
       phone.share(`${text}\n${url}`);
       return;
@@ -423,14 +435,14 @@ export class App {
     }
     try {
       await navigator.clipboard.writeText(url);
-      this.toast('Link copied. Send it to your friends!', 'good');
+      this.toast(t('Link copied. Send it to your friends!'), 'good');
     } catch {
       this.open(
         windowBox(
           this,
-          'Invite friends',
-          el('p', { text: 'Send them this link:' }),
-          el('input', { attrs: { value: url, readonly: true, 'aria-label': 'Invite link' } }),
+          t('Invite friends'),
+          el('p', { text: t('Send them this link:') }),
+          el('input', { attrs: { value: url, readonly: true, dir: 'ltr', 'aria-label': t('Invite link') } }),
         ),
       );
     }
@@ -474,7 +486,7 @@ export class App {
     if (state === 'lost') this.game?.lostConnection();
     if (state === 'open') this.game?.reconnected();
     if (state === 'failed' || state === 'taken-over') {
-      this.goHomeWith(state === 'failed' ? 'Could not reach the game server.' : 'You opened the game in another window.');
+      this.goHomeWith(t(state === 'failed' ? 'Could not reach the game server.' : 'You opened the game in another window.'));
       return;
     }
     if (this.place === 'waiting') this.refresh();
@@ -516,9 +528,11 @@ export class App {
           leave: () => this.askToLeave(),
         });
         this.go('match');
+        keepAwake(true);
         return;
       case 'end':
         this.results = message.results;
+        if (this.won(message.results)) save({ wins: saved.wins + 1 });
         this.game?.finish(message.results);
         this.closeWindow();
         this.resultsTimer = window.setTimeout(() => this.go('results'), DANCE);
@@ -531,6 +545,11 @@ export class App {
         return;
       default:
     }
+  }
+
+  private won({ mode, rows, you, winner }: MatchResults): boolean {
+    const me = rows.find((r) => r.id === you);
+    return findMode(mode)?.teams ? winner === me?.team : me?.place === 1;
   }
 
   private enterRoom(room: RoomView): void {
@@ -563,7 +582,7 @@ export class App {
     this.leftRoom();
     // A public room lets go of everyone when its match is over.
     if (this.results && (this.place === 'match' || this.place === 'results')) return;
-    this.goHomeWith('The room is closed.');
+    this.goHomeWith(t('The room is closed.'));
   }
 
   private failed(code: ErrorCode): void {
@@ -573,18 +592,18 @@ export class App {
       this.open(
         windowBox(
           this,
-          'Time for an update',
-          el('p', { text: 'There is a newer version of the game.' }),
-          button('Get it', { icon: 'check', look: 'sun', tap: () => (packed ? this.toWebsite() : location.reload()) }),
+          t('Time for an update'),
+          el('p', { text: t('There is a newer version of the game.') }),
+          button(t('Get it'), { icon: 'check', look: 'sun', tap: () => (packed ? this.toWebsite() : location.reload()) }),
         ),
       );
       return;
     }
     if (this.place !== 'waiting' || this.room) {
-      this.toast(PROBLEMS[code], 'bad');
+      this.toast(t(PROBLEMS[code]), 'bad');
       return;
     }
-    this.goHomeWith(PROBLEMS[code]);
+    this.goHomeWith(t(PROBLEMS[code]));
     if (code === 'no-room' || code === 'room-full') this.open(friendsWindow(this));
   }
 
@@ -597,14 +616,15 @@ export class App {
     this.open(
       windowBox(
         this,
-        'Leave the match?',
-        el('p', { text: alone ? 'The match against the bots ends here.' : 'A bot will take over for you.' }),
+        t('Leave the match?'),
+        el('p', { text: t(alone ? 'The match against the bots ends here.' : 'A bot will take over for you.') }),
         el(
           'div',
           { class: 'row' },
-          button('Keep playing', { look: 'sun', tap: () => this.closeWindow() }),
-          button('Leave', {
+          button(t('Keep playing'), { look: 'sun', tap: () => this.closeWindow() }),
+          button(t('Leave'), {
             icon: 'door',
+            look: 'red',
             tap: () => {
               this.closeWindow();
               this.leave();
@@ -616,6 +636,7 @@ export class App {
   }
 
   private endGame(): void {
+    keepAwake(false);
     this.game?.dispose();
     this.game = null;
   }

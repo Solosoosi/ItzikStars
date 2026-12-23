@@ -52,6 +52,13 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     }
   });
 
+  test('has Hebrew texts that fit too', () => {
+    const { name, title, attack, super: special } = b.hebrew ?? {};
+    expect((name ?? '').length, 'the Hebrew name is too long').toBeLessThanOrEqual(14);
+    expect((title ?? '').length, 'the Hebrew title is too long').toBeLessThanOrEqual(32);
+    for (const words of [attack, special]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
+  });
+
   test('is not far too strong or weak', () => {
     expect(b.hp).toBeGreaterThanOrEqual(3000);
     expect(b.hp).toBeLessThanOrEqual(10000);

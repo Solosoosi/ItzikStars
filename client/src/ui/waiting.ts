@@ -1,6 +1,7 @@
 // Shown while the game connects or looks for other players.
 
 import type { App } from '../app.ts';
+import { t } from '../lang/index.ts';
 import { el } from './dom.ts';
 import { button, face } from './parts.ts';
 
@@ -11,13 +12,13 @@ function words(app: App): [string, string] {
   const { room, linkState } = app;
   if (room?.kind === 'public') {
     const left = room.startsIn ?? 0;
-    return [left > 0 ? `Starts in ${left}` : 'Here we go!', 'Bots take the places that stay empty'];
+    return [left > 0 ? t('Starts in {n}', { n: left }) : t('Here we go!'), t('Bots take the places that stay empty')];
   }
-  if (linkState === 'lost') return ['Connection lost', 'Trying to get it back…'];
+  if (linkState === 'lost') return [t('Connection lost'), t('Trying to get it back…')];
   if (linkState === 'connecting' && performance.now() - app.connectingSince > NAP * 1000) {
-    return ['Waking up the server…', 'It takes a nap when nobody plays. This can take up to a minute.'];
+    return [t('Waking up the server…'), t('It takes a nap when nobody plays. This can take up to a minute.')];
   }
-  return ['One moment…', 'Connecting to the server'];
+  return [t('One moment…'), t('Connecting to the server')];
 }
 
 export function waitingScreen(app: App): HTMLElement {
@@ -41,7 +42,7 @@ export function waitingScreen(app: App): HTMLElement {
       title,
       small,
       members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler))),
-      button('Cancel', { icon: 'close', tap: () => app.leave() }),
+      button(t('Cancel'), { icon: 'close', look: 'red', tap: () => app.leave() }),
     ),
   );
 }
