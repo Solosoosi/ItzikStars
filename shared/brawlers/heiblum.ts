@@ -7,7 +7,7 @@ export const heiblum: BrawlerDef = {
   title: 'Head not attached to body',
   role: 'Sniper',
   color: '#5f9e6e',
-  hp: 5200,
+  hp: 4900,
   speed: 'normal',
   reload: 1.4,
   attack: {
@@ -16,7 +16,7 @@ export const heiblum: BrawlerDef = {
     description: 'Throws headphones at you. They hurt, but 4 out of 10 just miss.',
     cooldown: 0.6,
     damage: 2140,
-    range: 9.5,
+    range: 9,
     speed: 13,
     size: 0.34,
     misses: 40,
@@ -41,7 +41,7 @@ export const heiblum: BrawlerDef = {
       name: 'Lucky Bounce',
       description: 'The headphones bounce off walls, so even a miss can hit.',
       hebrew: { name: 'פספוס עם מזל', description: 'האוזניות קופצות מהקירות, אז גם פספוס יכול לפגוע.' },
-      change: { attack: { bounces: 2, range: 11 } },
+      change: { attack: { bounces: 2, range: 10.5 } },
     },
   ],
   look: {

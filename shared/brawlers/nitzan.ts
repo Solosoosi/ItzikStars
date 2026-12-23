@@ -7,7 +7,7 @@ export const nitzan: BrawlerDef = {
   title: 'Never misses a protest',
   role: 'Fighter',
   color: '#2f7bff',
-  hp: 4900,
+  hp: 5000,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -43,13 +43,13 @@ export const nitzan: BrawlerDef = {
       name: 'New Batteries',
       description: 'The megaphone is even louder, and the waves reach farther.',
       hebrew: { name: 'סוללות חדשות', description: 'המגפון חזק עוד יותר, והגלים מגיעים רחוק יותר.' },
-      change: { attack: { range: 8.6 } },
+      change: { attack: { range: 8 } },
     },
     {
       name: 'Road Block',
       description: 'After the scream nobody gets anywhere: everyone walks at half speed.',
       hebrew: { name: 'חוסמים את הכביש', description: 'אחרי הצעקה אף אחד לא מתקדם: כולם הולכים בחצי מהירות.' },
-      change: { super: { effects: { slow: { percent: 50, seconds: 2.5 } } } },
+      change: { super: { effects: { slow: { percent: 50, seconds: 3.5 } } } },
     },
   ],
   look: {

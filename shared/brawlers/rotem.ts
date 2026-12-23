@@ -15,7 +15,7 @@ export const rotem: BrawlerDef = {
     name: 'Carrot Storm',
     description: 'Four burning carrots in a straight line. Aim well!',
     cooldown: 0.65,
-    damage: 410,
+    damage: 380,
     bursts: 4,
     burstDelay: 0.11,
     range: 8,

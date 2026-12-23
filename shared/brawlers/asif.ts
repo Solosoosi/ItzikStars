@@ -7,7 +7,7 @@ export const asif: BrawlerDef = {
   title: 'Top quality',
   role: 'Fighter',
   color: '#e0a526',
-  hp: 6100,
+  hp: 5700,
   speed: 'normal',
   reload: 1.6,
   attack: {
@@ -41,7 +41,7 @@ export const asif: BrawlerDef = {
     shout: 'I swear, I swear!',
     charge: 11300,
     speed: { percent: 25, seconds: 4.5 },
-    dance: { seconds: 4.5, every: 0.5, damage: 460, radius: 2.5, effects: { knockback: 0.25 } },
+    dance: { seconds: 4.5, every: 0.5, damage: 510, radius: 2.5, effects: { knockback: 0.25 } },
     color: '#ffd84a',
   },
   stars: [

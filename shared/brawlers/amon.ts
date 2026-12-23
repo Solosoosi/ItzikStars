@@ -14,7 +14,7 @@ export const amon: BrawlerDef = {
     kind: 'shoot',
     name: 'Joy of Life',
     description: 'A smiling sun that goes through everyone. Some of the joy comes back as health.',
-    damage: 1080,
+    damage: 1050,
     range: 7.6,
     speed: 10.5,
     size: 0.4,
@@ -44,7 +44,7 @@ export const amon: BrawlerDef = {
       name: 'Shared Joy',
       description: 'The sun gives friends health too, and more of it comes back to him.',
       hebrew: { name: 'שמחה משותפת', description: 'השמש נותנת חיים גם לחברים, ויותר מהם חוזרים אליו.' },
-      change: { attack: { heal: 400, effects: { lifesteal: 0.28 } } },
+      change: { attack: { heal: 340, effects: { lifesteal: 0.28 } } },
     },
   ],
   look: {

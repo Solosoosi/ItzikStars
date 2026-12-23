@@ -84,7 +84,7 @@ effects: {
 
 Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble. `shoutsOften: 25` says it only 25 times out of 100.
 
-A bullet with `farDamage` hurts more the farther it flies: `damage: 1540, farDamage: 2000`.
+A bullet with `farDamage` hurts more the farther it flies: `damage: 1480, farDamage: 2000`.
 
 A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on the way, hangs in the air and hurts everyone inside again and again. `burn` with `poison: true` bubbles green instead of burning.
 

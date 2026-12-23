@@ -7,7 +7,7 @@ export const tima: BrawlerDef = {
   title: 'The tank',
   role: 'Tank',
   color: '#6f8f4a',
-  hp: 8200,
+  hp: 8600,
   size: 1.15,
   speed: 'fast',
   reload: 1.5,
@@ -39,15 +39,15 @@ export const tima: BrawlerDef = {
   stars: [
     {
       name: 'Tank Armor',
-      description: 'Below half health he takes 25% less damage.',
-      hebrew: { name: 'שריון של טנק', description: 'מתחת לחצי חיים הוא חוטף 25% פחות נזק.' },
-      perk: { low: { below: 50, armor: 25 } },
+      description: 'Below half health he takes 20% less damage.',
+      hebrew: { name: 'שריון של טנק', description: 'מתחת לחצי חיים הוא חוטף 20% פחות נזק.' },
+      perk: { low: { below: 50, armor: 20 } },
     },
     {
       name: 'Hugs Heal',
       description: 'A good hug helps both sides. Well, mostly him: he gets health.',
       hebrew: { name: 'חיבוק מרפא', description: 'חיבוק טוב עוזר לשני הצדדים. טוב, בעיקר לו: הוא מקבל חיים.' },
-      change: { super: { effects: { lifesteal: 1 } } },
+      change: { super: { effects: { lifesteal: 1.8 } } },
     },
   ],
   look: {

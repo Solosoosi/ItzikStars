@@ -7,9 +7,9 @@ export const iftach: BrawlerDef = {
   title: 'The cart',
   role: 'Tank',
   color: '#3bb3a4',
-  hp: 6200,
+  hp: 6000,
   speed: 'normal',
-  reload: 1.5,
+  reload: 1.55,
   attack: {
     kind: 'shoot',
     name: 'Roll Out the Barrel',

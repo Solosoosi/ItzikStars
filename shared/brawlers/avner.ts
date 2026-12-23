@@ -7,7 +7,7 @@ export const avner: BrawlerDef = {
   title: 'Short and angry',
   role: 'Fighter',
   color: '#e5383b',
-  hp: 6300,
+  hp: 6600,
   size: 0.82,
   speed: 'fast',
   reload: 1.15,
@@ -17,7 +17,7 @@ export const avner: BrawlerDef = {
     description: 'Closes his eyes and hits all over the place. Terrible technique, but a lot of it.',
     cooldown: 0.7,
     damage: 390,
-    range: 2.5,
+    range: 2.7,
     angle: 60,
     hits: 6,
     hitDelay: 0.095,
@@ -39,9 +39,9 @@ export const avner: BrawlerDef = {
   stars: [
     {
       name: 'Short Fuse',
-      description: 'Below half health he hits 40% harder and runs faster. Better stay calm!',
-      hebrew: { name: 'פתיל קצר', description: 'מתחת לחצי חיים הוא מרביץ 40% חזק יותר ורץ מהר יותר. לא כדאי לעצבן.' },
-      perk: { low: { below: 50, damage: 40, speed: 12 } },
+      description: 'Below half health he hits 45% harder and runs faster. Better stay calm!',
+      hebrew: { name: 'פתיל קצר', description: 'מתחת לחצי חיים הוא מרביץ 45% חזק יותר ורץ מהר יותר. לא כדאי לעצבן.' },
+      perk: { low: { below: 50, damage: 45, speed: 15 } },
     },
     {
       name: 'Right Over Him',
