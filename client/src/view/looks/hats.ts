@@ -1,5 +1,5 @@
 import type { Look } from '../../../../shared/brawlers/types.ts';
-import { ball, bend, cone, darker, lighter, ring, shell, sweep, tube, turned } from '../sculpt.ts';
+import { ball, bend, cone, darker, lighter, ring, shell, sweep, type Triple, tube, turned } from '../sculpt.ts';
 import type { Put } from './head.ts';
 import { HEAD } from './parts.ts';
 
@@ -62,16 +62,33 @@ export function buildHat(hat: NonNullable<Look['hat']>, bulk: number, put: Put):
         put(ball(0.13), darker(color, i % 2 ? 0.05 : 0.01), { at: [Math.sin(angle) * 0.225, R * 1.24, Math.cos(angle) * 0.225], size: [1, 1.15, 1], shade: 0.16 });
       }
       return;
-    case 'crown':
-      put(turned([[-0.07, R * 0.95], [-0.05, R * 0.98], [0.05, R * 1.04], [0.07, R * 1.02]]), color, { at: [0, R * 0.98, 0], shine: 1 });
+    case 'crown': {
+      // Sits on top of the hair, a bit crooked.
+      const top = R * (bulk > 1.03 ? bulk * 0.98 + 0.13 : 0.92);
+      const lean = (x: number, y: number, z: number): Triple => [x * 0.86 + y * 0.1, top + y * 0.92 - x * 0.1, z * 0.86 - R * 0.1];
+      put(turned([[-0.07, R * 0.95], [-0.05, R * 0.98], [0.05, R * 1.04], [0.07, R * 1.02]]), color, { at: lean(0, 0, 0), turn: [0, 0, -6], size: 0.86, shine: 1 });
+      put(tube(R * 0.95, R * 0.9, 0.02, 20), darker(color, 0.4), { at: lean(0, 0.03, 0), turn: [0, 0, -6], size: 0.86, shine: 0, line: 0 });
       for (let i = 0; i < 7; i++) {
         const angle = (i / 7) * Math.PI * 2;
-        const at = (y: number): [number, number, number] => [Math.sin(angle) * R * 0.98, y, Math.cos(angle) * R * 0.98];
-        put(cone(0.072, 0.17, 6), color, { at: at(R * 1.38), shine: 1 });
-        put(ball(0.034), hat.accent ?? '#ff4f6d', { at: at(R * 1.7), shine: 1, line: 0.6 });
-        put(ball(0.026), i % 2 ? '#5fd0ff' : (hat.accent ?? '#ff4f6d'), { at: [at(0)[0] * 1.04, R * 0.98, at(0)[2] * 1.04], shine: 1, line: 0.4 });
+        const at = (y: number, out = 1): Triple => lean(Math.sin(angle) * R * 0.98 * out, y, Math.cos(angle) * R * 0.98 * out);
+        put(cone(0.066, 0.15, 6), color, { at: at(0.12), turn: [0, 0, -6], shine: 1 });
+        put(ball(0.03), hat.accent ?? '#ff4f6d', { at: at(0.215), shine: 1, line: 0.6 });
+        put(ball(0.026), i % 2 ? '#5fd0ff' : (hat.accent ?? '#ff4f6d'), { at: at(0, 1.05), shine: 1, line: 0.4 });
       }
       return;
+    }
+    case 'captain': {
+      // A white top that is wider than its dark band, a shiny visor and a golden badge.
+      const y = R * 0.62 * Math.min(1.25, bulk);
+      const band = R * 1.08 * Math.max(1, bulk * 0.94);
+      put(turned([[-0.05, band], [0.05, band * 1.02], [0.055, band * 0.9]]), accent, { at: [0, y, 0], shine: 0.3 });
+      put(turned([[0.04, band * 0.98], [0.085, band * 1.28], [0.12, band * 1.3], [0.16, band * 1.02], [0.175, 0.01]]), color, { at: [0, y, 0], turn: [-7, 0, 0], shade: 0.12 });
+      put(bend(tube(0.2, 0.2, 0.024, 24), (p) => p.set(p.x * 1.3, p.y - (p.x / 0.2) ** 2 * 0.04 - Math.max(0, p.z) * 0.2, p.z)), '#17171f', { at: [0, y - 0.045, band * 0.78], shine: 1 });
+      put(ring(band * 1.01, 0.012), '#ffcf3f', { at: [0, y - 0.03, 0], turn: [90, 0, 0], shine: 1 });
+      put(ball(0.05), '#ffcf3f', { at: [0, y + 0.045, band * 1.12], size: [1, 1.1, 0.5], shine: 1 });
+      put(ball(0.022), '#d93636', { at: [0, y + 0.045, band * 1.2], shine: 1, line: 0 });
+      return;
+    }
     case 'headband':
       put(shell(R * (bulk + 0.03), (_x, y) => 0.15 - Math.abs(y - 0.41)), color, { size: [1.05, 1, 1.02] });
       put(ball(0.04), darker(color, 0.1), { at: [0, R * 0.36, -R * (bulk + 0.03)], size: [1.2, 0.9, 0.7] });
@@ -91,10 +108,10 @@ export function buildHat(hat: NonNullable<Look['hat']>, bulk: number, put: Put):
       return;
     }
     case 'helmet':
-      dome(1.24, 0.0, 0.01);
-      put(ring(R * 1.235, 0.026), accent, { at: [0, R * 0.04, 0], turn: [90, 0, 0], size: [1.03, 1.01, 1] });
-      put(ring(R * 1.25, 0.024, 180), accent, { turn: [0, 90, 0], size: [1.01, 1, 1.8], shine: 0.7 });
-      for (const side of [-1, 1]) put(ball(0.035), accent, { at: [side * R * 1.27, R * 0.24, 0], size: [0.5, 1, 1], shine: 1 });
+      dome(1.24, 0.24, 0.01);
+      put(ring(R * 1.21, 0.026), accent, { at: [0, R * 0.32, 0], turn: [90, 0, 0], size: [1.03, 1.01, 1] });
+      put(ring(R * 1.25, 0.024, 156), accent, { turn: [12, 90, 0], size: [1.01, 1, 1.8], shine: 0.7 });
+      for (const side of [-1, 1]) put(ball(0.035), accent, { at: [side * R * 1.22, R * 0.5, 0], size: [0.5, 1, 1], shine: 1 });
       return;
     case 'cowboy':
       put(turned([[0, R * 1.1], [0.1, R * 1.02], [0.2, R * 0.94], [0.27, R * 0.86], [0.3, R * 0.6], [0.285, R * 0.3], [0.27, 0.01]]), color, { at: [0, R * 0.52, 0], size: [0.94, 1, 1.08] });

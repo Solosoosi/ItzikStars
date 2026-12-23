@@ -183,7 +183,7 @@ test.each(MODES.flatMap((mode) => mapsFor(mode.id).map((map) => [mode.name, map.
 test('a match with only bots left is decided quickly', () => {
   const inbox: ServerMessage[] = [];
   const room = new Room({ code: '1', kind: 'solo', setup: { mode: 'showdown' }, random: () => 0.4 });
-  room.join({ id: 'me', name: 'Me', brawler: 'boomer', send: (m) => inbox.push(m) });
+  room.join({ id: 'me', name: 'Me', brawler: 'rotem', send: (m) => inbox.push(m) });
   room.handle('me', { t: 'start' });
   // Standing still in the open ends badly sooner or later.
   let steps = 0;

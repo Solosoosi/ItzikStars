@@ -77,7 +77,7 @@ async function connect(name: string, token = `${name}-secret-token-123456`): Pro
   const friend = new Friend(socket);
   friends.push(friend);
   await new Promise((resolve, reject) => socket.once('open', resolve).once('error', reject));
-  friend.send({ t: 'hello', v: PROTOCOL_VERSION, token, name, brawler: 'zippy' });
+  friend.send({ t: 'hello', v: PROTOCOL_VERSION, token, name, brawler: 'avner' });
   await friend.wait('welcome');
   return friend;
 }
@@ -244,7 +244,7 @@ describe('bad visitors', () => {
     const friend = new Friend(socket);
     friends.push(friend);
     await new Promise((resolve) => socket.once('open', resolve));
-    friend.send({ t: 'hello', v: 0, token: 'some-long-enough-token', name: 'Old', brawler: 'zippy' });
+    friend.send({ t: 'hello', v: 0, token: 'some-long-enough-token', name: 'Old', brawler: 'avner' });
     expect((await friend.wait('error')).code).toBe('old-version');
   });
 

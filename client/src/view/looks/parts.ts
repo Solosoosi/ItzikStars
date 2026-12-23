@@ -45,14 +45,15 @@ export interface Body {
 
 /** The outline of the upper body seen from the front: height and half the width. */
 export const torsoProfile = (half: number, chest: number): [number, number][] => [
-  [-0.055, half * 0.6],
-  [-0.03, half * 0.93],
-  [chest * 0.22, half * 0.93],
-  [chest * 0.5, half * 0.99],
-  [chest * 0.72, half * 1.06],
-  [chest * 0.9, half * 0.86],
-  [chest * 1.02, half * 0.42],
-  [chest * 1.05, 0.02],
+  [-0.06, half * 0.62],
+  [-0.036, half * 0.95],
+  [chest * 0.2, half * 0.91],
+  [chest * 0.48, half * 0.98],
+  [chest * 0.72, half * 1.09],
+  [chest * 0.86, half * 0.99],
+  [chest * 0.96, half * 0.68],
+  [chest * 1.04, half * 0.4],
+  [chest * 1.08, 0.02],
 ];
 
 /** How deep the upper body is, compared to its width. */

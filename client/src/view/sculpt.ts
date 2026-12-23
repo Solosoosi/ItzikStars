@@ -218,6 +218,82 @@ export function sweep(path: Triple[], radii: number[], flat = 1): BufferGeometry
   return shape;
 }
 
+/** How many steps a shape gets that would look right with `wanted` of them. */
+export const steps = (wanted: number, least = 3): number => Math.max(least, Math.round(wanted * Math.min(fine, 1.5)));
+
+/** Colors every point of a shape by itself. Add it to a sculpture without a color. */
+export function paint(shape: BufferGeometry, color: (point: Vector3, i: number) => Color): BufferGeometry {
+  const position = shape.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  const point = new Vector3();
+  for (let i = 0; i < position.count; i++) color(point.fromBufferAttribute(position, i), i).toArray(colors, i * 3);
+  shape.setAttribute('color', new BufferAttribute(colors, 3));
+  return shape;
+}
+
+export interface Rib {
+  at: Vector3;
+  /** Which way is up on the ribbon. */
+  out: Vector3;
+  wide: number;
+  thick: number;
+  color: Color;
+}
+
+/** A band along a path that is wide, flat and rounded, like a lock of hair or an eyebrow. */
+export function ribbon(ribs: Rib[], around = 7): BufferGeometry {
+  const sides = steps(around, 5);
+  const points: number[] = [];
+  const colors: number[] = [];
+  const faces: number[] = [];
+  const [along, across, up] = [new Vector3(), new Vector3(), new Vector3()];
+  ribs.forEach((rib, i) => {
+    along.copy(ribs[Math.min(ribs.length - 1, i + 1)].at).sub(ribs[Math.max(0, i - 1)].at).normalize();
+    across.crossVectors(along, rib.out).normalize();
+    up.crossVectors(across, along).normalize();
+    for (let n = 0; n < sides; n++) {
+      const a = (n / sides) * Math.PI * 2;
+      const [u, v] = [Math.cos(a) * rib.wide, Math.sin(a) * rib.thick];
+      points.push(rib.at.x + across.x * u + up.x * v, rib.at.y + across.y * u + up.y * v, rib.at.z + across.z * u + up.z * v);
+      // Darker where it lies on what is below.
+      const light = 0.86 + 0.14 * Math.sin(a);
+      colors.push(rib.color.r * light, rib.color.g * light, rib.color.b * light);
+      if (i === ribs.length - 1) continue;
+      const [a0, a1] = [i * sides + n, i * sides + ((n + 1) % sides)];
+      faces.push(a0, a0 + sides, a1, a1, a0 + sides, a1 + sides);
+    }
+  });
+  const last = (ribs.length - 1) * sides;
+  for (let n = 1; n < sides - 1; n++) faces.push(0, n, n + 1, last, last + n + 1, last + n);
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** A sheet of `columns` × `rows` points, each placed by `spot`. `wrap` closes it into a tube. */
+export function sheet(columns: number, rows: number, spot: (u: number, v: number) => Vector3, wrap = false): BufferGeometry {
+  const points: number[] = [];
+  const faces: number[] = [];
+  const wide = wrap ? columns : columns + 1;
+  for (let row = 0; row <= rows; row++) {
+    for (let column = 0; column < wide; column++) points.push(...spot(column / columns, row / rows).toArray());
+  }
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const [a, b] = [row * wide + column, row * wide + ((column + 1) % wide)];
+      faces.push(a, b, a + wide, b, b + wide, a + wide);
+    }
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
 /**
  * A piece of a hollow ball: the part where `inside` is above zero. Good for hair,
  * hats and beards. The edge is cut cleanly where `inside` crosses zero.
@@ -346,7 +422,7 @@ export class Sculpture {
 }
 
 /** Turns the faces around after mirroring, so they are not inside out. */
-function flip(geometry: BufferGeometry): void {
+export function flip(geometry: BufferGeometry): void {
   const index = geometry.getIndex();
   if (!index) return;
   for (let i = 0; i < index.count; i += 3) {

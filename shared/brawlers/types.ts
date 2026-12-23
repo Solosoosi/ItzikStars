@@ -36,7 +36,16 @@ export type ProjectileShape =
   | 'rocket'
   | 'card'
   | 'pizza'
-  | 'book';
+  | 'book'
+  | 'cloud'
+  /** The brawler's own head! It is gone from the shoulders until it lands. `color` is the hair. */
+  | 'head'
+  | 'sandal'
+  | 'crate'
+  | 'carrot'
+  | 'melon'
+  | 'heart'
+  | 'cup';
 
 export interface ProjectileLook {
   shape: ProjectileShape;
@@ -192,9 +201,19 @@ export type SuperAbility = Ability & {
 
 export type HairStyle =
   | 'short'
+  | 'messy'
+  | 'fringe'
+  | 'bowl'
+  | 'crop'
+  | 'shaggy'
+  | 'curtain'
+  | 'wavy'
+  | 'curly'
+  | 'curly top'
+  | 'mop'
+  | 'mullet'
   | 'buzz'
   | 'spiky'
-  | 'curly'
   | 'afro'
   | 'side'
   | 'long'
@@ -203,7 +222,7 @@ export type HairStyle =
   | 'mohawk'
   | 'bald on top';
 export type BeardStyle = 'stubble' | 'mustache' | 'goatee' | 'full' | 'long';
-export type GlassesStyle = 'round' | 'square' | 'sunglasses' | 'goggles';
+export type GlassesStyle = 'round' | 'square' | 'sunglasses' | 'shades' | 'goggles';
 export type HatStyle =
   | 'cap'
   | 'backwards cap'
@@ -216,9 +235,12 @@ export type HatStyle =
   | 'headphones'
   | 'helmet'
   | 'cowboy'
+  | 'captain'
   | 'party';
-export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron';
-export type PantsStyle = 'long' | 'shorts' | 'skirt';
+export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
+/** A small drawing on the shirt. */
+export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge';
+export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'skirt';
 export type ItemStyle =
   | 'none'
   | 'blaster'
@@ -235,9 +257,62 @@ export type ItemStyle =
   | 'phone'
   | 'gamepad'
   | 'football'
-  | 'book';
-export type FaceStyle = 'happy' | 'cool' | 'angry' | 'grin' | 'sleepy' | 'surprised';
-export type ExtraStyle = 'backpack' | 'cape' | 'scarf' | 'chain' | 'earrings' | 'freckles' | 'blush';
+  | 'book'
+  | 'cart'
+  | 'megaphone'
+  | 'dumbbell'
+  | 'crate'
+  | 'cup'
+  | 'pitchfork';
+export type FaceStyle =
+  | 'happy'
+  | 'laugh'
+  | 'smile'
+  | 'grin'
+  | 'goofy'
+  | 'cool'
+  | 'proud'
+  | 'pout'
+  | 'grumpy'
+  | 'angry'
+  | 'sleepy'
+  | 'surprised';
+export type ExtraStyle =
+  | 'backpack'
+  | 'cape'
+  | 'scarf'
+  | 'chain'
+  | 'beads'
+  | 'belt'
+  | 'strap'
+  | 'watch'
+  | 'earrings'
+  | 'freckles'
+  | 'blush'
+  /** For faces that show teeth. */
+  | 'braces'
+  | 'barefoot';
+
+/** What makes a face somebody's own. 0 is normal, -1 and 1 are as far as it should go. */
+export interface HeadShape {
+  /** A long or a short face. */
+  long?: number;
+  /** A wide or a narrow jaw. */
+  jaw?: number;
+  /** A pointed or a round chin. */
+  chin?: number;
+  cheeks?: number;
+  nose?: number;
+  noseWide?: number;
+  ears?: number;
+  /** Size of the eyes. */
+  eyes?: number;
+  /** Thick or thin eyebrows. */
+  brows?: number;
+  /** Eyebrows that sit low, close to the eyes, or high. */
+  browHigh?: number;
+  lips?: number;
+}
 
 /** How the 3D character looks. Only `skin`, `shirt` and `pants` are needed. */
 export interface Look {
@@ -246,7 +321,9 @@ export interface Look {
   height?: number;
   /** 1 is normal. 0.85 is skinny, 1.3 is big. */
   width?: number;
-  hair?: { style: HairStyle; color: Color };
+  head?: HeadShape;
+  /** `tips` is a lighter color for the ends of the hair. */
+  hair?: { style: HairStyle; color: Color; tips?: Color };
   beard?: { style: BeardStyle; color?: Color };
   glasses?: { style: GlassesStyle; color?: Color };
   hat?: { style: HatStyle; color: Color; accent?: Color };
@@ -258,12 +335,15 @@ export interface Look {
     accent?: Color;
     /** Short text on the front, such as a shirt number. */
     text?: string;
+    /** A drawing on the front, in the accent color. */
+    print?: PrintStyle;
   };
-  pants: { style: PantsStyle; color: Color };
+  /** `stripes` is a second color for thin lines. */
+  pants: { style: PantsStyle; color: Color; stripes?: Color };
   shoes?: Color;
   item?: { style: ItemStyle; color?: Color; accent?: Color };
   extras?: ExtraStyle[];
-  /** Color for the scarf, cape or backpack. */
+  /** Color for the scarf, cape, backpack, strap or beads. */
   extrasColor?: Color;
 }
 

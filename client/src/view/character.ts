@@ -23,6 +23,7 @@ import { buildBody, shirtPatch } from './looks/body.ts';
 import { buildHead, HEAD_MIDDLE, LIDS, tailSpot } from './looks/head.ts';
 import { buildItem, type Grip, gripOf, SECOND_HAND } from './looks/items.ts';
 import { type Body, Bone, HEAD, PARENTS, TORSO_DEPTH } from './looks/parts.ts';
+import { drawPrint } from './looks/prints.ts';
 import { decalMaterial, depthOnly, INK, outlineMaterial, skinMaterial } from './materials.ts';
 import { Sculpture, withDetail } from './sculpt.ts';
 
@@ -248,6 +249,9 @@ export class Character {
   private moveAge = 9;
   private moveLength = 0.3;
   private nextBlink = 1 + Math.random() * 3;
+  /** Seconds until a thrown head is back, and how big the head is right now. */
+  private headless = 0;
+  private headSize = 1;
   private readonly bounce = new Spring(420, 17);
   private readonly tail = new Spring(120, 9);
   private readonly tailSide = new Spring(120, 8);
@@ -294,23 +298,24 @@ export class Character {
 
   /** The number or word on the shirt. */
   private addLabel(): void {
-    const { look } = this.def;
-    const text = look.shirt.text;
-    if (!text) return;
+    const { text, print, accent } = this.def.look.shirt;
+    if (!text && !print) return;
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 224;
     const pen = canvas.getContext('2d');
     if (!pen) return;
-    pen.fillStyle = look.shirt.accent ?? '#ffffff';
-    pen.font = `900 ${text.length > 3 ? 78 : text.length > 2 ? 104 : 176}px "Lilita One", "Rubik", sans-serif`;
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillText(text, 128, 122, 230);
+    pen.fillStyle = pen.strokeStyle = accent ?? '#ffffff';
+    if (text) {
+      pen.font = `900 ${text.length > 3 ? 78 : text.length > 2 ? 104 : 176}px "Lilita One", "Rubik", sans-serif`;
+      pen.textAlign = 'center';
+      pen.textBaseline = 'middle';
+      pen.fillText(text, 128, 122, 230);
+    } else if (print) drawPrint(pen, print);
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
-    for (const behind of [false, true]) {
+    for (const behind of text ? [false, true] : [false]) {
       const material = decalMaterial(map);
       const label = new Mesh(shirtPatch(this.model.half, this.model.chest, behind), material);
       label.scale.z = TORSO_DEPTH;
@@ -322,6 +327,10 @@ export class Character {
 
   /** Plays the movement for an ability. */
   act(ability: Ability): void {
+    // Whoever throws their head has to wait until it is back.
+    if ((ability.kind === 'shoot' || ability.kind === 'throw') && ability.look.shape === 'head') {
+      this.headless = MathUtils.clamp(ability.range / (ability.speed ?? 9), 0.4, 1.1);
+    }
     this.move = moveFor(ability, this.grip);
     this.big = ability === this.def.super;
     this.moveAge = 0;
@@ -410,6 +419,13 @@ export class Character {
     // Looks up a little, because the camera is above. The face stays forward.
     head.rotation.set(-0.15 - 0.12 * run + breath * 0.012, -twist * 0.92 + s * 0.05 + sin(time * 0.55) * 0.1 * calm, sin(time * 0.8) * 0.025 * calm);
 
+    if (this.headless > 0) {
+      this.headless -= dt;
+      if (this.headless <= 0) this.bounce.kick(6);
+    }
+    this.headSize = MathUtils.damp(this.headSize, this.headless > 0 ? 0.001 : 1, this.headless > 0 ? 60 : 16, dt);
+    head.scale.setScalar(this.headSize);
+
     // ---------------------------------------------------------------- arms
     const { right, left } = this;
     switch (this.grip) {
@@ -477,7 +493,7 @@ export class Character {
 
     const rate = dt > 0 ? MathUtils.clamp(turned / dt, -9, 9) : 0;
     tail.rotation.set(this.tail.update(run * 0.5 + breath * 0.03 + abs(k) * 0.16 + lift * 0.3, dt), 0, this.tailSide.update(-rate * 0.09 + s * 0.16, dt));
-    cape.rotation.set(max(-0.05, this.cape.update(0.1 + run * 0.72 + sin(time * 6) * 0.05 * run + sin(time * 1.4) * 0.025 + abs(rate) * 0.03 + lift * 0.4, dt)), 0, s * 0.06);
+    cape.rotation.set(MathUtils.clamp(this.cape.update(0.1 + run * 0.72 + sin(time * 6) * 0.05 * run + sin(time * 1.4) * 0.025 + abs(rate) * 0.03 + lift * 0.4, dt), -0.05, 1.3), 0, s * 0.06);
 
     // ------------------------------------------------------ the whole body
     const squash = MathUtils.clamp(this.bounce.update(0, dt), -0.35, 0.35);

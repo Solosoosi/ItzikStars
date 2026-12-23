@@ -1,7 +1,7 @@
 // Draws the cover picture: the one people see when you send them the link.
 // Open /cover.html while `npm run dev` runs, in a window of 1200 × 630, take a
 // screenshot and save it as client/public/cover.jpg.
-//   /cover.html?ids=bruno,zippy,boomer,luna,gizmo   chooses who is on it: middle, left, right, far left, far right
+//   /cover.html?ids=omrezi,avinoam,rotem,nitzan,shaglil   chooses who is on it: middle, left, right, far left, far right
 
 import '@fontsource/lilita-one';
 import '../style/base.css';

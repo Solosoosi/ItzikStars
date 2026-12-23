@@ -3,7 +3,7 @@
 
 import type { BufferGeometry, ColorRepresentation } from 'three';
 import type { ItemStyle } from '../../../../shared/brawlers/types.ts';
-import { ball, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, tube } from '../sculpt.ts';
+import { ball, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
 import { Bone, type Body } from './parts.ts';
 
 /** How the arms behave: aiming with both hands, fists up, or holding something with one or both hands. */
@@ -12,7 +12,7 @@ export type Grip = 'aim' | 'fists' | 'hold' | 'carry';
 export const gripOf = (item: ItemStyle | undefined): Grip => {
   if (item === 'blaster' || item === 'shotgun' || item === 'sniper') return 'aim';
   if (item === 'gloves' || item === 'none' || item === undefined) return 'fists';
-  return item === 'speaker' || item === 'gamepad' || item === 'book' ? 'carry' : 'hold';
+  return ['speaker', 'gamepad', 'book', 'cart', 'crate'].includes(item) ? 'carry' : 'hold';
 };
 
 /** Where the left hand helps, seen from the right one. */
@@ -23,6 +23,8 @@ export const SECOND_HAND: Partial<Record<ItemStyle, [number, number, number]>> =
   speaker: [0.2, 0.0, 0.14],
   gamepad: [0.2, 0.0, 0.0],
   book: [0.17, 0.03, 0.04],
+  cart: [0.34, 0, 0],
+  crate: [0.31, 0, 0.02],
 };
 
 export function buildItem(body: Body): void {
@@ -108,9 +110,72 @@ export function buildItem(body: Body): void {
       put(block(0.24, 0.3, 0.075, 0.02), color, { at: [0, 0.12, 0.1], turn: [-14, 0, 0] });
       put(block(0.21, 0.27, 0.05, 0.01), '#fff6e0', { at: [0.022, 0.12, 0.1], turn: [-14, 0, 0] });
       break;
+    case 'megaphone':
+      put(tube(0.17, 0.05, 0.26, 18), '#ffffff', { at: [0, 0.13, 0.24], turn: along, shade: 0.1 });
+      put(ring(0.17, 0.02, 360, 18), color, { at: [0, 0.13, 0.37] });
+      put(tube(0.15, 0.15, 0.01, 18), darker(color, 0.45), { at: [0, 0.13, 0.355], turn: along, line: 0 });
+      put(tube(0.056, 0.062, 0.12, 14), color, { at: [0, 0.13, 0.06], turn: along });
+      put(block(0.05, 0.13, 0.06, 0.02), accent, { at: [0, 0.03, 0.08] });
+      break;
+    case 'dumbbell':
+      put(tube(0.024, 0.024, 0.36, 10), '#c3cad6', { turn: [0, 0, 90], shine: 1 });
+      for (const side of [-1, 1]) {
+        put(tube(0.115, 0.115, 0.055, 18), color, { at: [side * 0.13, 0, 0], turn: [0, 0, 90] });
+        put(tube(0.085, 0.085, 0.05, 18), accent, { at: [side * 0.18, 0, 0], turn: [0, 0, 90] });
+      }
+      break;
+    case 'crate':
+      put(block(0.34, 0.26, 0.28, 0.03), color, { at: [0.145, 0.02, 0.15], shine: 0.1 });
+      for (const y of [-0.09, 0.13]) put(block(0.36, 0.045, 0.3, 0.015), accent, { at: [0.145, y, 0.15], shine: 0.1 });
+      for (const x of [0, 0.29]) put(block(0.045, 0.28, 0.3, 0.015), accent, { at: [x, 0.02, 0.15], shine: 0.1 });
+      put(block(0.3, 0.035, 0.01, 0.004), accent, { at: [0.145, 0.02, 0.29], turn: [0, 0, 32], shine: 0.1 });
+      break;
+    case 'cup':
+      put(tube(0.075, 0.055, 0.2, 14), color, { at: [0, 0.07, 0.07] });
+      put(tube(0.077, 0.069, 0.06, 14), '#ffffff', { at: [0, 0.07, 0.07] });
+      put(ball(0.076, 14), '#9fe4ff', { at: [0, 0.17, 0.07], size: [1, 0.7, 1], shine: 1 });
+      put(tube(0.011, 0.011, 0.2, 8), accent, { at: [0.025, 0.26, 0.08], turn: [8, 0, -14] });
+      break;
+    case 'pitchfork':
+      put(tube(0.02, 0.022, 0.86, 8), '#a8713a', { at: [0, 0.16, 0.05], shine: 0.1 });
+      put(block(0.2, 0.03, 0.03, 0.01), color, { at: [0, 0.6, 0.05] });
+      for (const x of [-0.09, 0, 0.09]) put(tube(0.006, 0.014, 0.22, 8), color, { at: [x, 0.71, 0.05], shine: 1 });
+      break;
+    case 'cart':
+      buildCart(body, color, accent);
+      return;
   }
 
   body.model.add(Bone.HandR, held.build(), null);
+}
+
+/** A shopping cart that is pushed in front, full of food. */
+function buildCart({ model, chest, legs }: Body, color: ColorRepresentation, accent: ColorRepresentation): void {
+  const floor = -legs - 0.07;
+  const put = (shape: BufferGeometry, tint: ColorRepresentation, [x, y, z]: [number, number, number], place: Placement = {}) =>
+    model.add(Bone.Hips, shape, tint, { shine: 0.6, ...place, at: [x, floor + y, z + 0.42] });
+  const handle = chest * 0.48 - floor;
+  put(tube(0.02, 0.02, 0.46, 8), accent, [0, handle, -0.08], { turn: [0, 0, 90] });
+  // The basket gets wider to the top.
+  for (const [y, wide, long] of [[0.24, 0.32, 0.42], [0.34, 0.36, 0.47], [0.45, 0.4, 0.52]]) {
+    for (const side of [-1, 1]) {
+      put(block(0.018, 0.022, long, 0.006), color, [(side * wide) / 2, y, 0.24]);
+      put(block(wide, 0.022, 0.018, 0.006), color, [0, y, 0.24 + (side * long) / 2]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [0.06, 0.18, 0.3, 0.42]) put(block(0.014, 0.23, 0.014, 0.004), color, [side * 0.178, 0.345, z], { turn: [0, 0, side * -10] });
+    for (const x of [-0.09, 0, 0.09]) put(block(0.014, 0.23, 0.014, 0.004), color, [x, 0.345, 0.24 + side * 0.235], { turn: [side * 10, 0, 0] });
+    put(block(0.024, handle - 0.1, 0.024, 0.008), color, [side * 0.17, handle / 2 + 0.05, -0.05], { turn: [4, 0, 0] });
+    put(block(0.024, 0.024, 0.46, 0.008), color, [side * 0.15, 0.12, 0.2]);
+    for (const z of [0, 0.42]) put(tube(0.045, 0.045, 0.03, 12), '#23232b', [side * 0.15, 0.05, z], { turn: [0, 0, 90], shine: 0.3 });
+  }
+  put(block(0.3, 0.02, 0.4, 0.006), color, [0, 0.235, 0.24]);
+  put(ball(0.11, 16), '#3f9a45', [-0.07, 0.38, 0.33], { shine: 0.4 });
+  put(block(0.12, 0.26, 0.07, 0.012), '#f2b632', [0.09, 0.42, 0.36], { turn: [0, 12, -6], shine: 0.2 });
+  put(pill(0.032, 0.3), '#d99a4e', [0.03, 0.48, 0.14], { turn: [24, 0, 30], shine: 0.1 });
+  put(ball(0.055), '#e5484d', [-0.09, 0.42, 0.12], { shine: 0.7 });
+  put(tube(0.04, 0.045, 0.2, 10), '#f4f8ff', [0.1, 0.4, 0.14], { shine: 0.5 });
 }
 
 /** Shapes that fly through the air, also drawn pointing forward. */
@@ -178,6 +243,58 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
     case 'book':
       put(block(1.5, 0.5, 2, 0.1), color);
       put(block(1.4, 0.34, 1.9, 0.05), '#fff6e0', { at: [0.12, 0, 0] });
+      break;
+    case 'cloud':
+      for (const [x, y, z, size] of [[0, 0, 0.35, 0.8], [0.62, 0.05, -0.1, 0.62], [-0.62, 0, -0.05, 0.66], [0.2, 0.25, -0.65, 0.58], [-0.3, 0.2, -0.75, 0.46]]) {
+        put(ball(size, 12), lighter(color, 0.12 + y), { at: [x, y, z], shine: 0, shade: 0.3 });
+      }
+      break;
+    case 'head': {
+      const skin = '#f2c9a8';
+      put(ball(0.95, 16), skin, { shine: 0.2 });
+      for (let i = 0; i < 13; i++) {
+        const [a, b] = [i * 2.4, Math.acos(1 - (1.15 * (i + 0.5)) / 13)];
+        put(ball(0.36, 8), i % 2 ? color : darker(color, 0.12), { at: [Math.cos(a) * Math.sin(b) * 0.86, Math.cos(b) * 0.92, Math.sin(a) * Math.sin(b) * 0.86 - 0.16], shine: 0.2 });
+      }
+      for (const side of [-1, 1]) {
+        put(ball(0.27, 10), '#ffffff', { at: [side * 0.35, 0.16, 0.82], size: [1, 1.1, 0.5], line: 0 });
+        put(ball(0.14, 8), '#1b1430', { at: [side * 0.33, 0.16, 0.95], size: [1, 1.1, 0.5], line: 0 });
+      }
+      put(ball(0.3, 10), '#4a1526', { at: [0, -0.4, 0.8], size: [1.2, 0.8, 0.5], line: 0 });
+      break;
+    }
+    case 'sandal':
+      put(pill(0.55, 1.5, 12), darker(color, 0.35), { turn: [90, 0, 0], size: [1, 1, 0.3] });
+      put(pill(0.5, 1.5, 12), color, { at: [0, 0.14, 0], turn: [90, 0, 0], size: [1, 1, 0.24] });
+      for (const side of [-1, 1]) put(sweep([[0, 0.2, 0.75], [side * 0.3, 0.5, 0.35], [side * 0.55, 0.12, -0.2]], [0.12, 0.13, 0.1]), '#2b2b38');
+      break;
+    case 'crate':
+      put(block(1.7, 1.5, 1.7, 0.1), color);
+      for (const side of [-1, 1]) {
+        put(block(1.84, 0.3, 0.3, 0.06), darker(color, 0.28), { at: [0, 0.68, side * 0.76] });
+        put(block(0.3, 0.3, 1.84, 0.06), darker(color, 0.28), { at: [side * 0.76, 0.68, 0] });
+        put(block(1.84, 0.3, 0.3, 0.06), darker(color, 0.28), { at: [0, -0.68, side * 0.76] });
+      }
+      put(block(1.9, 0.12, 0.3, 0.04), lighter(color, 0.2), { at: [0, 0.76, 0], turn: [0, 45, 0] });
+      break;
+    case 'carrot':
+      put(cone(0.6, 2.3, 12), color, { at: [0, 0, 0.35], turn: [90, 0, 0] });
+      put(ball(0.6, 12), color, { at: [0, 0, -0.78], size: [1, 1, 0.5] });
+      for (const [x, z] of [[-0.35, -1.5], [0, -1.7], [0.35, -1.5]]) put(ball(0.3, 8), '#3fae4a', { at: [x, 0.1, z], size: [0.6, 0.6, 1.5], turn: [0, x * -50, 0] });
+      break;
+    case 'melon':
+      put(ball(1, 16), color, { size: [1, 1, 1.2] });
+      for (const angle of [0, 45, 90, 135]) put(ring(1, 0.09, 360, 20), darker(color, 0.42), { turn: [90, angle, 0], size: [1.01, 1.21, 1], line: 0 });
+      break;
+    case 'heart':
+      for (const side of [-1, 1]) put(ball(0.62, 12), color, { at: [side * 0.46, 0, 0.45], size: [1, 0.6, 1] });
+      put(cone(0.98, 1.5, 14), color, { at: [0, 0, -0.55], turn: [-90, 0, 0], size: [1, 1, 0.42] });
+      put(ball(0.2, 8), '#ffffff', { at: [-0.5, 0.34, 0.65], size: [1.2, 0.5, 0.8], line: 0 });
+      break;
+    case 'cup':
+      put(tube(0.75, 0.55, 1.6, 14), color, { turn: [90, 0, 0] });
+      put(tube(0.79, 0.7, 0.5, 14), '#ffffff', { turn: [90, 0, 0], at: [0, 0, 0.1] });
+      put(ball(0.74, 12), '#9fe4ff', { at: [0, 0, 0.85], size: [1, 1, 0.7], shine: 1 });
       break;
     default:
       put(ball(1, 12), color, { size: [0.82, 0.82, 1.45] });

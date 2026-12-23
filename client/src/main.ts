@@ -85,7 +85,7 @@ async function start(): Promise<void> {
   addEventListener('hashchange', () => invite() && app.invited(invite()));
 
   if (import.meta.env.DEV) {
-    // Shortcuts while making the game:  /?play=football&brawler=luna&quality=high
+    // Shortcuts while making the game:  /?play=football&brawler=rotem&quality=high
     const query = new URLSearchParams(location.search);
     const brawler = query.get('brawler');
     if (brawler) save({ brawler });

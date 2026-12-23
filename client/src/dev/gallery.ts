@@ -1,7 +1,7 @@
 // A page for whoever adds brawlers: shows everyone from the front, from the side
 // and the way they look during a match. Open /gallery.html while `npm run dev` runs.
-//   /gallery.html?id=boomer        shows a single brawler, big
-//   /gallery.html?id=boomer,luna   or some of them
+//   /gallery.html?id=avinoam       shows a single brawler, big
+//   /gallery.html?id=avinoam,rotem   or some of them
 //   /gallery.html?view=game   only the in-match angle
 
 import '@fontsource/lilita-one';

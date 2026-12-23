@@ -21,7 +21,7 @@ const arena = new Arena(map, []);
 stage.add(arena.root);
 
 const spots = map.teamSpawns[0].length ? map.teamSpawns[0] : map.soloSpawns.slice(0, 5);
-const cast = ['boomer', 'luna', 'bruno', 'zippy', 'scout'].map((id, i) => {
+const cast = ['omrezi', 'nitzan', 'avner', 'rotem', 'shaglil'].map((id, i) => {
   const def = findBrawler(id);
   if (!def || !spots[i]) return null;
   const character = new Character(def, { shadow: true, outline: 0.028 });

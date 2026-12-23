@@ -6,12 +6,15 @@
 //   4. Run `npm test`. It tells you if something is missing or far too strong
 //
 // Swap `attack` and `super` for any other kind. Look at these for examples:
-//   shoot   boomer (fan), zippy (burst), scout (sniper), luna (wave), gizmo (bouncing)
-//   throw   pepper
-//   punch   bruno
-//   dash    zippy (run), bruno (jump)
-//   buff    luna
-//   summon  gizmo
+//   shoot   halias (fan), rotem (burst), shaglil (sniper), yuval (wave), yotkay (bouncing)
+//   throw   avinoam, tomi, regevinho
+//   punch   omrezi, avner
+//   dash    odex (run), omrezi (jump)
+//   buff    ili, nitzan
+//   summon  nir
+//
+// Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the
+// face somebody's own: a long or round face, big ears, thick eyebrows...
 
 import type { BrawlerDef } from './types.ts';
 
@@ -52,7 +55,8 @@ export const template: BrawlerDef = {
     skin: '#e0ac85',
     height: 1,
     width: 1,
-    hair: { style: 'curly', color: '#3b2417' },
+    head: { long: 0.2, jaw: 0.2, nose: 0.3, ears: 0, brows: 0.3 },
+    hair: { style: 'curly', color: '#3b2417', tips: '#7a5236' },
     beard: { style: 'stubble' },
     glasses: { style: 'round', color: '#222222' },
     face: 'happy',
