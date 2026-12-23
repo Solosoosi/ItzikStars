@@ -44,7 +44,7 @@ export function duel(
 
 /** The same two, but with star powers. The add-ons are ones that do nothing in these tests. */
 export function starred(rows: string[], mine: Perk, theirs: Perk = {}, more: Partial<BrawlerDef> = {}): { world: World; me: Fighter; foe: Fighter } {
-  const kit: Kit = { star: 0, gears: ['grass', 'super'] };
+  const kit: Kit = { star: 0, gears: ['grass', 'super'], skin: 0 };
   const wearing = (perk: Perk) => brawler({ ...more, stars: [{ ...template.stars[0], change: undefined, perk }, template.stars[1]] });
   const me = createFighter(0, 'Me', wearing(mine), 0, false, kit);
   const foe = createFighter(1, 'Foe', wearing(theirs), 1, false, kit);

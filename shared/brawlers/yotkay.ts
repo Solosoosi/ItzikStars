@@ -65,6 +65,33 @@ export const yotkay: BrawlerDef = {
     extras: ['flowers'],
     extrasColor: '#ff5f9e',
   },
+  skins: [
+    {
+      name: 'Cloud Pilot',
+      hebrew: 'טייס העננים',
+      look: {
+        hat: { style: 'helmet', color: '#8a5a34', accent: '#e8c48a' },
+        glasses: { style: 'goggles', color: '#ff8a3d' },
+        shirt: { style: 'jacket', color: '#7a4a28', accent: '#f0dcb8' },
+        pants: { style: 'cargo', color: '#5a5d4a' },
+        shoes: '#4a3020',
+        item: { style: 'paddle', color: '#8a5a34', accent: '#f0dcb8' },
+        extras: ['scarf', 'boots'], extrasColor: '#f4f2ed',
+      },
+    },
+    {
+      name: 'Smoke Wizard',
+      hebrew: 'מכשף העשן',
+      look: {
+        hat: { style: 'wizard', color: '#5a3fc4', accent: '#ffd23f' },
+        shirt: { style: 'long sleeves', color: '#5a3fc4', accent: '#ffd23f' },
+        pants: { style: 'long', color: '#3a2a80' },
+        shoes: '#ffd23f',
+        item: { style: 'paddle', color: '#8a5a34', accent: '#ffd23f' },
+        extras: ['cape', 'belt'], extrasColor: '#45309c',
+      },
+    },
+  ],
   hebrew: {
     name: 'יותקיי',
     title: 'רגע, מה עשיתי עכשיו?',

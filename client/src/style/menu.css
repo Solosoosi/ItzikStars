@@ -1142,6 +1142,88 @@ input::placeholder { color: #6d6585; }
 
 .gear-words b { color: #9fe0ff; }
 
+.outfits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.outfit {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: linear-gradient(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0) 55%, rgb(27 20 48 / 0.35)), var(--card);
+  color: #fff;
+  transition: scale 0.08s;
+}
+
+.outfit .face {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.outfit b {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 2.3em;
+  padding: 0.1rem 0.15rem 0.2rem;
+  background: rgb(27 20 48 / 0.72);
+  font: 900 0.78rem/1.1 var(--display);
+  font-synthesis: none;
+  text-align: center;
+}
+
+.outfit.locked .face { filter: brightness(0.42) saturate(0.6); }
+
+.outfit > i {
+  position: absolute;
+  inset-block-start: 0.15rem;
+  inset-inline-end: 0.15rem;
+  font-style: normal;
+}
+
+.outfit .worn {
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #4ade5b;
+  color: var(--ink);
+}
+
+.outfit .worn .icon { width: 0.8rem; height: 0.8rem; }
+
+.outfit .still {
+  --edge: 0.09em;
+  inset: 0 0 2.3rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font: 900 1.05rem/1.1 var(--display);
+  font-synthesis: none;
+}
+
+.outfit .still .icon { width: 1.5rem; height: 1.5rem; }
+
+.outfit[aria-pressed="true"] {
+  border-color: #fff;
+  outline: 3px solid var(--sun);
+}
+
+.outfit:active { scale: 0.96; }
+
 /* ---------------------------------------------------------------- lobby */
 
 .lobby {
@@ -1643,6 +1725,50 @@ li.spot {
 }
 
 .results .stand { grid-area: stand; }
+
+/* A new outfit, or how far it is to the next one. */
+.prize {
+  grid-area: stand;
+  place-self: end center;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.7rem 0.35rem 0.4rem;
+  border: var(--line) solid var(--ink);
+  border-radius: 0.8rem;
+  background: linear-gradient(#ffe45c, #ffa91f);
+  color: var(--ink);
+  box-shadow: 0 0.25rem 0 rgb(27 20 48 / 0.42);
+  animation: prize 0.5s 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) backwards;
+}
+
+@keyframes prize { from { scale: 0; rotate: -8deg; } }
+
+.prize .face { width: 3rem; height: 3rem; }
+.prize small { display: block; font: 900 0.86rem/1.1 var(--display); font-synthesis: none; }
+.prize b { display: block; font: 900 1.2rem/1.1 var(--display); font-synthesis: none; }
+
+.prize.soon {
+  position: relative;
+  overflow: hidden;
+  padding: 0.3rem 0.8rem 0.55rem;
+  background: var(--panel);
+  color: #fff;
+  font: 900 0.95rem/1.2 var(--display);
+  font-synthesis: none;
+}
+
+.prize.soon .icon { width: 1.2rem; height: 1.2rem; color: var(--sun); }
+
+.prize.soon i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.28rem;
+  background: linear-gradient(to right, var(--sun) calc(var(--share) * 100%), rgb(27 20 48 / 0.6) 0);
+}
+
+[dir="rtl"] .prize.soon i { scale: -1 1; }
 
 .results h1 {
   grid-area: title;

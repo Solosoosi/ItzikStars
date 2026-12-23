@@ -58,6 +58,30 @@ export const yuval: BrawlerDef = {
     item: { style: 'phone', color: '#23232b' },
     extras: ['blush'],
   },
+  skins: [
+    {
+      name: 'Beach Day',
+      hebrew: 'יום בים',
+      look: {
+        hat: { style: 'straw hat', color: '#f0cf7a', accent: '#ff6a4d' },
+        glasses: { style: 'sunglasses', color: '#23232b' },
+        shirt: { style: 'tshirt', color: '#2fc4c0', accent: '#ffe45c' },
+        pants: { style: 'shorts', color: '#ff8a3d', stripes: '#ffffff' },
+        shoes: '#ffe45c',
+      },
+    },
+    {
+      name: 'Soda Shop',
+      hebrew: 'מוכר הגזוז',
+      look: {
+        hat: { style: 'cap', color: '#ffffff', accent: '#e5484d' },
+        shirt: { style: 'apron', color: '#e5484d', accent: '#ffffff' },
+        pants: { style: 'long', color: '#2b2f3f' },
+        shoes: '#ffffff',
+        item: { style: 'bottle', color: '#8a4a24', accent: '#ffffff' },
+      },
+    },
+  ],
   hebrew: {
     name: 'יובל',
     title: "הצ'יל גאי",

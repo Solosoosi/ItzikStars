@@ -64,6 +64,31 @@ export const odex: BrawlerDef = {
     item: { style: 'none' },
     extras: ['boots'],
   },
+  skins: [
+    {
+      name: 'Shadow Ninja',
+      hebrew: 'נינג\'ת הצללים',
+      look: {
+        hat: { style: 'ninja', color: '#23232d', accent: '#e5484d' },
+        face: 'cool',
+        shirt: { style: 'long sleeves', color: '#23232d', accent: '#e5484d' },
+        pants: { style: 'cargo', color: '#1b1c24' },
+        shoes: '#23232d',
+        extras: ['boots', 'wraps', 'belt'], extrasColor: '#e5484d',
+      },
+    },
+    {
+      name: 'Jumpy Bunny',
+      hebrew: 'ארנב קפיצי',
+      look: {
+        hat: { style: 'bunny ears', color: '#ffffff', accent: '#ffb3c9' },
+        shirt: { style: 'hoodie', color: '#ffffff', accent: '#ffb3c9' },
+        pants: { style: 'long', color: '#f4f1f6' },
+        shoes: '#ffb3c9',
+        extras: ['blush'],
+      },
+    },
+  ],
   hebrew: {
     name: 'אודקס',
     title: 'ילד הפארקור',

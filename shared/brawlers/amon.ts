@@ -61,6 +61,31 @@ export const amon: BrawlerDef = {
     extras: ['bead collar'],
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Sun King',
+      hebrew: 'מלך השמש',
+      look: {
+        hat: { style: 'crown', color: '#ffc93c', accent: '#ff8a3d' },
+        shirt: { style: 'long sleeves', color: '#fff3cf', accent: '#ffc93c' },
+        pants: { style: 'long', color: '#f0b340' },
+        shoes: '#ffd84a',
+        extras: ['bead collar', 'cape'], extrasColor: '#ff8a3d',
+      },
+    },
+    {
+      name: 'Lifeguard',
+      hebrew: 'המציל',
+      look: {
+        hat: { style: 'bucket', color: '#e5484d', accent: '#ffffff' },
+        glasses: { style: 'sunglasses', color: '#23232b' },
+        shirt: { style: 'polo', color: '#e5484d', accent: '#ffffff' },
+        pants: { style: 'shorts', color: '#ffe45c' },
+        shoes: '#ffffff',
+        extras: ['bead collar'],
+      },
+    },
+  ],
   hebrew: {
     name: 'אמון',
     title: 'האאורה פארמר',

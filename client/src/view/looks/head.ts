@@ -11,7 +11,7 @@ import { EYE_Y, type Skull, skinOf, skullOf } from './skull.ts';
 const R = HEAD;
 const INK = '#241a2e';
 /** Hats that leave no room for hair on top, and how low their rim is. */
-const COVERS: Partial<Record<HatStyle, number>> = { cap: 0.24, 'backwards cap': 0.24, beanie: 0.2, bucket: 0.26, chef: 0.5, helmet: 0.3, cowboy: 0.5, captain: 0.44, 'knitted cap': 0.64 };
+const COVERS: Partial<Record<HatStyle, number>> = { cap: 0.24, 'backwards cap': 0.24, beanie: 0.2, bucket: 0.26, chef: 0.5, helmet: 0.3, cowboy: 0.5, captain: 0.44, 'knitted cap': 0.64, 'straw hat': 0.5, 'top hat': 0.56, wizard: 0.5, viking: 0.3, spartan: 0, pirate: 0.54, 'space helmet': 0.6, ninja: -0.9, 'bear hood': 0.3 };
 /** The upper edge of an eye above its middle. */
 const EYE_TOP = 0.07;
 

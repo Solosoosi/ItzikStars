@@ -74,6 +74,30 @@ export const asif: BrawlerDef = {
     extrasColor: '#24242c',
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Party Time',
+      hebrew: 'חוגג מקצועי',
+      look: {
+        hat: { style: 'party', color: '#ff5fa2', accent: '#ffe45c' },
+        shirt: { style: 'tshirt', color: '#8a5cff', accent: '#ffe45c', baggy: 0.3 },
+        pants: { style: 'cargo shorts', color: '#2fa3c4' },
+        shoes: '#ffe45c',
+        extras: ['pouch', 'flowers', 'gold watch'], extrasColor: '#ff5f9e',
+      },
+    },
+    {
+      name: 'Rap Star',
+      hebrew: 'כוכב הראפ',
+      look: {
+        hat: { style: 'backwards cap', color: '#23232d', accent: '#ffcf3f' },
+        shirt: { style: 'hoodie', color: '#2b2b38', accent: '#ffcf3f' },
+        pants: { style: 'cargo', color: '#1f2028' },
+        shoes: '#ffffff',
+        extras: ['pouch', 'chain', 'silver chains', 'gold watch'], extrasColor: '#e5384b',
+      },
+    },
+  ],
   hebrew: {
     name: 'אסיף',
     title: 'האיכותי',

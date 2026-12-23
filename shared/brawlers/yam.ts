@@ -80,6 +80,31 @@ export const yam: BrawlerDef = {
     shoes: '#eceae4',
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Snowman',
+      hebrew: 'איש השלג',
+      look: {
+        hat: { style: 'top hat', color: '#23232d', accent: '#e5384b' },
+        shirt: { style: 'hoodie', color: '#ffffff', accent: '#dfeaf8' },
+        pants: { style: 'long', color: '#f4f8ff' },
+        shoes: '#23232d',
+        extras: ['scarf'], extrasColor: '#e5384b',
+      },
+    },
+    {
+      name: 'Surfer',
+      hebrew: 'גולש הגלים',
+      look: {
+        hat: { style: 'straw hat', color: '#f0cf7a', accent: '#2fc4c0' },
+        glasses: { style: 'sunglasses', color: '#e06a2a' },
+        shirt: { style: 'tshirt', color: '#ff8a3d', accent: '#ffe45c' },
+        pants: { style: 'shorts', color: '#2fc4c0', stripes: '#ffffff' },
+        shoes: '#ffe45c',
+        extras: ['beads'], extrasColor: '#ffffff',
+      },
+    },
+  ],
   hebrew: {
     name: 'ים',
     title: 'חורף כל השנה',

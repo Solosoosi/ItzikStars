@@ -28,7 +28,7 @@ function person(app: App, room: RoomView, member: MemberView): HTMLElement {
   return el(
     'li',
     { class: `seat${you ? ' you' : ''}${member.online ? '' : ' away'}` },
-    face(app, member.brawler),
+    face(app, member.brawler, member.skin),
     el(
       'div',
       { class: 'who-is' },
@@ -142,7 +142,7 @@ export function lobbyScreen(app: App): HTMLElement {
       el(
         'button',
         { class: 'btn blue mine', tap: () => app.go('brawlers') },
-        face(app, app.brawler.id),
+        face(app, app.brawler.id, app.kitOf(app.brawler).skin),
         el('span', {}, nameOf(brawlerName(app.brawler)), el('small', { text: t('Change brawler') })),
       ),
       launchPad(app, room),

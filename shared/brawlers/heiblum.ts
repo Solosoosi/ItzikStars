@@ -72,6 +72,31 @@ export const heiblum: BrawlerDef = {
     item: { style: 'none' },
     extras: ['blush'],
   },
+  skins: [
+    {
+      name: 'DJ Heiblum',
+      hebrew: 'די־ג\'יי הייבלום',
+      look: {
+        hat: { style: 'headphones', color: '#ff3f7a', accent: '#3fe0ff' },
+        glasses: { style: 'shades', color: '#1d6f8a' },
+        shirt: { style: 'hoodie', color: '#1f1f30', accent: '#ff3f7a' },
+        pants: { style: 'cargo', color: '#2a2a3c' },
+        shoes: '#3fe0ff',
+        extras: ['blush', 'chain'],
+      },
+    },
+    {
+      name: 'Sir Headphones',
+      hebrew: 'סר אוזניות',
+      look: {
+        hat: { style: 'spartan', color: '#b9c3d4', accent: '#3f7bff' },
+        shirt: { style: 'long sleeves', color: '#a4afc2', accent: '#3f7bff' },
+        pants: { style: 'long', color: '#7f8aa0' },
+        shoes: '#8d98ad',
+        extras: ['cape', 'boots', 'belt'], extrasColor: '#3f7bff',
+      },
+    },
+  ],
   hebrew: {
     name: 'הייבלום',
     title: 'הראש לא מחובר לגוף',

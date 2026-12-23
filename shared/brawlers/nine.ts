@@ -70,6 +70,31 @@ export const nine: BrawlerDef = {
     shoes: '#f25f5c',
     item: { style: 'dumbbell', color: '#2b2b38', accent: '#f25f5c' },
   },
+  skins: [
+    {
+      name: 'Gladiator',
+      hebrew: 'הגלדיאטור',
+      look: {
+        hat: { style: 'spartan', color: '#e8b53a', accent: '#e5384b' },
+        shirt: { style: 'long sleeves', color: '#b98a3a', accent: '#ffe08a' },
+        pants: { style: 'shorts', color: '#7a2a2a' },
+        shoes: '#8a5a34',
+        item: { style: 'dumbbell', color: '#8a6a2a', accent: '#ffcf3f' },
+        extras: ['cape', 'boots', 'belt'], extrasColor: '#c8262f',
+      },
+    },
+    {
+      name: 'The Coach',
+      hebrew: 'המאמן',
+      look: {
+        hat: { style: 'cap', color: '#e5384b', accent: '#ffffff' },
+        shirt: { style: 'jacket', color: '#23304f', accent: '#ffffff' },
+        pants: { style: 'long', color: '#23304f', stripes: '#ffffff' },
+        shoes: '#ffffff',
+        extras: ['chain', 'watch'],
+      },
+    },
+  ],
   hebrew: {
     name: 'ניין',
     title: 'הבאדיביילדר',

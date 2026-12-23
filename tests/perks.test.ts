@@ -187,7 +187,9 @@ describe('choices', () => {
 
   test('nonsense turns into a real choice', () => {
     for (const raw of [undefined, null, 7, 'x', {}, { star: 9, gears: 'shield' }, { gears: ['nope', 'nope'] }]) expect(readKit(raw)).toEqual(USUAL_KIT);
-    expect(readKit({ star: 1, gears: ['eyes', 'boots', 'reload'] })).toEqual({ star: 1, gears: ['eyes', 'boots'] });
+    expect(readKit({ star: 1, gears: ['eyes', 'boots', 'reload'] })).toEqual({ star: 1, gears: ['eyes', 'boots'], skin: 0 });
+    expect(readKit({ skin: 2 }).skin).toBe(2);
+    for (const skin of [-1, 1.5, 99, '1', null]) expect(readKit({ skin }).skin).toBe(0);
     expect(new Set(readKit({ gears: ['healing', 'healing'] }).gears).size).toBe(2);
     let n = 0;
     for (let i = 0; i < 200; i++) expect(new Set(randomKit(() => ((n += 0.618) % 1)).gears).size).toBe(2);
@@ -195,8 +197,8 @@ describe('choices', () => {
 
   test.each(BRAWLERS.map((b) => [b.name, b] as const))('%s can fight with both star powers', (_, def) => {
     for (const star of [0, 1] as const) {
-      const me = createFighter(0, 'Me', def, 0, false, { star, gears: ['shield', 'boots'] });
-      const foe = createFighter(1, 'Foe', def, 1, false, { star, gears: ['healing', 'damage'] });
+      const me = createFighter(0, 'Me', def, 0, false, { star, gears: ['shield', 'boots'], skin: 0 });
+      const foe = createFighter(1, 'Foe', def, 1, false, { star, gears: ['healing', 'damage'], skin: 0 });
       const world = new World(drawMap(CLOSE), sandbox({ respawn: 1 }), [me, foe], 1);
       for (let i = 0; i < 300; i++) {
         for (const f of [me, foe]) {

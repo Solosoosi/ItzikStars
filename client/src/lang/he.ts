@@ -5,6 +5,16 @@
 // The words of a brawler, a mode or a map stand in their own files, next to the English.
 
 export const HEBREW = {
+  // Outfits
+  Outfits: 'תלבושות',
+  'Win with {name} to get outfits': 'מנצחים עם {name} ומקבלים תלבושות',
+  'yours!': 'שלכם!',
+  'one more win with {name}.': 'עוד ניצחון אחד עם {name}.',
+  '{n} more wins with {name}.': 'עוד {n} ניצחונות עם {name}.',
+  'New outfit!': 'תלבושת חדשה!',
+  'Wear it': 'ללבוש',
+  'Next outfit': 'התלבושת הבאה',
+
   // The first screen
   Play: 'שחקו!',
   'Against bots': 'נגד בוטים',

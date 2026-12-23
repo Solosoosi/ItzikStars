@@ -62,6 +62,8 @@ export interface MemberView {
   ready: boolean;
   /** Is in the match that runs right now. */
   playing: boolean;
+  /** Which outfit they wear. Missing is the normal one. */
+  skin?: number;
 }
 
 export interface RoomView {
@@ -85,6 +87,8 @@ export interface PlayerView {
   brawler: string;
   /** Which star power they chose. It changes what you see, such as the number of bullets. */
   star: 0 | 1;
+  /** Which outfit they wear. Missing is the normal one. */
+  skin?: number;
   team: number;
   bot: boolean;
 }

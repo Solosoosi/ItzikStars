@@ -4,6 +4,7 @@
 import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../shared/brawlers/types.ts';
 import { type Kit, readKit } from '../../shared/kit.ts';
+import { dress, unlocked } from '../../shared/skins.ts';
 import { findMap } from '../../shared/maps/index.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId, Practice } from '../../shared/modes/types.ts';
@@ -53,6 +54,9 @@ const SCREENS = {
 /** Here you choose something and go back to where you came from. */
 const PICKERS: Place[] = ['brawlers', 'matches'];
 
+/** How somebody in a room or in a match looks. */
+const drawn = (who: { brawler: string; skin?: number }): BrawlerDef => dress(findBrawler(who.brawler) ?? BRAWLERS[0], who.skin);
+
 const PROBLEMS: Record<ErrorCode, Text> = {
   'old-version': 'There is a newer version of the game.',
   'no-room': 'There is no room with this code.',
@@ -93,6 +97,8 @@ export class App {
 
   room: RoomView | null = null;
   results: MatchResults | null = null;
+  /** The outfit that the last match unlocked. */
+  prize: { def: BrawlerDef; skin: number; worn: boolean } | null = null;
   linkState: LinkState = 'connecting';
   /** When the current attempt to reach the server started. */
   connectingSince = 0;
@@ -319,8 +325,8 @@ export class App {
     const { results } = this;
     if (this.place === 'lobby' && this.room?.kind === 'friends') {
       const others = this.room.members.filter((m) => m.id !== this.room?.you);
-      this.paint(this.brawler, 'normal', others.slice(0, ON_STAGE - 1).map((m) => findBrawler(m.brawler) ?? BRAWLERS[0]), true);
-    } else if (this.place !== 'results' || !results) this.paint(this.brawler);
+      this.paint(this.dressed(), 'normal', others.slice(0, ON_STAGE - 1).map(drawn), true);
+    } else if (this.place !== 'results' || !results) this.paint(this.dressed());
     else {
       const me = results.rows.find((r) => r.id === results.you);
       const teams = findMode(results.mode)?.teams;
@@ -328,9 +334,9 @@ export class App {
       const happy = teams ? results.winner === me?.team : (me?.place ?? 9) <= (group ? 2 : 3);
       const friends = teams || group ? results.rows.filter((r) => r.team === me?.team && r !== me) : [];
       this.paint(
-        findBrawler(me?.brawler ?? '') ?? this.brawler,
+        this.prize?.worn ? this.dressed() : me ? drawn(me) : this.dressed(),
         happy ? 'happy' : results.winner < 0 ? 'normal' : 'sad',
-        friends.slice(0, 2).map((r) => findBrawler(r.brawler) ?? BRAWLERS[0]),
+        friends.slice(0, 2).map(drawn),
       );
     }
   }
@@ -432,6 +438,21 @@ export class App {
   /** The star power and the add-ons that you chose for somebody. */
   kitOf(def: BrawlerDef): Kit {
     return readKit(saved.kits[def.id]);
+  }
+
+  /** Somebody in the outfit that you chose for them. */
+  dressed(def: BrawlerDef = this.brawler): BrawlerDef {
+    return dress(def, this.kitOf(def).skin);
+  }
+
+  /** Puts on the outfit that you just won. */
+  wearPrize(): void {
+    if (!this.prize) return;
+    const { def, skin } = this.prize;
+    this.prize.worn = true;
+    this.equip(def, { ...this.kitOf(def), skin });
+    this.click('power');
+    this.draw(false);
   }
 
   equip(def: BrawlerDef, kit: Kit): void {
@@ -781,7 +802,12 @@ export class App {
         this.results = message.results;
         {
           const won = this.won(message.results);
+          const def = findBrawler(message.results.rows.find((r) => r.id === message.results.you)?.brawler ?? '') ?? this.brawler;
+          const winsWith = () => saved.stats.brawlers[def.id]?.wins ?? 0;
+          const before = unlocked(winsWith());
           save({ wins: saved.wins + Number(won), stats: addMatch(saved.stats, message.results, won, !!findMode(message.results.mode)?.teams) });
+          const now = unlocked(winsWith());
+          this.prize = now > before ? { def, skin: now - 1, worn: false } : null;
         }
         this.closeWindow();
         // Out, and the others play on: nothing to celebrate here, so straight to your place.
@@ -804,6 +830,7 @@ export class App {
     this.closeWindow();
     this.endGame();
     const { screen, sound, portraits } = this;
+    portraits.prepare(match.players);
     this.game = new Game({ screen, sound, portraits, match, send, leave, fill: () => this.setFullscreen(true), practice });
     this.go('match');
     keepAwake(true);

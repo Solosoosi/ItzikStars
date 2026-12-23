@@ -81,6 +81,33 @@ export const goni: BrawlerDef = {
     extras: ['backpack', 'blush'],
     extrasColor: '#4cc9f0',
   },
+  skins: [
+    {
+      name: 'Mime',
+      hebrew: 'הפנטומימאי',
+      look: {
+        skin: '#f6f2ee',
+        hat: { style: 'top hat', color: '#23232d', accent: '#ffffff' },
+        shirt: { style: 'long sleeves', color: '#ffffff', accent: '#23232d' },
+        pants: { style: 'long', color: '#23232d' },
+        shoes: '#23232d',
+        item: { style: 'none' },
+        extras: ['face paint', 'strap'], extrasColor: '#23232d',
+      },
+    },
+    {
+      name: 'Retro Star',
+      hebrew: 'כוכב רטרו',
+      look: {
+        hat: { style: 'bucket', color: '#ff8a3d', accent: '#ffffff' },
+        glasses: { style: 'round', color: '#e5484d' },
+        shirt: { style: 'jacket', color: '#2fa39a', accent: '#ff5fa2' },
+        pants: { style: 'cargo', color: '#8a5cff' },
+        shoes: '#ffe45c',
+        extras: ['backpack', 'blush'], extrasColor: '#ffe45c',
+      },
+    },
+  ],
   hebrew: {
     name: 'גוני',
     title: 'הילד סנטר',

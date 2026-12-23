@@ -17,6 +17,7 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 
 - `shared/brawlers/*.ts`: one file per brawler, only data. `types.ts` explains every field
 - `shared/gears.ts`: the blue add-ons, the same for everybody. `shared/kit.ts`: which star power and which two add-ons somebody chose. `withStar()` gives the brawler with the numbers of the star power
+- `shared/skins.ts`: outfits. Two stand in the file of the brawler (`skins`), the golden one is made for everybody. `dress()` gives the brawler in an outfit, only for drawing. Wins are counted on the device, so a locked outfit is only a rule of the menu
 - `shared/maps/index.ts`: maps drawn with letters, `five.ts` for 5 against 5, `trios.ts` the biggest ones. `types.ts` explains the letters. An empty map in the setup of a room means another one every time
 - `shared/modes/*.ts`: rules for winning. `group` in `types.ts` makes many small teams, like Duos and Trios, `size` makes bigger teams (5 against 5). `safe.ts` (break the other safe) and `hill.ts` (hold the circle) are 3 against 3. `training.ts` is the training ground: only on your own device, with the wooden `brawlers/_dummy.ts`, moved by `sim/dummies.ts`. It is not in `MODES`
 - `shared/sim/`: one step of the game world (30 per second) and abilities. Bots: `bots.ts` decides, `tactics.ts` knows about fighting, `paths.ts` finds the way. `machines.ts`: jump pads, teleporters and trains (where a train is depends only on the clock). `walk.ts`: one step of walking, also on ice, used by the server and by the player's own screen. Each mode says in `objective` where they should go
@@ -35,7 +36,7 @@ The place where the room runs decides everything: the server, or the `Host` of w
 
 1. Copy `shared/brawlers/_template.ts` to `<nickname>.ts`, fill it in, add it to `shared/brawlers/index.ts`.
 2. Make the attack and super about the friend: their hobby, their joke, what they always carry. Use the existing kinds and effects first. Only add a new kind when nothing fits.
-3. Two star powers that fit the friend (`stars`). Saved choices point at the first or the second one, so never change their order.
+3. Two star powers that fit the friend (`stars`). Saved choices point at the first or the second one, so never change their order. The same goes for the two outfits (`skins`), which keep the hair and the face.
 4. Keep it fair. `docs/add-a-friend.md` has numbers that feel right.
 5. A look that is missing (a hat, an item, something that flies)? Add the name in `types.ts`, the shape in `client/src/view/looks/`, and the name in `client/src/dev/looks.ts`. The type check complains until all of them know it.
 6. Run `npm run check` and `npm run balance`. Then look at the result: `/gallery.html?id=<id>` with `npm run dev`, and one match against bots.

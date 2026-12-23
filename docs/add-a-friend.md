@@ -123,6 +123,19 @@ perk: {
 
 [`types.ts`](../shared/brawlers/types.ts) has the rest. A star power should help a little and never decide the match alone. The blue add-ons are the same for everybody and live in [`shared/gears.ts`](../shared/gears.ts).
 
+## Outfits
+
+Every brawler has two outfits (`skins`), and a golden one comes for free. Players unlock them by winning with that brawler: after 3, 8 and 20 wins.
+
+```ts
+skins: [
+  { name: 'Pirate', hebrew: 'שודד הים', look: { hat: { style: 'pirate', color: '#23232d' }, shirt: { style: 'jacket', color: '#b3262e' } } },
+  { name: 'Lifeguard', hebrew: 'המציל', look: { … }, color: '#ff5a4f' },   // color: the background of the card
+],
+```
+
+Write only what is different. A part that you write (`shirt`, `hat`, `item`...) replaces the whole part. Leave the hair and the face alone, so everybody still sees who it is. Add new ones only at the end of `stars` or `skins`, and never swap them: the choices of the players point at the first or the second one.
+
 ## Numbers that feel right
 
 | | Weak | Normal | Strong |

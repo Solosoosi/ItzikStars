@@ -73,6 +73,30 @@ export const rotem: BrawlerDef = {
     shoes: '#ff6a2b',
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Carrot Farmer',
+      hebrew: 'חקלאי הגזרים',
+      look: {
+        hat: { style: 'straw hat', color: '#f0cf7a', accent: '#e5384b' },
+        shirt: { style: 'apron', color: '#3f6fb0', accent: '#f0e2bc' },
+        pants: { style: 'long', color: '#3f6fb0' },
+        shoes: '#7a4a28',
+        extras: ['boots'],
+      },
+    },
+    {
+      name: 'Hacker',
+      hebrew: 'ההאקר',
+      look: {
+        hat: { style: 'headphones', color: '#2b2b38', accent: '#3dff8a' },
+        glasses: { style: 'pixels', color: '#17181e' },
+        shirt: { style: 'hoodie', color: '#1a1d25', accent: '#3dff8a' },
+        pants: { style: 'cargo', color: '#1d2028' },
+        shoes: '#3dff8a',
+      },
+    },
+  ],
   hebrew: {
     name: 'רתם',
     title: "מלך הג'ינג'ים",

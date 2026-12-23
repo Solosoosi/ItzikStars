@@ -67,6 +67,32 @@ export const nitzan: BrawlerDef = {
     extras: ['strap'],
     extrasColor: '#1f1f27',
   },
+  skins: [
+    {
+      name: 'Sea Captain',
+      hebrew: 'רב־חובל',
+      look: {
+        hat: { style: 'captain', color: '#ffffff', accent: '#1d2c48' },
+        shirt: { style: 'jacket', color: '#1d2c48', accent: '#ffcf3f' },
+        pants: { style: 'long', color: '#ffffff' },
+        shoes: '#23232d',
+        item: { style: 'megaphone', color: '#ffffff', accent: '#1d2c48' },
+        extras: ['belt'],
+      },
+    },
+    {
+      name: 'News Anchor',
+      hebrew: 'מגיש החדשות',
+      look: {
+        glasses: { style: 'square', color: '#23232b' },
+        shirt: { style: 'suit', color: '#3a4a7a', accent: '#e5484d' },
+        pants: { style: 'long', color: '#2d3a60' },
+        shoes: '#23232b',
+        item: { style: 'megaphone', color: '#23232b', accent: '#e5484d' },
+        extras: [],
+      },
+    },
+  ],
   hebrew: {
     name: 'ניצן',
     title: 'השמאלני הקפלניסט',

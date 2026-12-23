@@ -37,6 +37,8 @@ interface Player {
   /** Steps this player may still use up. Stops anyone from moving faster than time. */
   budget: number;
   star: 0 | 1;
+  /** Only there for somebody who dressed up. */
+  outfit: { skin?: number };
   lastSeq: number;
   sent: Sent;
 }
@@ -85,6 +87,7 @@ export class Match {
       commands: [],
       budget: 0,
       star: options.seats[i].kit?.star ?? 0,
+      outfit: options.seats[i].kit?.skin ? { skin: options.seats[i].kit?.skin } : {},
       lastSeq: 0,
       sent: { ...NOTHING_SENT },
     }));
@@ -168,7 +171,7 @@ export class Match {
       you: id,
       tick: world.tick,
       begins: world.frozenUntil,
-      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, star: this.players[f.id].star, team: f.team, bot: f.bot })),
+      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, star: this.players[f.id].star, ...this.players[f.id].outfit, team: f.team, bot: f.bot })),
       broken: [...world.broken],
     };
   }
@@ -251,6 +254,7 @@ export class Match {
         name: f.name,
         brawler: f.def.id,
         star: this.players[f.id].star,
+        ...this.players[f.id].outfit,
         team: f.team,
         bot: f.bot,
         place: result.places?.[f.id] ?? world.rules.places?.[f.id] ?? 0,

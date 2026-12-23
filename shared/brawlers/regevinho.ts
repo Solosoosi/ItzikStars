@@ -66,6 +66,29 @@ export const regevinho: BrawlerDef = {
     item: { style: 'crate', color: '#c98f4e' },
     extras: ['braces'],
   },
+  skins: [
+    {
+      name: 'Goalkeeper',
+      hebrew: 'השוער',
+      look: {
+        hat: { style: 'backwards cap', color: '#23232d', accent: '#3fc45a' },
+        shirt: { style: 'jersey', color: '#3fc45a', accent: '#23232d', text: '1' },
+        pants: { style: 'shorts', color: '#23232d', stripes: '#3fc45a' },
+        shoes: '#ffffff',
+      },
+    },
+    {
+      name: 'Delivery Man',
+      hebrew: 'השליח',
+      look: {
+        hat: { style: 'cap', color: '#8a5a34', accent: '#ffc93c' },
+        shirt: { style: 'polo', color: '#8a5a34', accent: '#ffc93c' },
+        pants: { style: 'cargo shorts', color: '#6b4528' },
+        shoes: '#23232d',
+        extras: ['braces', 'belt'],
+      },
+    },
+  ],
   hebrew: {
     name: 'רגביניו',
     title: 'המעמיס',

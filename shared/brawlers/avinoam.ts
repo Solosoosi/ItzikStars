@@ -62,6 +62,29 @@ export const avinoam: BrawlerDef = {
     extras: ['barefoot', 'beads'],
     extrasColor: '#1d1a24',
   },
+  skins: [
+    {
+      name: 'Flower Child',
+      hebrew: 'ילד הפרחים',
+      look: {
+        hat: { style: 'flower crown', color: '#ff5f9e', accent: '#8a5cff' },
+        glasses: { style: 'round', color: '#ff8a3d' },
+        shirt: { style: 'long sleeves', color: '#ffb43d', accent: '#ff5f9e', print: 'dancers' },
+        pants: { style: 'long', color: '#7fb8d8' },
+        extras: ['barefoot', 'flowers'], extrasColor: '#ff5f9e',
+      },
+    },
+    {
+      name: 'Milkman',
+      hebrew: 'החלבן',
+      look: {
+        hat: { style: 'cap', color: '#ffffff', accent: '#3f8fe0' },
+        shirt: { style: 'apron', color: '#ffffff', accent: '#3f8fe0' },
+        pants: { style: 'long', color: '#3f6fb0' },
+        extras: ['barefoot'],
+      },
+    },
+  ],
   hebrew: {
     name: 'אבינועם',
     title: 'היחפן המגעיל',

@@ -78,6 +78,31 @@ export const tima: BrawlerDef = {
     item: { style: 'none' },
     extras: ['blush', 'sidelocks'],
   },
+  skins: [
+    {
+      name: 'Teddy Bear',
+      hebrew: 'דובי חיבוקי',
+      look: {
+        hat: { style: 'bear hood', color: '#a8713a', accent: '#f0cf9a' },
+        shirt: { style: 'hoodie', color: '#a8713a', accent: '#f0cf9a' },
+        pants: { style: 'long', color: '#a8713a' },
+        shoes: '#7a4a28',
+        extras: ['blush', 'sidelocks'],
+      },
+    },
+    {
+      name: 'Tank Driver',
+      hebrew: 'נהג הטנק',
+      look: {
+        hat: { style: 'knitted cap', color: '#6b7745', accent: '#e8d9a0' },
+        glasses: { style: 'goggles', color: '#ffb347' },
+        shirt: { style: 'jacket', color: '#6b7745', accent: '#e8d9a0' },
+        pants: { style: 'cargo', color: '#545e38' },
+        shoes: '#3a3024',
+        extras: ['blush', 'sidelocks', 'boots', 'belt'],
+      },
+    },
+  ],
   hebrew: {
     name: 'טימה',
     title: 'הטנק',

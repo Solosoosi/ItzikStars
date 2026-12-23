@@ -5,10 +5,11 @@ import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { MAX_AMMO, SPEEDS } from '../../../shared/config.ts';
 import { findGear, type GearId, GEARS } from '../../../shared/gears.ts';
 import { withStar } from '../../../shared/kit.ts';
+import { dress, skinsOf, WINS_FOR } from '../../../shared/skins.ts';
 import { damageOf } from '../../../shared/sim/tactics.ts';
 import type { App } from '../app.ts';
 import { saved } from '../store.ts';
-import { abilityWords, brawlerName, brawlerTitle, t, type Text, upgradeWords } from '../lang/index.ts';
+import { abilityWords, brawlerName, brawlerTitle, hebrew, t, type Text, upgradeWords } from '../lang/index.ts';
 import { el, icon, type IconName, nameOf } from './dom.ts';
 import { button, face, GEAR_ICONS, iconButton, short } from './parts.ts';
 
@@ -32,7 +33,7 @@ const move = (def: BrawlerDef, ability: Ability, name: IconName, kind: string): 
 const fullDamage = (attack: Ability): number =>
   attack.kind === 'shoot' && !attack.cloud ? Math.max(attack.damage, attack.farDamage ?? 0) * (attack.bullets ?? 1) * (attack.bursts ?? 1) : attack.kind === 'punch' ? attack.damage * (attack.hits ?? 1) : attack.kind === 'throw' ? attack.damage : damageOf(attack);
 
-type Page = 'powers' | 'star' | 'gears';
+type Page = 'powers' | 'star' | 'gears' | 'outfits';
 
 const heading = (def: BrawlerDef): HTMLElement[] => [
   el('header', {}, nameOf(brawlerName(def), 'name inked'), el('span', { class: 'role', text: t(def.role) })),
@@ -109,6 +110,39 @@ function addOns(app: App, def: BrawlerDef, latest: GearId, again: (latest: GearI
   ];
 }
 
+/** Outfits. Everybody can look at all of them, but you have to win some first. `shown` is the one on the stage. */
+function outfits(app: App, def: BrawlerDef, shown: number, again: (shown: number) => void): HTMLElement[] {
+  const kit = app.kitOf(def);
+  const wins = saved.stats.brawlers[def.id]?.wins ?? 0;
+  const names = [t('Normal'), ...skinsOf(def).map((skin) => (hebrew() ? skin.hebrew : skin.name))];
+  const has = (skin: number) => wins >= WINS_FOR[skin];
+  app.portraits.prepare(names.map((_, skin) => ({ brawler: def.id, skin })));
+  const card = (name: string, skin: number) =>
+    el(
+      'button',
+      {
+        class: `outfit${has(skin) ? '' : ' locked'}`,
+        vars: { card: dress(def, skin).color },
+        attrs: { 'aria-pressed': String(skin === shown) },
+        tap: () => {
+          if (has(skin)) app.equip(def, { ...kit, skin });
+          app.click(has(skin) ? 'pick' : 'empty');
+          app.paint(dress(def, skin));
+          again(skin);
+        },
+      },
+      face(app, def.id, skin),
+      el('b', { text: name, attrs: { dir: 'auto' } }),
+      has(skin) ? skin === kit.skin && el('i', { class: 'worn' }, icon('check')) : el('i', { class: 'still inked' }, icon('lock'), el('bdi', { text: `${wins}/${WINS_FOR[skin]}` })),
+    );
+  const left = WINS_FOR[shown] - wins;
+  return [
+    el('h4', { text: t('Win with {name} to get outfits', { name: brawlerName(def) }) }),
+    el('div', { class: 'outfits' }, ...names.map(card)),
+    el('p', { class: 'gear-words' }, el('b', { text: `${names[shown]}:`, attrs: { dir: 'auto' } }), ' ', has(shown) ? t('yours!') : left === 1 ? t('one more win with {name}.', { name: brawlerName(def) }) : t('{n} more wins with {name}.', { n: left, name: brawlerName(def) })),
+  ];
+}
+
 /** Stays the same while you look at one brawler after the other. */
 let page: Page = 'powers';
 
@@ -120,12 +154,12 @@ export function brawlersScreen(app: App): HTMLElement {
     return el(
       'button',
       { class: 'card', vars: { card: def.color }, tap: () => look(def) },
-      face(app, def.id),
+      face(app, def.id, app.kitOf(def).skin),
       nameOf(brawlerName(def), 'name inked'),
       wins > 0 && el('span', { class: 'card-wins inked', attrs: { 'aria-label': `${t('Wins')}: ${wins}` } }, icon('cup'), short(wins)),
     );
   });
-  const fill = (latest: GearId) => {
+  const fill = (latest: GearId, outfit = app.kitOf(shown).skin) => {
     const tab = (name: Page, words: Text, sign: IconName) =>
       el(
         'button',
@@ -133,22 +167,25 @@ export function brawlersScreen(app: App): HTMLElement {
           attrs: { 'aria-pressed': String(page === name) },
           tap: () => {
             page = name;
+            // Whoever stood there in an outfit that is still locked changes back.
+            app.paint(app.dressed(shown));
             fill(latest);
           },
         },
         icon(sign),
         t(words),
       );
+    cards[BRAWLERS.indexOf(shown)]?.querySelector('.face')?.replaceWith(face(app, shown.id, app.kitOf(shown).skin));
     info.replaceChildren(
       ...heading(shown),
-      el('div', { class: 'tabs', attrs: { role: 'group' } }, tab('powers', 'Powers', 'bolt'), tab('star', 'Star power', 'star'), tab('gears', 'Add-ons', 'shield')),
+      el('div', { class: 'tabs', attrs: { role: 'group' } }, tab('powers', 'Powers', 'bolt'), tab('star', 'Star power', 'star'), tab('gears', 'Add-ons', 'shield'), tab('outfits', 'Outfits', 'shirt')),
       // The numbers are the ones you get with your star power.
-      ...(page === 'powers' ? facts(withStar(shown, app.kitOf(shown).star)) : page === 'star' ? starPowers(app, shown, () => fill(latest)) : addOns(app, shown, latest, fill)),
+      ...(page === 'powers' ? facts(withStar(shown, app.kitOf(shown).star)) : page === 'star' ? starPowers(app, shown, () => fill(latest)) : page === 'gears' ? addOns(app, shown, latest, (gear) => fill(gear)) : outfits(app, shown, outfit, (skin) => fill(latest, skin))),
     );
   };
   const look = (def: BrawlerDef) => {
     shown = def;
-    app.paint(def);
+    app.paint(app.dressed(def));
     fill(app.kitOf(def).gears[1]);
     cards.forEach((card, i) => card.setAttribute('aria-pressed', String(BRAWLERS[i] === def)));
   };

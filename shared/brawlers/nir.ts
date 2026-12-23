@@ -77,6 +77,31 @@ export const nir: BrawlerDef = {
     shoes: '#e0a526',
     item: { style: 'book', color: '#7a1f3d', accent: '#ffc93c' },
   },
+  skins: [
+    {
+      name: 'Jelly Chef',
+      hebrew: 'שף חלדייץ',
+      look: {
+        hat: { style: 'chef', color: '#ffffff' },
+        shirt: { style: 'apron', color: '#ffffff', accent: '#f0b340' },
+        pants: { style: 'long', color: '#33343d' },
+        shoes: '#ffffff',
+        item: { style: 'pan', color: '#3b4152' },
+      },
+    },
+    {
+      name: 'Explorer',
+      hebrew: 'הארכאולוג',
+      look: {
+        hat: { style: 'cowboy', color: '#8a6a3a', accent: '#4a3420' },
+        shirt: { style: 'jacket', color: '#b09a66', accent: '#f0e2bc' },
+        pants: { style: 'cargo', color: '#8a7a52' },
+        shoes: '#5a3a20',
+        item: { style: 'book', color: '#8a5a34', accent: '#ffc93c' },
+        extras: ['boots', 'strap'], extrasColor: '#5a3a20',
+      },
+    },
+  ],
   hebrew: {
     name: 'ניר',
     title: 'מלך העינדורניקים',

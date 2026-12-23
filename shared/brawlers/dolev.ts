@@ -73,6 +73,30 @@ export const dolev: BrawlerDef = {
     },
   ],
   look,
+  skins: [
+    {
+      name: 'Olympian',
+      hebrew: 'האולימפי',
+      look: {
+        hat: { style: 'headband', color: '#ffcf3f' },
+        shirt: { style: 'jersey', color: '#ffffff', accent: '#2f7bff', text: '1' },
+        pants: { style: 'shorts', color: '#2f7bff', stripes: '#ffffff' },
+        shoes: '#ffcf3f',
+        extras: ['chain', 'wraps'], extrasColor: '#ffffff',
+      },
+    },
+    {
+      name: 'Firefighter',
+      hebrew: 'הכבאי',
+      look: {
+        hat: { style: 'helmet', color: '#e5384b', accent: '#ffcf3f' },
+        shirt: { style: 'jacket', color: '#2f3548', accent: '#ffe45c' },
+        pants: { style: 'cargo', color: '#2f3548', stripes: '#ffe45c' },
+        shoes: '#23232d',
+        extras: ['boots', 'belt'],
+      },
+    },
+  ],
   hebrew: {
     name: 'דולב',
     title: 'זורק הכידונים',

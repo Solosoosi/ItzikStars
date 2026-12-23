@@ -59,6 +59,32 @@ export const iftach: BrawlerDef = {
     item: { style: 'cart', color: '#aab6c6', accent: '#e5484d' },
     extras: ['blush'],
   },
+  skins: [
+    {
+      name: 'Pirate',
+      hebrew: 'שודד הים',
+      look: {
+        hat: { style: 'pirate', color: '#262633', accent: '#ffcf3f' },
+        shirt: { style: 'jacket', color: '#a32a33', accent: '#ffcf3f' },
+        pants: { style: 'long', color: '#2b2f40' },
+        shoes: '#4a3020',
+        item: { style: 'cart', color: '#8a5a34', accent: '#ffcf3f' },
+        extras: ['blush', 'boots', 'belt', 'earrings'],
+      },
+    },
+    {
+      name: 'Cowboy',
+      hebrew: 'קאובוי',
+      look: {
+        hat: { style: 'cowboy', color: '#a8713a', accent: '#5a3a20' },
+        shirt: { style: 'long sleeves', color: '#c8502b', accent: '#ffe2b0' },
+        pants: { style: 'long', color: '#46618f' },
+        shoes: '#7a4a28',
+        item: { style: 'cart', color: '#a8713a', accent: '#5a3a20' },
+        extras: ['blush', 'boots', 'belt', 'scarf'], extrasColor: '#f2d16b',
+      },
+    },
+  ],
   hebrew: {
     name: 'יפתח',
     title: 'העגלה',

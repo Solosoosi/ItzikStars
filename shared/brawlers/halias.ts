@@ -82,6 +82,32 @@ export const halias: BrawlerDef = {
     shoes: '#ffffff',
     item: { style: 'gloves', color: '#23232b', accent: '#ffffff' },
   },
+  skins: [
+    {
+      name: 'Rocket Halias',
+      hebrew: 'חליאס בחלל',
+      look: {
+        hat: { style: 'space helmet', color: '#f6f7fb', accent: '#ff8a3d' },
+        shirt: { style: 'long sleeves', color: '#f4f6fb', accent: '#ff8a3d', print: 'badge' },
+        pants: { style: 'long', color: '#e4e9f3' },
+        shoes: '#ff8a3d',
+        item: { style: 'gloves', color: '#ff8a3d', accent: '#ffffff' },
+        extras: ['backpack', 'boots', 'belt'], extrasColor: '#9aa6b8',
+      },
+    },
+    {
+      name: 'Disco King',
+      hebrew: 'מלך הדיסקו',
+      look: {
+        glasses: { style: 'shades', color: '#ff4fa3' },
+        shirt: { style: 'suit', color: '#ffffff', accent: '#ffd23f' },
+        pants: { style: 'long', color: '#ffffff' },
+        shoes: '#ffd23f',
+        item: { style: 'none' },
+        extras: ['chain'],
+      },
+    },
+  ],
   hebrew: {
     name: 'חליאס',
     title: 'מאסטר הפלוצים ומלך הכיף',

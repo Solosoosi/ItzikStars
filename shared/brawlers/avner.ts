@@ -79,6 +79,31 @@ export const avner: BrawlerDef = {
     item: { style: 'none' },
     extras: ['watch', 'freckles'],
   },
+  skins: [
+    {
+      name: 'Angry Viking',
+      hebrew: 'ויקינג עצבני',
+      look: {
+        hat: { style: 'viking', color: '#9aa6b8', accent: '#e8b53a' },
+        shirt: { style: 'long sleeves', color: '#8a5a34', accent: '#e8c48a' },
+        pants: { style: 'long', color: '#4a3a30' },
+        shoes: '#5a3a24',
+        extras: ['freckles', 'boots', 'belt', 'cape'], extrasColor: '#6b4a30',
+      },
+    },
+    {
+      name: 'Boxer',
+      hebrew: 'המתאגרף',
+      look: {
+        hat: { style: 'headband', color: '#3f8fff' },
+        shirt: { style: 'tank top', color: '#3f8fff', accent: '#ffffff' },
+        pants: { style: 'shorts', color: '#ffffff', stripes: '#3f8fff' },
+        shoes: '#ffffff',
+        item: { style: 'gloves', color: '#e5384b', accent: '#ffffff' },
+        extras: ['freckles'],
+      },
+    },
+  ],
   hebrew: {
     name: 'אבנר',
     title: 'נמוך ורגזן',

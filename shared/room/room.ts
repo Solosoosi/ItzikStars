@@ -567,7 +567,7 @@ export class Room {
         you: member.id,
         host: this.host,
         setup: this.setup,
-        members: this.members.map((m) => ({ id: m.id, name: m.name, brawler: m.brawler, team: m.team, online: m.online, ready: m.eager, playing: this.isPlaying(m) })),
+        members: this.members.map((m) => ({ id: m.id, name: m.name, brawler: m.brawler, team: m.team, online: m.online, ready: m.eager, playing: this.isPlaying(m), ...(m.kit.skin > 0 && { skin: m.kit.skin }) })),
         ...(startsAt >= 0 && { startsIn: Math.max(0, Math.ceil((startsAt - now) / TICK_RATE)) }),
         ...(looking && { found: [looking.members.length, looking.capacity] as [number, number] }),
       };

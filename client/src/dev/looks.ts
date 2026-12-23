@@ -96,6 +96,8 @@ const PARTS: Part[] = [
     shots: all<HatStyle>({
       cap: '#e5484d', 'backwards cap': '#e5484d', beanie: '#2fa36b', bucket: '#f2d16b', kippah: '#3a4bb8', 'knitted cap': '#f4f1ea', chef: '#ffffff',
       crown: '#ffc93c', headband: '#e5484d', headphones: '#2b2b38', helmet: '#ffc93c', cowboy: '#a8713a', captain: '#ffffff', party: '#ff5fa2',
+      'straw hat': '#f0cf7a', 'top hat': '#23232d', wizard: '#5a3fc4', viking: '#9aa6b8', spartan: '#e8b53a', pirate: '#23232d',
+      'space helmet': '#ffffff', ninja: '#23232d', 'bear hood': '#a8713a', 'bunny ears': '#ffffff', 'flower crown': '#ff5f9e',
     }).map(([style, color]) => ({ name: style, look: { ...plain, hat: { style, color } } })),
   },
   {

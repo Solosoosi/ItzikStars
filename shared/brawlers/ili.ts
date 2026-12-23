@@ -76,6 +76,29 @@ export const ili: BrawlerDef = {
     shoes: '#d3222c',
     item: { style: 'sandwich', color: '#d99a4e' },
   },
+  skins: [
+    {
+      name: 'Magician',
+      hebrew: 'הקוסם הגדול',
+      look: {
+        hat: { style: 'top hat', color: '#23232d', accent: '#e5384b' },
+        shirt: { style: 'suit', color: '#23232d', accent: '#e5384b' },
+        pants: { style: 'long', color: '#23232d' },
+        shoes: '#23232d',
+        extras: ['cape'], extrasColor: '#e5384b',
+      },
+    },
+    {
+      name: 'Sandwich Chef',
+      hebrew: 'שף הכריכים',
+      look: {
+        hat: { style: 'chef', color: '#ffffff' },
+        shirt: { style: 'apron', color: '#ffffff', accent: '#d3222c' },
+        pants: { style: 'long', color: '#46618f' },
+        shoes: '#ffffff',
+      },
+    },
+  ],
   hebrew: {
     name: 'עילי',
     title: 'תמיד עם כריך ביד',

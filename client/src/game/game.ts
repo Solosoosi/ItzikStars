@@ -8,6 +8,7 @@ import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Look, Pool, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
+import { dress } from '../../../shared/skins.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import type { GameMap, Rail } from '../../../shared/maps/types.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
@@ -36,7 +37,7 @@ import { Hud, type PracticePanel } from '../ui/hud.ts';
 import { AimView } from '../view/aim.ts';
 import { Arena } from '../view/arena.ts';
 import { Batch } from '../view/batch.ts';
-import { Character } from '../view/character.ts';
+import { Character, forgetModel } from '../view/character.ts';
 import { Effects, hackDelay } from '../view/effects.ts';
 import { FighterView, LEAN, SIZE } from '../view/fighter.ts';
 import { flyingThing } from '../view/flying.ts';
@@ -212,7 +213,7 @@ export class Game {
 
     this.fighters = match.players.map((player) => {
       const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
-      const def = withStar(findFighter(player.brawler) ?? template, player.star);
+      const def = dress(withStar(findFighter(player.brawler) ?? template, player.star), player.skin);
       const view = new FighterView({
         player,
         def,
@@ -1042,7 +1043,7 @@ export class Game {
     if (!this.mode.group) return;
     for (const mate of this.fighters) {
       if (mate === me || mate.relation === 'enemy') continue;
-      this.pointers.point(`mate ${mate.player.id}`, from, mate.present && mate !== from ? mate : null, () => el('img', { attrs: { src: this.options.portraits.get(mate.player.brawler), alt: '' } }));
+      this.pointers.point(`mate ${mate.player.id}`, from, mate.present && mate !== from ? mate : null, () => el('img', { attrs: { src: this.options.portraits.get(mate.player.brawler, mate.player.skin), alt: '' } }));
     }
   }
 
@@ -1440,7 +1441,11 @@ export class Game {
     this.controls.dispose();
     this.hud.dispose();
     this.plates.dispose();
-    for (const view of this.fighters) view.dispose();
+    for (const view of this.fighters) {
+      view.dispose();
+      // The next match has other outfits. Only the normal ones come back all the time.
+      if (view.player.skin) forgetModel(view.def.id);
+    }
     for (const thing of this.things.values()) this.forget(thing);
     for (const batch of this.batches.values()) batch.dispose();
     this.flights.dispose();

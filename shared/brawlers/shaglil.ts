@@ -64,6 +64,32 @@ export const shaglil: BrawlerDef = {
     shoes: '#23232b',
     item: { style: 'sniper', color: '#7a4a28', accent: '#ffcf3f' },
   },
+  skins: [
+    {
+      name: 'The Admiral',
+      hebrew: 'האדמירל',
+      look: {
+        hat: { style: 'captain', color: '#ffffff', accent: '#14213f' },
+        shirt: { style: 'suit', color: '#ffffff', accent: '#ffcf3f' },
+        pants: { style: 'long', color: '#14213f' },
+        shoes: '#23232d',
+        item: { style: 'sniper', color: '#2b2f40', accent: '#ffcf3f' },
+        extras: ['cape', 'belt'], extrasColor: '#14213f',
+      },
+    },
+    {
+      name: 'Mountain Climber',
+      hebrew: 'מטפס ההרים',
+      look: {
+        hat: { style: 'helmet', color: '#ff8a3d', accent: '#ffffff' },
+        glasses: { style: 'goggles', color: '#3fc4e0' },
+        shirt: { style: 'jacket', color: '#2fa36b', accent: '#ffd23f' },
+        pants: { style: 'cargo', color: '#3b4150' },
+        shoes: '#7a4a28',
+        extras: ['backpack', 'boots', 'belt'], extrasColor: '#ff8a3d',
+      },
+    },
+  ],
   hebrew: {
     name: 'שגליל',
     title: 'גנרל אדמירל מלך הטיפוס',

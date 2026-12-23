@@ -40,7 +40,7 @@ export const kickButton = (app: App, room: RoomView, member: MemberView): HTMLEl
 /** The friends who already want the next match, for the page with the results. */
 export function eagerFriends(app: App, room: RoomView): HTMLElement | false {
   const eager = room.members.filter((m) => m.ready && m.id !== room.you);
-  return eager.length > 0 && el('div', { class: 'eager' }, ...eager.slice(0, 5).map((m) => face(app, m.brawler)), el('span', { text: t('Ready') }));
+  return eager.length > 0 && el('div', { class: 'eager' }, ...eager.slice(0, 5).map((m) => face(app, m.brawler, m.skin)), el('span', { text: t('Ready') }));
 }
 
 /** Together against other people, or against each other. */

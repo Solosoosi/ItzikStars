@@ -31,7 +31,7 @@ export function homeScreen(app: App): HTMLElement {
       el(
         'div',
         { class: 'player' },
-        face(app, brawler.id),
+        face(app, brawler.id, app.kitOf(brawler).skin),
         nameField(app),
         el('button', { class: 'wins', tap: () => app.go('stats'), attrs: { title: t('Statistics'), 'aria-label': `${t('Wins')}: ${saved.wins}. ${t('Statistics')}` } }, icon('cup'), String(saved.wins)),
       ),

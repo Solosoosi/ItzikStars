@@ -62,6 +62,28 @@ export const shabota: BrawlerDef = {
     pose: 'thinking',
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Team Captain',
+      hebrew: 'קפטן הנבחרת',
+      look: {
+        hat: { style: 'headband', color: '#ffffff' },
+        shirt: { style: 'jersey', color: '#2f7bff', accent: '#ffffff', text: '10' },
+        pants: { style: 'shorts', color: '#ffffff', stripes: '#2f7bff' },
+        shoes: '#ffffff',
+      },
+    },
+    {
+      name: 'Professor',
+      hebrew: 'הפרופסור',
+      look: {
+        glasses: { style: 'round', color: '#23232b' },
+        shirt: { style: 'suit', color: '#7a4a28', accent: '#ffe2b0' },
+        pants: { style: 'long', color: '#5a3a24' },
+        shoes: '#3a2418',
+      },
+    },
+  ],
   hebrew: {
     name: 'שבוטה',
     title: 'הכדור דבוק לרגל',

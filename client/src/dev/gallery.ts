@@ -4,16 +4,18 @@
 //   /gallery.html?id=avinoam,rotem   or some of them
 //   /gallery.html?id=avinoam,rotem&view=row   side by side on one line, to compare sizes
 //   /gallery.html?view=game   only the in-match angle
+//   /gallery.html?id=avinoam,rotem&view=front&skins   with all their outfits next to them
 
 import '@fontsource/lilita-one';
 import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { template } from '../../../shared/brawlers/_template.ts';
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
+import { dress, skinsOf } from '../../../shared/skins.ts';
 import { Character } from '../view/character.ts';
 
 const query = new URLSearchParams(location.search);
 const ids = query.get('id')?.split(',');
-const everyone = [...BRAWLERS, template].filter((b) => !ids || ids.includes(b.id));
+const everyone = [...BRAWLERS, template].filter((b) => !ids || ids.includes(b.id)).flatMap((b) => (query.has('skins') ? [b, ...skinsOf(b).map((_, i) => dress(b, i + 1))] : [b]));
 const inGame = query.get('view') === 'game';
 const front = query.get('view') === 'front';
 const inRow = query.get('view') === 'row' || front;

@@ -66,7 +66,7 @@ export function waitingScreen(app: App): HTMLElement {
       { class: 'panel' },
       title,
       small,
-      members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler))),
+      members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler, m.skin))),
       el('p', { class: 'hint' }, icon('star'), tip),
       button(t('Cancel'), { icon: 'close', look: 'red', tap: () => app.leave() }),
     ),

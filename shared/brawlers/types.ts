@@ -447,7 +447,22 @@ export type HatStyle =
   | 'helmet'
   | 'cowboy'
   | 'captain'
-  | 'party';
+  | 'party'
+  | 'straw hat'
+  | 'top hat'
+  | 'wizard'
+  /** With horns. */
+  | 'viking'
+  /** Metal with a crest in the `accent` color. */
+  | 'spartan'
+  | 'pirate'
+  /** Open in front, with golden glass above. */
+  | 'space helmet'
+  /** Covers everything but the eyes. `accent` is the band. */
+  | 'ninja'
+  | 'bear hood'
+  | 'bunny ears'
+  | 'flower crown';
 export type ShirtStyle = 'tshirt' | 'polo' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
 /** A small drawing on the shirt. */
 export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble' | 'poster' | 'frame' | 'target';
@@ -614,6 +629,16 @@ export interface Look {
   extrasColor?: Color;
 }
 
+/** Another outfit. */
+export interface Skin {
+  name: string;
+  hebrew: string;
+  /** What is different. A shirt, hat or list of extras is written down whole, and the rest stays. Keep the hair and the face, so everybody knows who it is. */
+  look: Partial<Look>;
+  /** Another color for the card. */
+  color?: Color;
+}
+
 // ------------------------------------------------------------------ brawler
 
 export type Role = 'Fighter' | 'Tank' | 'Sniper' | 'Thrower' | 'Support' | 'Assassin' | 'Builder';
@@ -644,6 +669,8 @@ export interface BrawlerDef {
   /** Players choose one of the two. Never swap them later: saved choices count on the order. */
   stars: [StarPower, StarPower];
   look: Look;
+  /** Outfits that players unlock by winning. Two of them, and never swap them later. A golden one comes by itself. */
+  skins?: Skin[];
   /**
    * The same words for players who use the game in Hebrew. Everything here can be left out,
    * then they see the English (or whatever you wrote above).

@@ -2,6 +2,7 @@
 
 import { BRAWLERS, findBrawler } from '../../../shared/brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../../../shared/config.ts';
+import { dress } from '../../../shared/skins.ts';
 import type { GearId } from '../../../shared/gears.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { findMode } from '../../../shared/modes/index.ts';
@@ -55,9 +56,9 @@ export function button(
 export const iconButton = (name: IconName, label: string, tap: () => void, className = ''): HTMLButtonElement =>
   el('button', { class: `chip ${className}`, tap, attrs: { 'aria-label': label, title: label } }, icon(name));
 
-export const face = (app: App, brawler: string): HTMLElement => {
-  const def = findBrawler(brawler) ?? BRAWLERS[0];
-  return el('img', { class: 'face', vars: { card: def.color }, attrs: { src: app.portraits.get(brawler), alt: '', draggable: 'false' } });
+export const face = (app: App, brawler: string, skin = 0): HTMLElement => {
+  const def = dress(findBrawler(brawler) ?? BRAWLERS[0], skin);
+  return el('img', { class: 'face', vars: { card: def.color }, attrs: { src: app.portraits.get(brawler, skin), alt: '', draggable: 'false' } });
 };
 
 /** Runs something when Enter is pressed. (Forms do not work inside embedded pages.) */

@@ -81,6 +81,29 @@ export const omrezi: BrawlerDef = {
     shoes: '#f2f0ea',
     item: { style: 'none' },
   },
+  skins: [
+    {
+      name: 'Superhero',
+      hebrew: 'גיבור־על',
+      look: {
+        shirt: { style: 'long sleeves', color: '#2f5fe0', accent: '#ffd23f', text: 'O' },
+        pants: { style: 'long', color: '#2f5fe0' },
+        shoes: '#e5384b',
+        extras: ['cape', 'boots', 'belt'], extrasColor: '#e5384b',
+      },
+    },
+    {
+      name: 'Champion',
+      hebrew: 'האלוף',
+      look: {
+        hat: { style: 'headband', color: '#e5384b' },
+        shirt: { style: 'tank top', color: '#e5384b', accent: '#ffffff' },
+        pants: { style: 'shorts', color: '#23232d', stripes: '#ffd23f' },
+        shoes: '#ffffff',
+        extras: ['belt', 'wraps'], extrasColor: '#ffffff',
+      },
+    },
+  ],
   hebrew: {
     name: 'עומרזי',
     title: 'המארלון הישראלי',
