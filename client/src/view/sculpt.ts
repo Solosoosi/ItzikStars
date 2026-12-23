@@ -37,7 +37,12 @@ export interface Placement {
   line?: number;
   /** How much darker the lower side is painted. */
   shade?: number;
+  /** For soft things that more than one bone moves. The shape is then placed from the ground up, not from a bone. */
+  bind?: Bind;
 }
+
+/** Two bones for a spot, and how much of it belongs to the second one (0 to 1). */
+export type Bind = (spot: Vector3) => [first: number, second: number, share: number];
 
 // ------------------------------------------------------------------ shapes
 
@@ -45,6 +50,9 @@ let fine = 1;
 
 /** For everything in a match: seen from far away, and drawn a hundred times. */
 export const FAR = 0.6;
+
+/** Whether small things like stitches can be seen at all. */
+export const close = (): boolean => fine >= 1;
 
 /** Builds something with rounder or simpler shapes. FAR is for matches, 1 for small pictures, 2 for close-ups. */
 export function withDetail<T>(factor: number, build: () => T): T {
@@ -218,6 +226,35 @@ export function sweep(path: Triple[], radii: number[], flat = 1): BufferGeometry
   return shape;
 }
 
+/** Something between a ball and a box. `power` 2 is a ball, 3 is chunky, 5 is almost a box. */
+export const lump = (width: number, height: number, depth: number, power = 3, detail = 0): BufferGeometry => {
+  const size = Math.max(width, height, depth) / 2;
+  return bend(ball(size, detail), (p) => {
+    p.divideScalar(size);
+    const out = (Math.abs(p.x) ** power + Math.abs(p.y) ** power + Math.abs(p.z) ** power) ** (-1 / power);
+    p.set((p.x * out * width) / 2, (p.y * out * height) / 2, (p.z * out * depth) / 2);
+  });
+};
+
+/** Gives a round thing from the potter's wheel flat sides, like a box with round corners. Keeps where pictures go. */
+export function boxy(shape: BufferGeometry, power = 2.9): BufferGeometry {
+  const position = shape.getAttribute('position');
+  const normal = shape.getAttribute('normal');
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    const far = Math.hypot(x, z);
+    if (far < 1e-5) continue;
+    const [u, v] = [Math.abs(x / far), Math.abs(z / far)];
+    const out = (u ** power + v ** power) ** (-1 / power);
+    position.setXYZ(i, x * out, position.getY(i), z * out);
+    // The light has to know about the flat sides too.
+    const [a, b] = [Math.sign(x) * u ** (power - 1), Math.sign(z) * v ** (power - 1)];
+    const flat = Math.hypot(normal.getX(i), normal.getZ(i)) / Math.hypot(a, b);
+    normal.setXYZ(i, a * flat, normal.getY(i), b * flat);
+  }
+  return shape;
+}
+
 /** How many steps a shape gets that would look right with `wanted` of them. */
 export const steps = (wanted: number, least = 3): number => Math.max(least, Math.round(wanted * Math.min(fine, 1.5)));
 
@@ -360,10 +397,10 @@ export class Sculpture {
 
   /** Without a color the shape keeps the colors it already has. */
   add(bone: number, shape: BufferGeometry, color: ColorRepresentation | null, place: Placement = {}): this {
-    const { at = [0, 0, 0], turn = [0, 0, 0], size = 1, shine = 0.16, shade = 0.2, line = 1 } = place;
+    const { at = [0, 0, 0], turn = [0, 0, 0], size = 1, shine = 0.16, shade = 0.2, line = 1, bind } = place;
     const [rx, ry, rz] = turn.map((d) => (d * Math.PI) / 180);
     const matrix = new Matrix4().compose(
-      new Vector3(...at).add(this.origins[bone]),
+      bind ? new Vector3(...at) : new Vector3(...at).add(this.origins[bone]),
       new Quaternion().setFromEuler(new Euler(rx, ry, rz)),
       typeof size === 'number' ? new Vector3(size, size, size) : new Vector3(...size),
     );
@@ -384,11 +421,16 @@ export class Sculpture {
     part.computeBoundingBox();
     const { min, max } = part.boundingBox as Box3;
     const tall = Math.max(0.0001, max.y - min.y);
+    const spot = new Vector3();
     for (let i = 0; i < count; i++) {
-      const paint = 1 + 0.05 - shade * (1 - ease(0, 0.75, (position.getY(i) - min.y) / tall));
-      colors.set([r * paint, g * paint, b * paint], i * 3);
-      bones[i * 4] = bone;
-      weights[i * 4] = 1;
+      const low = shade * (1 - ease(0, 0.8, (position.getY(i) - min.y) / tall));
+      // Not only darker: a bit of violet too, so colors stay rich.
+      colors.set([r * (1.06 - low), g * (1.05 - low * 1.24), b * (1.02 - low * 0.72)], i * 3);
+      const [first, second, share] = bind ? bind(spot.fromBufferAttribute(position, i)) : [bone, bone, 0];
+      bones[i * 4] = first;
+      bones[i * 4 + 1] = second;
+      weights[i * 4] = 1 - share;
+      weights[i * 4 + 1] = share;
     }
     const own = shape.getAttribute('color');
     part.setAttribute('color', color === null && own ? own.clone() : new BufferAttribute(colors, 3));

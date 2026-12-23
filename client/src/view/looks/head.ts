@@ -1,8 +1,8 @@
 // Faces, beards and glasses. Everything is placed around the middle of the head.
 
-import { type ColorRepresentation, Vector3 } from 'three';
+import { Color, type ColorRepresentation, Vector3 } from 'three';
 import type { FaceStyle, HatStyle, Look } from '../../../../shared/brawlers/types.ts';
-import { ball, bend, block, cone, darker, ease, flip, lighter, mix, type Placement, type Rib, ribbon, ring, sheet, shell, steps, sweep, type Triple } from '../sculpt.ts';
+import { ball, bend, block, cone, darker, ease, flip, lighter, mix, paint, type Placement, type Rib, ribbon, ring, sheet, shell, steps, sweep, type Triple } from '../sculpt.ts';
 import { buildHair, bulkOf } from './hair.ts';
 import { buildHat } from './hats.ts';
 import { Bone, type Body, HEAD } from './parts.ts';
@@ -13,10 +13,10 @@ const INK = '#241a2e';
 /** Hats that leave no room for hair on top, and how low their rim is. */
 const COVERS: Partial<Record<HatStyle, number>> = { cap: 0.24, 'backwards cap': 0.24, beanie: 0.2, bucket: 0.26, chef: 0.5, helmet: 0.3, cowboy: 0.5, captain: 0.44 };
 /** The upper edge of an eye above its middle. */
-const EYE_TOP = 0.082;
+const EYE_TOP = 0.07;
 
 /** The middle of the head above the neck. */
-export const HEAD_MIDDLE = R * 0.96;
+export const HEAD_MIDDLE = R * 0.94;
 /** Where the eyelids hang, seen from the neck. */
 export const LIDS: Triple = [0, HEAD_MIDDLE + EYE_Y * R * 1.02 + EYE_TOP, 0];
 /** Where the swinging part of the hair hangs, seen from the neck. */
@@ -115,72 +115,102 @@ const MOODS: Record<FaceStyle, Mood> = {
   surprised: { top: 1.2, low: 0, slant: 0, brow: 0.13, tilt: -7, bow: 1.4, mouth: 'round' },
 };
 
+/** Half the width and height of an eye, on a head of size 1. */
+const EYE_WIDE = 0.205;
+const EYE_TALL = 0.245;
+/** A line on the face, or a piece of the face between two lines. */
+type Line = (u: number) => number;
+
 function buildFace(body: Body, skull: Skull, put: Put): void {
-  const { look, model } = body;
+  const { look } = body;
   const mood = MOODS[look.face ?? 'happy'];
   const { eyes: eyeSize = 0, brows = 0, browHigh = 0, odd = 0 } = look.head ?? {};
-  const lid = mix(look.skin, '#b0503a', 0.12);
-  const browColor = look.hair ? darker(look.hair.color, 0.28) : darker(look.skin, 0.62);
+  const browColor = look.hair ? darker(look.hair.color, 0.3) : darker(look.skin, 0.62);
 
   for (const side of [-1, 1]) {
-    const big = 0.0745 * (1 + eyeSize * 0.3) * (1 + side * odd * 0.24);
-    const at = skull.face(side * skull.eyeX, EYE_Y);
-    const turn: Triple = [-6, side * 17, 0];
-    /** Everything of an eye turns around its middle, which lies inside the head. */
-    const inner = new Vector3(at.x - side * 0.008, at.y, at.z - big * 0.32);
-    const eye = (size: number, tint: ColorRepresentation, dx: number, dy: number, out: number, stretch: Triple, shine: number) =>
-      put(ball(size, 18), tint, { at: [inner.x + dx, inner.y + dy, inner.z + out], turn, size: stretch, shine, shade: 0, line: 0 });
-    eye(big, '#ffffff', 0, 0, 0, [1.12, 1, 0.78], 0.5);
-    // Both look a little to the middle.
-    const inward = -side * big * 0.06;
-    eye(big * 0.68, darker(look.eyes ?? '#5a3a22', 0.5), inward, 0, big * 0.385, [1, 1.06, 0.6], 0.3);
-    eye(big * 0.595, look.eyes ?? '#5a3a22', inward, -big * 0.03, big * 0.45, [1, 1.06, 0.6], 0.5);
-    eye(big * 0.37, '#0f0a16', inward, 0, big * 0.625, [1, 1.08, 0.5], 0.3);
-    eye(big * 0.19, '#ffffff', inward + big * 0.2, big * 0.25, big * 0.72, [1, 1, 0.5], 0);
-    eye(big * 0.09, '#ffffff', inward - big * 0.2, -big * 0.24, big * 0.7, [1, 1, 0.5], 0);
-
-    // Eyelids lie around the ball of the eye. Their edge makes most of the look.
-    const slant = -side * mood.slant;
-    const edge = (x: number, from: number, bow: number) => from + slant * x - bow * x * x;
-    const top = mood.top * 1.5 - 0.62;
-    const low = -0.98 + mood.low * 0.9;
-    const cover = (inside: (x: number, y: number) => number, size: number, tint: ColorRepresentation) =>
-      put(shell(big * size, (x, y, z) => Math.min(inside(x, y), z + 0.25), 26), tint, { at: [inner.x, inner.y, inner.z], turn, size: [1.12, 1, 0.8], shine: 0.2, shade: 0.06, line: 0 });
-    if (top < 1) {
-      cover((x, y) => y - edge(x, top, 0.34), 1.1, lid);
-      const lash: Rib[] = [];
-      const count = steps(9, 5);
-      for (let i = 0; i <= count; i++) {
-        const x = -0.93 + (i / count) * 1.86;
-        const y = Math.max(-0.4, edge(x, top, 0.34));
-        const z = Math.sqrt(Math.max(0.02, 1 - x * x - y * y));
-        const out = new Vector3(x * 0.4, y * 0.4, z).normalize();
-        const thick = big * (0.075 + 0.055 * ease(-0.9, 0.9, x * side));
-        lash.push({ at: new Vector3(x * big * 1.25, y * big * 1.11, z * big * 0.9), out, wide: thick, thick: big * 0.075, color: darker(INK, 0) });
+    const size = (1 + eyeSize * 0.3) * (1 + side * odd * 0.22);
+    const [wide, tall] = [EYE_WIDE * size, EYE_TALL * size];
+    const [cx, cy] = [side * skull.eyeX, EYE_Y];
+    const oval: Line = (u) => tall * Math.max(0, 1 - Math.abs(u) ** 2.3) ** (1 / 2.3);
+    // The upper edge is cut by a straight line. How high and how slanted makes most of the look.
+    const level = mood.top * 1.75 - 0.78;
+    const upper: Line = (u) => Math.min(oval(u), tall * (level + mood.slant * 1.9 * u * side - 0.12 * u * u));
+    const lower: Line = (u) => Math.min(upper(u), Math.max(-oval(u), tall * (-1.02 + mood.low * 0.85 - 0.2 * u * u)));
+    /** A flat piece that lies on the face. `x` and `half` are seen from the middle of the eye. */
+    const piece = (x: number, half: number, top: Line, bottom: Line, out: number, tint: ColorRepresentation, shine = 0, bone: number = Bone.Head, shade: Line = () => 0) => {
+      const shape = sheet(steps(18, 9), steps(6, 3), (s, v) => {
+        const u = s * 2 - 1;
+        const [t, l] = [top(u), Math.min(top(u), bottom(u))];
+        return skull.face(cx + x + u * half, cy + l + (t - l) * v, out);
+      });
+      if (bone === Bone.Lids) {
+        put(shape, tint, { shine: 0.2, shade: 0, line: 0 }, bone);
+        return;
       }
-      put(ribbon(lash, 6), null, { at: [inner.x, inner.y, inner.z], turn, line: 0, shine: 0.2 });
+      const colors: Color[] = [new Color(tint), darker(tint, 0.3)];
+      put(paint(shape, (_, i) => colors[0].clone().lerp(colors[1], shade(Math.floor(i / (steps(18, 9) + 1)) / steps(6, 3)))), null, { shine, line: 0 });
+    };
+    // A thin dark edge, the white, the color and the black.
+    const rim = darker(mix(look.skin, '#5a1f33', 0.6), 0.3);
+    piece(0, wide * 1.06, (u) => upper(u * 0.98) + 0.022, (u) => lower(u * 0.98) - 0.01, 0.008, rim);
+    piece(0, wide, upper, lower, 0.016, '#ffffff', 0.25, Bone.Head, (v) => 0.55 * ease(0.62, 1, v));
+    const round = (radius: number, dx: number, dy: number, out: number, tint: ColorRepresentation, shine = 0) => {
+      const inside = (u: number) => (dx + u * radius) / wide;
+      const arc = (u: number) => radius * 1.08 * Math.sqrt(Math.max(0, 1 - u * u));
+      piece(dx, radius, (u) => Math.min(dy + arc(u), Math.max(upper(inside(u)), dy - arc(u))), (u) => Math.max(dy - arc(u), lower(inside(u))), out, tint, shine);
+    };
+    // Looks a little to the middle. Eyes that are half closed look out from under the lid.
+    const [dx, dy] = [-side * wide * 0.16, tall * Math.min(0, level - 0.55) * 0.32 - tall * 0.02];
+    const iris = tall * 0.64;
+    round(iris * 1.06, dx, dy, 0.024, darker(look.eyes ?? '#6b4226', 0.55));
+    round(iris * 0.94, dx, dy, 0.031, look.eyes ?? '#6b4226', 0.4);
+    round(iris * 0.6, dx, dy, 0.038, '#0d0913');
+    for (const [x, y, r] of [[0.36, 0.42, 0.27], [-0.36, -0.36, 0.13]]) {
+      const at = skull.face(cx + dx + iris * x, cy + Math.min(dy + iris * y, upper((dx + iris * x) / wide) - 0.035), 0.044);
+      put(ball(iris * r * R, 10), '#ffffff', { at: [at.x, at.y, at.z], turn: [0, side * 14, 0], size: [1, 1.1, 0.3], shine: 0, shade: 0, line: 0 });
     }
-    if (mood.low > 0.02) cover((x, y) => edge(x, low, -0.3) - y, 1.09, lid);
-
-    // Lids that come down when blinking. They hang on their own bone, just above the eyes.
-    const drop = at.y - EYE_Y * R * 1.02 - EYE_TOP;
-    model.add(Bone.Lids, ball(big * 1.14, 16), lid, { at: [inner.x, drop - 0.004, inner.z + 0.002], turn, size: [1.12, 1.04, 0.84], shine: 0.2, shade: 0.05, line: 0 });
-    model.add(Bone.Lids, sweep([[-0.068, -0.02, 0], [0, -0.05, 0.022], [0.068, -0.02, 0]], [0.006, 0.0105, 0.006]), INK, { at: [inner.x, drop - 0.012, inner.z + big * 0.72], turn, shine: 0, line: 0 });
-
-    // Eyebrows do most of the acting.
-    const count = steps(9, 5);
-    const ribs: Rib[] = [];
-    const thick = 0.0235 * Math.max(0.35, 1 + brows * 0.85);
-    const turned = (mood.tilt * Math.PI) / 180;
+    // A thick line on top, thicker to the outside.
+    const lash: Rib[] = [];
+    const lid: Rib[] = [];
+    const count = steps(12, 6);
     for (let i = 0; i <= count; i++) {
-      const t = i / count;
+      const u = -1.1 + (i / count) * 2.2;
+      const [x, y] = [cx + u * wide, cy + upper(Math.max(-0.96, Math.min(0.96, u))) + 0.012];
+      const d = new Vector3(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
+      const thin = 1 - 0.8 * ease(0.8, 1.1, Math.abs(u));
+      lash.push({ at: skull.at(d, 0.03), out: d.clone(), wide: 0.0085 * thin, thick: 0.006, color: new Color(INK) });
+      // The skin that folds over the eye.
+      const over = d.clone().setY(d.y + 0.05).normalize();
+      lid.push({ at: skull.at(over, 0.022), out: over, wide: 0.0155 * thin, thick: 0.0125 * thin, color: mix(look.skin, '#a03c2a', 0.14) });
+    }
+    put(ribbon(lash, 6), null, { line: 0, shine: 0.1 });
+    put(ribbon(lid, 7), null, { line: 0, shine: 0.2 });
+
+    // Lids that come down when blinking. Until then they are folded up inside the head.
+    piece(0, wide * 1.13, (u) => oval(u * 0.98) + 0.035, (u) => -oval(u * 0.98) - 0.03, 0.052, mix(look.skin, '#b0503a', 0.1), 0, Bone.Lids);
+    const shut: Rib[] = [];
+    for (let i = 0; i <= 6; i++) {
+      const u = -1.05 + (i / 6) * 2.1;
+      const [x, y] = [cx + u * wide, cy - tall * 0.55 - (1 - u * u) * tall * 0.3];
+      const d = new Vector3(x, y, Math.sqrt(1 - x * x - y * y));
+      shut.push({ at: skull.at(d, 0.056), out: d, wide: 0.0085, thick: 0.006, color: new Color(INK) });
+    }
+    put(ribbon(shut, 5), null, { line: 0, shine: 0 }, Bone.Lids);
+
+    // Eyebrows do most of the acting: two thick strokes.
+    const strokes = steps(8, 5);
+    const ribs: Rib[] = [];
+    const thick = 0.03 * Math.max(0.35, 1 + brows * 0.62);
+    const turned = (mood.tilt * Math.PI) / 180;
+    for (let i = 0; i <= strokes; i++) {
+      const t = i / strokes;
       // From the nose to the temple.
-      const along = (t - 0.42) * 0.5;
+      const along = (t - 0.45) * 0.52;
       const x = skull.eyeX + along * Math.cos(turned);
-      const y = EYE_Y + 0.25 + browHigh * 0.07 + Math.max(0, eyeSize) * 0.05 + mood.brow + along * Math.sin(turned) + Math.sin(Math.min(1, t * 1.15) * Math.PI) * 0.042 * mood.bow - t * t * 0.045;
+      const y = EYE_Y + tall + 0.095 + browHigh * 0.07 + mood.brow + along * Math.sin(turned) + Math.sin(Math.min(1, t * 1.1) * Math.PI) * 0.035 * mood.bow - t * t * 0.03;
       const d = new Vector3(side * x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
-      const body = Math.min(1, 0.62 + t * 1.6) * (1 - 0.8 * ease(0.5, 1, t));
-      ribs.push({ at: skull.at(d, 0.022), out: d.clone(), wide: thick * body, thick: 0.017 * (0.5 + body * 0.5) * (1 + Math.max(0, brows) * 0.5), color: lighter(browColor, 0.04 * t) });
+      const body = Math.min(1, 0.72 + t * 1.6) * (1 - 0.72 * ease(0.55, 1, t));
+      ribs.push({ at: skull.at(d, 0.03), out: d.clone(), wide: thick * body, thick: 0.018 * (0.6 + body * 0.4), color: lighter(browColor, 0.05 * t) });
     }
     put(ribbon(ribs, 7), null, { shine: 0.12, line: 0.5 });
   }
@@ -196,131 +226,117 @@ function buildFace(body: Body, skull: Skull, put: Put): void {
 }
 
 function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): void {
-  const lips = look.head?.lips ?? 0;
-  const lip = mix(look.skin, '#c2334a', 0.27 + Math.max(0, lips) * 0.08);
-  const deep = '#3d0f1d';
-  const low = -0.44;
+  const { lips = 0, mouth: size = 0 } = look.head ?? {};
+  const grow = 1 + size * 0.35;
+  const low = -0.52;
+  const lip = mix(look.skin, '#c9364f', 0.5);
+  const under = darker(mix(look.skin, '#b0301f', 0.3), 0.2);
   /** A flat piece on the face between two lines. `u` runs from -1 to 1. */
-  const patch = (half: number, upper: (u: number) => number, lower: (u: number) => number, out: number, tint: ColorRepresentation, shine = 0) => {
-    const shape = sheet(steps(14, 8), steps(4, 2), (s, v) => {
-      const u = s * 2 - 1;
-      return skull.face(u * half, low + lower(u) + (upper(u) - lower(u)) * v, out);
-    });
-    put(shape, tint, { shine, shade: 0, line: 0 });
-  };
-  /** A line on the face, for lips. */
-  const stroke = (half: number, height: (u: number) => number, wide: number, tint: ColorRepresentation, out = 0.012, thick = 0.6, shine = 0.35, middle = 1) => {
+  const patch = (half: number, upper: Line, lower: Line, out: number, tint: ColorRepresentation, shine = 0) =>
+    put(
+      sheet(steps(16, 8), steps(4, 2), (s, v) => {
+        const u = s * 2 - 1;
+        return skull.face(u * half, low + lower(u) + (Math.max(lower(u), upper(u)) - lower(u)) * v, out);
+      }),
+      tint,
+      { shine, shade: 0, line: 0 },
+    );
+  /** A drawn line that gets thinner to the ends. */
+  const stroke = (half: number, height: Line, wide: number, tint: ColorRepresentation, out = 0.02, ends = 0.4) => {
     const count = steps(12, 7);
     const ribs: Rib[] = [];
     for (let i = 0; i <= count; i++) {
       const u = (i / count) * 2 - 1;
       const [x, y] = [u * half, low + height(u)];
       const d = new Vector3(x, y, Math.sqrt(1 - x * x - y * y));
-      const body = 0.38 + 0.62 * (1 - Math.abs(u) ** 2.2) * middle;
-      ribs.push({ at: skull.at(d, out), out: d, wide: wide * body, thick: wide * body * thick, color: mix(tint, tint, 0) });
+      const body = ends + (1 - ends) * (1 - Math.abs(u) ** 2.4);
+      ribs.push({ at: skull.at(d, out), out: d, wide: wide * body, thick: wide * body * 0.55, color: new Color(tint) });
     }
-    put(ribbon(ribs, 6), null, { shine, line: 0 });
+    put(ribbon(ribs, 6), null, { shine: 0.1, line: 0 });
   };
-  const full = 0.0125 * (1 + lips * 0.9);
-  const size = 1 + (look.head?.mouth ?? 0) * 0.35;
-  const arc = (from: number, rise: number) => (u: number) => from + rise * u * u;
+  const arc = (from: number, rise: number): Line => (u) => from + rise * u * u;
   /** Rounded like a half moon. */
-  const bowl = (from: number, deepness: number, rise: number) => (u: number) => from + rise * u * u - deepness * Math.sqrt(Math.max(0, 1 - u * u));
-  /** Thin lines between the teeth, more of them to the sides. */
-  const gaps = (half: number, upper: (u: number) => number, lower: (u: number) => number, out: number, count: number) => {
-    for (let i = 0; i < count; i++) {
-      const u = Math.sin(((i + 0.5) / count - 0.5) * 2.5) / Math.sin(1.25);
-      const [a, b] = [skull.face(u * half, low + upper(u), out), skull.face(u * half, low + lower(u) + 0.006, out)];
-      put(sweep([a.toArray(), a.clone().lerp(b, 0.5).toArray(), b.toArray()], [0.0028, 0.0024, 0.0028]), '#b9a9b4', { line: 0, shine: 0, shade: 0 });
+  const bowl = (from: number, deepness: number, rise: number): Line => (u) => from + rise * u * u - deepness * Math.max(0, 1 - Math.abs(u) ** 2.2) ** (1 / 2.2);
+  /** An open mouth: ink around it, dark inside, then teeth and a tongue. */
+  const open = (half: number, upper: Line, lower: Line, teeth: Line | null, tongue: number) => {
+    if (lips > 0.3) patch(half * 1.2, (u) => upper(u) + 0.02 + lips * 0.02, (u) => lower(u) - 0.045 * lips - 0.02, 0.006, lip, 0.4);
+    patch(half * 1.05, (u) => upper(u) + 0.018, (u) => lower(u) - 0.016, 0.012, '#3a0f22');
+    patch(half, upper, lower, 0.02, '#6d1530');
+    if (tongue) patch(half * 0.66, (u) => Math.min(upper(u * 0.66), lower(u * 0.66) + tongue * (1 - u * u)), (u) => lower(u * 0.66), 0.028, '#ff6d7d', 0.4);
+    if (teeth) patch(half * 0.97, (u) => upper(u * 0.97), (u) => Math.max(lower(u * 0.97), teeth(u * 0.97)), 0.036, '#ffffff', 0.4);
+  };
+  /** Bold lines between the teeth. */
+  const gaps = (half: number, upper: Line, lower: Line, spots: number[]) => {
+    for (const u of spots) {
+      const [a, b] = [skull.face(u * half, low + upper(u), 0.04), skull.face(u * half, low + lower(u), 0.04)];
+      put(sweep([a.toArray(), a.clone().lerp(b, 0.5).toArray(), b.toArray()], [0.0024, 0.0024, 0.0024]), '#b9aec4', { line: 0, shine: 0, shade: 0 });
     }
   };
   /** Metal on the teeth. */
-  const braces = (half: number, height: (u: number) => number, out: number) => {
+  const braces = (half: number, height: Line) => {
     if (!look.extras?.includes('braces')) return;
-    stroke(half, height, 0.0042, '#7f8ba0', out, 0.6, 1);
-    for (let i = 0; i < 6; i++) {
-      const u = ((i + 0.5) / 6) * 1.7 - 0.85;
-      const at = skull.face(u * half, low + height(u), out + 0.004);
-      put(block(0.019, 0.02, 0.012, 0.004), '#b7c6dc', { at: [at.x, at.y, at.z], turn: [8, u * 24, 0], shine: 1, line: 0 });
+    stroke(half, height, 0.005, '#7f8ba0', 0.042, 1);
+    for (let i = 0; i < 5; i++) {
+      const u = ((i + 0.5) / 5) * 1.7 - 0.85;
+      const at = skull.face(u * half, low + height(u), 0.05);
+      put(block(0.024, 0.026, 0.012, 0.005), '#b7c6dc', { at: [at.x, at.y, at.z], turn: [8, u * 24, 0], shine: 1, line: 0 });
     }
   };
 
   switch (mouth) {
-    case 'laugh':
+    case 'laugh': {
+      const [half, upper, lower] = [0.4 * grow, arc(0.06, 0.09), bowl(0.06, 0.29, 0.09)];
+      const teeth: Line = (u) => upper(u) - 0.125 + 0.03 * u * u;
+      open(half, upper, lower, teeth, 0.09);
+      braces(half * 0.8, (u) => upper(u * 0.8) - 0.062);
+      return;
+    }
     case 'open': {
-      const half = (mouth === 'laugh' ? 0.33 : 0.26) * size;
-      const upper = arc(0.0, mouth === 'laugh' ? 0.1 : 0.075);
-      const lower = bowl(0.0, mouth === 'laugh' ? 0.19 : 0.17, mouth === 'laugh' ? 0.1 : 0.075);
-      const teeth = (u: number) => Math.max(lower(u), upper(u) - (mouth === 'laugh' ? 0.105 : 0.066) * (1 - 0.3 * u * u));
-      patch(half, upper, lower, 0.012, deep);
-      if (mouth === 'open') patch(half * 0.62, (u) => lower(u * 0.62) + 0.085 * (1 - u * u), (u) => lower(u * 0.62), 0.019, '#f2707f', 0.4);
-      patch(half * 0.965, (u) => upper(u * 0.965), (u) => teeth(u * 0.965), 0.024, '#ffffff', 0.6);
-      gaps(half * 0.95, upper, teeth, 0.026, mouth === 'laugh' ? 9 : 7);
-      braces(half * 0.8, (u) => upper(u * 0.8) - 0.052, 0.027);
-      stroke(half * 1.03, upper, full, lip, 0.02);
-      stroke(half * 1.03, lower, full * 1.15, lip, 0.02);
-      // Lines beside a big smile.
-      if (mouth === 'laugh') {
-        for (const side of [-1, 1]) {
-          const path = [[0.33, -0.24], [0.4, -0.31], [0.42, -0.4]].map(([x, y]) => skull.face(side * x, y, 0).toArray());
-          put(sweep(path, [0.001, 0.0055, 0.001]), darker(mix(look.skin, '#c0392b', 0.25), 0.1), { line: 0, shine: 0, shade: 0 });
-        }
-      }
+      const [half, upper, lower] = [0.31 * grow, arc(0.05, 0.08), bowl(0.05, 0.25, 0.08)];
+      open(half, upper, lower, (u) => upper(u) - 0.085 + 0.02 * u * u, 0.1);
+      braces(half * 0.8, (u) => upper(u * 0.8) - 0.045);
       return;
     }
     case 'teeth': {
-      const [upper, lower] = [arc(0.055, 0.045), arc(-0.075, 0.1)];
-      patch(0.29, upper, lower, 0.012, deep);
-      patch(0.275, (u) => upper(u) - 0.008, (u) => lower(u) + 0.01, 0.022, '#ffffff', 0.6);
-      gaps(0.27, upper, lower, 0.024, 8);
-      stroke(0.26, arc(-0.012, 0.07), 0.003, '#b9a9b4', 0.024, 0.6, 0);
-      braces(0.25, (u) => 0.022 + 0.05 * u * u, 0.026);
-      stroke(0.3, upper, full, lip, 0.02);
-      stroke(0.3, lower, full * 1.15, lip, 0.02);
+      const [half, upper, lower] = [0.34 * grow, arc(0.08, 0.05), arc(-0.1, 0.16)];
+      open(half, upper, lower, lower, 0);
+      braces(half * 0.85, (u) => 0.0 + 0.08 * u * u);
       return;
     }
     case 'grit': {
       // Clenched teeth, the corners pulled down.
-      const wide = 0.27 * size;
-      const [upper, lower] = [arc(0.085, -0.1), arc(-0.085, -0.06)];
-      patch(wide, upper, lower, 0.012, deep);
-      patch(wide * 0.95, (u) => upper(u) - 0.012, (u) => lower(u) + 0.012, 0.022, '#ffffff', 0.6);
-      gaps(wide * 0.92, upper, lower, 0.024, 7);
-      stroke(wide * 0.95, arc(0, -0.08), 0.0038, '#8f7f8c', 0.025, 0.6, 0);
-      stroke(wide * 1.05, upper, full * 1.1, lip, 0.02);
-      stroke(wide * 1.05, lower, full * 1.2, lip, 0.02);
+      const [half, upper, lower] = [0.32 * grow, arc(0.12, -0.14), arc(-0.12, -0.06)];
+      open(half, upper, lower, lower, 0);
+      gaps(half, upper, lower, [-0.62, -0.22, 0.22, 0.62]);
+      stroke(half * 0.96, arc(0, -0.1), 0.0032, '#a79ab5', 0.042, 1);
       return;
     }
     case 'goofy': {
       // Wide open, with one proud tooth.
-      const [upper, lower] = [arc(0.04, -0.02), bowl(0.02, 0.2, 0.0)];
-      patch(0.32, upper, lower, 0.012, deep);
-      patch(0.2, (u) => lower(u * 0.62) + 0.07 * (1 - u * u), (u) => lower(u * 0.62), 0.018, '#f2707f', 0.4);
-      const tooth = skull.face(0.0, low + 0.004, 0.026);
-      put(block(0.05, 0.036, 0.018, 0.008), '#ffffff', { at: [tooth.x, tooth.y, tooth.z], turn: [12, 0, 0], shine: 0.6, line: 0 });
-      stroke(0.33, upper, full * 1.1, lip, 0.02);
-      stroke(0.33, lower, full * 1.3, lip, 0.02);
+      const [half, upper, lower] = [0.38 * grow, arc(0.09, -0.03), bowl(0.08, 0.32, -0.02)];
+      open(half, upper, lower, null, 0.12);
+      const tooth = skull.face(0.0, low + 0.045, 0.045);
+      put(block(0.07, 0.056, 0.02, 0.012), '#ffffff', { at: [tooth.x, tooth.y, tooth.z], turn: [4, 0, 0], shine: 0.5, line: 0.5 });
       return;
     }
-    case 'round': {
-      const at = skull.face(0, low - 0.02, 0.008);
-      put(ball(0.05, 16), lip, { at: [at.x, at.y, at.z], size: [0.88, 1.12, 0.36], shine: 0.3, line: 0 });
-      put(ball(0.038, 16), deep, { at: [at.x, at.y, at.z + 0.009], size: [0.88, 1.12, 0.36], shine: 0, line: 0 });
+    case 'round':
+      open(0.13 * grow, bowl(0, -0.15, 0), bowl(0, 0.17, 0), null, 0.06);
       return;
-    }
     default: {
-      // A closed mouth: two lips with a dark line between them.
-      const [half, line]: [number, (u: number) => number] = {
-        smile: [0.25, arc(-0.02, 0.085)],
-        smirk: [0.23, (u: number) => -0.01 + 0.035 * u * u + 0.045 * Math.max(0, u) ** 1.6],
-        calm: [0.19, arc(0, 0.012)],
-        pout: [0.165, arc(0.012, -0.028)],
-        frown: [0.2, arc(0.03, -0.085)],
-      }[mouth] as [number, (u: number) => number];
-      const thick = full * (mouth === 'pout' ? 1.45 : 1.1);
-      stroke(half * 0.9, (u) => line(u * 0.9) + thick / R * 0.72 * (1 - 0.35 * Math.exp(-((u / 0.18) ** 2))), thick * 0.86, lip, 0.006, 0.7);
-      stroke(half * 0.84, (u) => line(u * 0.84) - thick / R * 0.86, thick * 1.08, mix(lip, '#ffffff', 0.08), 0.008, 0.8);
-      stroke(half, line, 0.0062, '#5a1f2c', 0.021, 0.6, 0, 1);
+      // A closed mouth is one bold line with a bit of shadow under it.
+      const [half, line]: [number, Line] = {
+        smile: [0.3, arc(-0.03, 0.12)],
+        smirk: [0.26, (u: number) => -0.02 + 0.03 * u * u + 0.1 * Math.max(0, u) ** 1.7],
+        calm: [0.2, arc(0, 0.025)],
+        pout: [0.19, arc(0.02, -0.07)],
+        frown: [0.25, arc(0.05, -0.14)],
+      }[mouth] as [number, Line];
+      const wide = half * grow;
+      if (lips > 0.3) {
+        const full = 0.05 + lips * 0.045;
+        patch(wide * 0.86, (u) => line(u * 0.86) + full * (1 - u * u) * (1 - 0.35 * Math.exp(-((u / 0.2) ** 2))), (u) => line(u * 0.86) - full * 1.35 * Math.max(0, 1 - Math.abs(u) ** 2.2), 0.012, lip, 0.4);
+      } else patch(wide * 0.5, (u) => line(0) - 0.085 + 0.02 * u * u, (u) => line(0) - 0.12 + 0.05 * u * u, 0.006, under);
+      stroke(wide, line, 0.0098, darker(mix(look.skin, '#6a1a30', 0.72), 0.35), 0.022, 0.5);
     }
   }
 }

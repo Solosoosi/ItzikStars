@@ -13,8 +13,8 @@ const { abs, exp, max, min, sqrt } = Math;
 const hill = (dx: number, dy: number): number => exp(-dx * dx - dy * dy);
 
 /** Where the middle of an eye is: how far to the side and how far up, on a ball of size 1. */
-export const EYE_X = 0.36;
-export const EYE_Y = 0.1;
+export const EYE_X = 0.325;
+export const EYE_Y = 0.05;
 
 export interface Skull {
   /** How far to the side the eyes are. */
@@ -32,47 +32,40 @@ export function skullOf(look: Look): Skull {
   const eyeX = EYE_X * (1 + apart * 0.2);
 
   const shape = (d: Vector3, out: number, features: boolean): Vector3 => {
-    const { x, y, z } = d;
+    // A ball above, and fuller around the jaw.
+    const p = 2.2 + ease(0.2, -0.5, d.y) * (0.5 + jaw * 0.45);
+    const box = (abs(d.x) ** p + abs(d.y) ** p + abs(d.z) ** p) ** (-1 / p);
+    const [x, y, z] = [d.x * box, d.y * box, d.z * box];
     const [low, up, front] = [max(0, -y), max(0, y), max(0, z)];
+    const behind = 1 - ease(-0.15, 0.55, z);
     const side = abs(x);
-    // A face gets narrower towards the chin. A strong jaw stays wide for longer.
-    const narrow = 1 - ease(0.1, 1, low) * (0.3 - jaw * 0.2) + hill((low - 0.55) / 0.2, 0) * (0.045 + jaw * 0.12);
-    let px = x * (0.915 + up * 0.03 - long * 0.05) * (1 + broad * 0.16) * narrow;
-    let py = y * (1.04 + long * 0.12) - ease(0.2, 0.95, low) * (0.09 + long * 0.12) * front;
-    let pz = z * (z < 0 ? 1.06 : 0.985);
-    // The jaw runs up to the ears, and the neck side is small.
-    const behind = 1 - ease(-0.1, 0.6, z);
-    py += low * low * behind * 0.3;
-    if (z < 0) pz *= 1 - ease(0.05, 0.8, low) * 0.22;
-    // The chin comes forward, the neck side stays back.
-    pz += front * ease(0.15, 0.9, low) * 0.3;
-    pz += hill(x / (0.3 - chin * 0.09), (y + 0.84) / 0.16) * front * (0.07 + chin * 0.1);
-    // Flat between the temples.
-    pz -= front ** 6 * 0.03;
-    // Cheeks.
-    const cheek = hill((side - 0.5) / 0.2, (y + 0.2) / 0.17) * front * (0.045 + cheeks * 0.075);
-    px += Math.sign(x) * cheek * 0.75;
-    pz += cheek * 0.7;
+    // Widest at the ears, then the cheeks, the corner of the jaw and the chin.
+    const narrow =
+      1 - up * up * 0.05 + hill((low - 0.22) / 0.24, 0) * (0.015 + cheeks * 0.05) - ease(0.12, 0.95, low) * (0.27 - jaw * 0.14);
+    let px = x * (0.905 - long * 0.05) * (1 + broad * 0.15) * narrow;
+    let py = y * (y > 0 ? 1 : 1.03 + long * 0.13) - ease(0.25, 1, low) * front * (0.08 + long * 0.08);
+    let pz = z * (z < 0 ? 1.05 : 0.94);
+    // Under the jaw it goes up to the neck.
+    py += low * low * behind * 0.46;
+    if (z < 0) pz *= 1 - ease(0.05, 0.8, low) * 0.24;
+    // The forehead leans back, the chin comes forward.
+    pz += front * (ease(0.1, 0.95, low) * (0.07 + chin * 0.08) - up * up * 0.1);
+    pz += hill(x / (0.34 - chin * 0.09), (y + 0.86) / 0.2) * front * (0.05 + chin * 0.08);
     if (features && z > 0) {
-      // Eyes lie deeper, brows stick out.
-      pz -= hill((side - eyeX) / 0.17, (y - EYE_Y) / 0.12) * 0.075;
-      pz += hill((side - 0.33) / 0.24, (y - 0.33) / 0.075) * 0.035;
-      // The nose: a narrow bridge between the eyes, a round tip and two sides.
-      const down = ease(0.22, -0.12, y) * ease(-0.27, -0.17, y);
-      const wide = 0.066 + down * (0.028 + noseWide * 0.034);
-      const ridge = exp(-((x / wide) ** 2));
-      const tip = hill(x / (0.092 + noseWide * 0.045), (y + 0.135) / (0.078 + max(0, noseWide) * 0.016));
-      pz += ridge * down * (0.115 + nose * 0.09) + tip * (0.085 + nose * 0.09);
-      pz += hill((side - 0.098 - noseWide * 0.045) / 0.05, (y + 0.17) / 0.045) * (0.05 + noseWide * 0.03 + nose * 0.02);
-      py -= tip * (0.012 + nose * 0.05);
-      // Under the lower lip, and the corners of the mouth.
-      pz -= hill(x / 0.26, (y + 0.62) / 0.05) * 0.025;
+      // A strong edge over the eyes, and a nose like a wedge.
+      pz += hill((side - 0.34) / 0.28, (y - 0.4) / 0.1) * 0.035 - hill((side - eyeX) / 0.2, (y - EYE_Y) / 0.2) * 0.02;
+      const down = ease(0.3, -0.2, y) * ease(-0.33, -0.25, y);
+      pz += exp(-((x / (0.085 + down * 0.03)) ** 2)) * down * (0.13 + nose * 0.09);
+      // The tip is a ball, with a nostril on both sides. Flat from below.
+      const tip = (y + 0.19) / (y < -0.19 ? 0.062 : 0.1);
+      pz += hill(x / (0.125 + noseWide * 0.035), tip) * (0.075 + nose * 0.055);
+      pz += hill((side - 0.115 - noseWide * 0.03) / 0.062, (y + 0.215) / 0.055) * (0.05 + noseWide * 0.025);
+      py -= hill(x / 0.13, tip) * nose * 0.045;
     }
     if (out) {
-      const lift = out / max(0.4, sqrt(x * x + y * y + z * z));
-      px += x * lift;
-      py += y * lift;
-      pz += z * lift;
+      px += d.x * out;
+      py += d.y * out;
+      pz += d.z * out;
     }
     return new Vector3(px * R, py * R, pz * R);
   };
@@ -88,9 +81,9 @@ export function skullOf(look: Look): Skull {
 /** The skin of the head, with warm cheeks and nose and a bit of shadow painted on. */
 export function skinOf(look: Look, skull: Skull): BufferGeometry {
   const skin = new Color(look.skin);
-  const warm = mix(skin, '#ff5a45', 0.4);
-  const shadow = darker(mix(skin, '#c0392b', 0.12), 0.26);
-  const blush = look.extras?.includes('blush') ? 1 : 0.42;
+  const warm = mix(skin, '#ff4a35', 0.42);
+  const shadow = darker(mix(skin, '#b0301f', 0.3), 0.2);
+  const blush = look.extras?.includes('blush') ? 0.75 : 0.16;
   const direction = (u: number, v: number): Vector3 => {
     // More points on the face than on the back of the head, where the hair is.
     const s = u * 2 - 1;
@@ -113,8 +106,9 @@ export function skinOf(look: Look, skull: Skull): BufferGeometry {
     // Anger goes to the head.
     const hot = look.extras?.includes('steam') ? 0.42 * ease(-0.7, 0.15, y) * front : 0;
     const side = abs(x);
-    const red = (hill((side - 0.5) / 0.19, (y + 0.17) / 0.14) * blush + hill(x / 0.13, (y + 0.15) / 0.09) * 0.5) * front;
-    const dark = max(ease(-0.55, -1, y) * 0.75, hill((side - skull.eyeX) / 0.21, (y - EYE_Y) / 0.13) * 0.32 * front, hill(x / 0.22, (y + 0.25) / 0.028) * 0.34 * front, hill(x / 0.2, (y + 0.63) / 0.05) * 0.24 * front);
+    const red = (hill((side - 0.56) / 0.2, (y + 0.2) / 0.13) * blush + hill(x / 0.14, (y + 0.15) / 0.1) * 0.55) * front;
+    // Painted shadows: under the chin, the nose and the hair.
+    const dark = max(ease(-0.62, -0.84, y) * 0.75, hill(x / 0.2, (y + 0.34) / 0.04) * 0.55 * front, hill(x / 0.2, (y + 0.72) / 0.05) * 0.3 * front, ease(0.4, 0.6, y) * 0.45, hill((side - EYE_X) / 0.26, (y - EYE_Y - 0.2) / 0.1) * 0.3 * front);
     return skin.clone().lerp(warm, min(1, red + hot)).lerp(shadow, dark).multiplyScalar(1.03);
   });
 }

@@ -52,6 +52,12 @@ export function drawPrint(pen: CanvasRenderingContext2D, print: PrintStyle): voi
       }
       pen.restore();
       return;
+    case 'scribble':
+      // A few embroidered lines on one side of the chest.
+      line(7, [42, 62], [54, 46], [60, 66], [72, 44], [78, 64], [92, 48], [100, 62]);
+      line(6, [46, 82], [62, 74], [70, 86], [88, 74], [98, 84]);
+      line(6, [56, 100], [66, 94], [76, 102], [88, 94]);
+      return;
     case 'badge':
       // A small drawing on one side of the chest: a runner on a hill.
       dot(190, 74, 7);

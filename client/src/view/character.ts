@@ -22,7 +22,7 @@ import { angleDelta } from '../../../shared/math.ts';
 import { buildBody, shirtPatch } from './looks/body.ts';
 import { buildHead, HEAD_MIDDLE, LIDS, tailSpot } from './looks/head.ts';
 import { buildItem, type Grip, gripOf, SECOND_HAND } from './looks/items.ts';
-import { type Body, Bone, type Frame, HEAD, PARENTS, TORSO_DEPTH, widthAt } from './looks/parts.ts';
+import { type Body, Bone, type Frame, HEAD, PARENTS, torsoForm, widthAt } from './looks/parts.ts';
 import { drawPrint } from './looks/prints.ts';
 import { decalMaterial, depthOnly, INK, outlineMaterial, skinMaterial } from './materials.ts';
 import { Sculpture, withDetail } from './sculpt.ts';
@@ -40,6 +40,9 @@ interface Model {
   frame: Frame;
 }
 
+/** Heads are built big and then made a little smaller, so there is room for the body. */
+const HEAD_SIZE = 0.92;
+
 const models = new Map<string, Model>();
 
 /** Builds the model once. Everyone who plays this brawler shares it. More `detail` is rounder, see `withDetail`. */
@@ -54,15 +57,16 @@ function modelOf(def: BrawlerDef, detail: number): Model {
     /** The leg joints sit a bit below the waist, hidden by the shirt. */
     const drop = 0.05;
     const shape = look.body ?? {};
-    const legs = 0.36 * height * (shape.legs ?? 1) - drop;
-    const chest = 0.39 * height * (shape.chest ?? 1);
-    const half = 0.212 * width;
-    const arm = 0.17 * (0.5 + height / 2) * (shape.reach ?? 1);
+    const legs = 0.44 * height * (shape.legs ?? 1) - drop;
+    const chest = 0.35 * height * (shape.chest ?? 1);
+    const half = 0.158 * width;
+    const arm = 0.158 * (0.5 + height / 2) * (shape.reach ?? 1);
     const shoulders = half * widthAt(shape, 0.8);
     const hips = legs + drop + 0.022;
-    const shoulder = hips + chest * 0.8;
-    const wide = shoulders + 0.026 * (shape.arms ?? 1);
-    const neck: [number, number, number] = [0, hips + chest + 0.045 + (shape.spring ?? 0), 0.012];
+    const shoulder = hips + chest * 0.75;
+    const wide = shoulders + 0.018 * (shape.arms ?? 1);
+    const hip = half * 0.52;
+    const neck: [number, number, number] = [0, hips + chest - 0.004 + (shape.spring ?? 0), 0.018];
     const spot = (x: number, y: number, z = 0) => new Vector3(x, y, z);
     const fromNeck = ([x, y, z]: [number, number, number]) => spot(neck[0] + x, neck[1] + y, neck[2] + z);
     const origins = [
@@ -71,14 +75,14 @@ function modelOf(def: BrawlerDef, detail: number): Model {
       spot(...neck),
       spot(-wide, shoulder),
       spot(wide, shoulder),
-      spot(-half * 0.47, hips - drop),
-      spot(half * 0.47, hips - drop),
+      spot(-hip, hips - drop),
+      spot(hip, hips - drop),
       spot(-wide, shoulder - arm),
       spot(wide, shoulder - arm),
       spot(-wide, shoulder - arm * 1.9 - 0.045),
       spot(wide, shoulder - arm * 1.9 - 0.045),
-      spot(-half * 0.47, hips - drop - legs / 2),
-      spot(half * 0.47, hips - drop - legs / 2),
+      spot(-hip, hips - drop - legs / 2),
+      spot(hip, hips - drop - legs / 2),
       fromNeck(LIDS),
       fromNeck(tailSpot(look)),
       spot(0, hips + chest),
@@ -86,12 +90,12 @@ function modelOf(def: BrawlerDef, detail: number): Model {
       fromNeck([0, HEAD_MIDDLE, 0]),
     ];
     const model = new Sculpture(origins);
-    const frame: Frame = { half, chest, shape };
-    const body: Body = { ...frame, look, model, legs, arm, origins };
+    const frame: Frame = { hips, half, chest, legs, arm, shoulder: [wide, shoulder], hip: [hip, hips - drop], shape };
+    const body: Body = { ...frame, look, model, origins };
     buildBody(body);
     buildHead(body);
     buildItem(body);
-    return { geometry: model.build(), origins, height: neck[1] + (HEAD_MIDDLE + HEAD) * (shape.head ?? 1), half: shoulders, deep: (half * widthAt(shape, 0.66) * 1.06 - 0.225) * TORSO_DEPTH, arm, legs, frame };
+    return { geometry: model.build(), origins, height: neck[1] + (HEAD_MIDDLE + HEAD) * (shape.head ?? 1) * HEAD_SIZE, half: shoulders, deep: torsoForm(frame).at(0, hips + chest * 0.66).z - 0.118, arm, legs, frame };
   });
   models.set(key, built);
   return built;
@@ -105,6 +109,9 @@ export const forgetModel = (id: string): void => {
     models.delete(key);
   }
 };
+
+/** How far a drawing on the shirt is off the body. */
+const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
 type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash';
 
@@ -133,13 +140,14 @@ interface Pose {
 }
 
 const POSES: Record<Stance, Pose> = {
-  normal: {},
+  // Relaxed, but ready: fists low, one foot in front.
+  normal: { spread: 0.09, hands: [0.1, 0.02, 0.07, 1.2, 0.2], running: [0.09, 0.42, 0.06, 0.1, 0.2] },
   // A wrestler who shows how strong they are.
-  flex: { lean: 0.1, chin: 0.06, crouch: 0.22, spread: 0.2, rock: 0.05, hands: [0.13, 0.5, 0.17, -0.75, 0.5], running: [0.1, 0.5, 0.16, -0.5, 0.35] },
+  flex: { lean: 0.1, chin: 0.06, crouch: 0.22, spread: 0.2, rock: 0.05, hands: [0.16, 0.2, 0.1, 0.6, 0.4], running: [0.12, 0.46, 0.14, -0.2, 0.35] },
   // Fists down, head forward, looking up from under the eyebrows.
-  stomp: { lean: 0.19, chin: 0.2, spread: 0.12, hands: [0.12, 0.08, 0.06, 1.25, 0.1], running: [0.13, 0.3, 0.02, 1.0, 0.2] },
+  stomp: { lean: 0.19, chin: 0.2, spread: 0.12, hands: [0.13, -0.04, 0.05, 1.25, 0.1], running: [0.13, 0.3, 0.02, 1.0, 0.2] },
   // Loose everywhere.
-  wobble: { lean: -0.05, chin: 0, spread: 0.06, rock: 0.09, hands: [0.1, 0.16, 0.1, 0.9, 0], running: [0.14, 0.42, 0.02, 0.7, 0.3] },
+  wobble: { lean: -0.05, chin: 0, spread: 0.06, rock: 0.09, hands: [0.13, 0.0, 0.06, 0.9, 0], running: [0.14, 0.42, 0.02, 0.7, 0.3] },
 };
 
 export interface Motion {
@@ -200,6 +208,9 @@ class HandGoal {
     this.nextTurn.slerp(blendTurn.setFromEuler(this.angles.set(pitch, yaw, roll)), share);
   }
 
+  /** How much the hand follows the lower arm instead of `turn`. */
+  loose = 0;
+
   /** Turns the whole goal around the body, for when the chest is twisted. */
   around(yaw: number): void {
     blendTurn.setFromAxisAngle(UP, yaw);
@@ -243,7 +254,14 @@ function reach(upper: SceneBone, fore: SceneBone, hand: SceneBone, goal: HandGoa
   upper.quaternion.setFromRotationMatrix(basis.makeBasis(side, elbow, back));
   fore.quaternion.setFromAxisAngle(AXIS_X, -bendAngle);
   // The hand turns on its own.
-  hand.quaternion.copy(q.copy(upper.quaternion).multiply(fore.quaternion).invert()).multiply(goal.turn);
+  hand.quaternion.copy(goal.turn);
+  if (goal.loose > 0) {
+    // A free hand goes on in the line of the arm, with the thumb in front.
+    across.set(outward * -0.8, 0.45, 0.62).addScaledVector(along, -across.dot(along)).normalize();
+    side.crossVectors(across, along).normalize();
+    hand.quaternion.slerp(blendTurn.setFromRotationMatrix(basis.makeBasis(side, across, along)), goal.loose);
+  }
+  hand.quaternion.premultiply(q.copy(upper.quaternion).multiply(fore.quaternion).invert());
 }
 const AXIS_X = new Vector3(1, 0, 0);
 
@@ -309,7 +327,7 @@ export class Character {
       if (PARENTS[i] >= 0) this.bones[PARENTS[i]].add(bone);
     });
 
-    this.line = outlineMaterial(options.outline ?? 0.016);
+    this.line = outlineMaterial(options.outline ?? 0.016, 0.55);
     const mesh = new SkinnedMesh(model.geometry, this.skin);
     const outline = new SkinnedMesh(model.geometry, this.line);
     this.veil = new SkinnedMesh(model.geometry, this.depth);
@@ -355,8 +373,7 @@ export class Character {
     map.anisotropy = 4;
     for (const behind of text ? [false, true] : [false]) {
       const material = decalMaterial(map);
-      const label = new Mesh(shirtPatch(this.model.frame, behind, this.def.look.shirt.baggy ? 1.16 : 1.05), material);
-      label.scale.z = TORSO_DEPTH;
+      const label = new Mesh(shirtPatch(this.model.frame, behind, patchOut(this.def.look.shirt)), material);
       label.renderOrder = -1;
       this.labels.push(material);
       this.bones[Bone.Chest].add(label);
@@ -442,7 +459,7 @@ export class Character {
     const [hips, chest, head, armR, armL, legR, legL, foreR, foreL, handR, handL, shinR, shinL, lids, tail, cape, coil, halo] = bones;
     const aiming = this.grip === 'aim';
     /** How far the upper body is turned sideways, left shoulder first. */
-    let twist = aiming ? -0.52 : this.grip === 'fists' && !pose.hands ? -0.3 : 0;
+    let twist = aiming ? -0.52 : 0;
 
     // ------------------------------------------------------------- walking
     hips.position.copy(this.rest[Bone.Hips]);
@@ -451,10 +468,10 @@ export class Character {
     const stance = twist * 0.4 * calm;
     hips.rotation.set(run * 0.06, stance + s * 0.16, -k * 0.05);
     chest.rotation.set(0.16 * run + breath * 0.018 + 0.03, twist - stance - s * 0.2, k * 0.04);
-    legR.rotation.set(-s * 0.98 - run * 0.12 + calm * (aiming ? 0.2 : 0.02), 0, -0.07 * calm);
-    legL.rotation.set(s * 0.98 - run * 0.12 - calm * (aiming ? 0.24 : 0.06), 0, 0.07 * calm);
-    shinR.rotation.x = run * 0.22 + max(0, k) * 1.35 + calm * 0.08;
-    shinL.rotation.x = run * 0.22 + max(0, -k) * 1.35 + calm * 0.12;
+    legR.rotation.set(-s * 0.98 - run * 0.12 + calm * (aiming ? 0.2 : 0.1), -0.3 * calm, -0.06 * calm);
+    legL.rotation.set(s * 0.98 - run * 0.12 - calm * (aiming ? 0.24 : 0.22), 0.26 * calm, 0.06 * calm);
+    shinR.rotation.x = run * 0.22 + max(0, k) * 1.35 + calm * 0.1;
+    shinL.rotation.x = run * 0.22 + max(0, -k) * 1.35 + calm * 0.2;
     // Looks up a little, because the camera is above. The face stays forward.
     head.rotation.set(-0.15 - 0.12 * run + breath * 0.012, -twist * 0.92 + s * 0.05 + sin(time * 0.55) * 0.1 * calm, sin(time * 0.8) * 0.025 * calm);
 
@@ -463,9 +480,9 @@ export class Character {
       if (this.headless <= 0) this.bounce.kick(6);
     }
     this.headSize = MathUtils.damp(this.headSize, this.headless > 0 ? 0.001 : 1, this.headless > 0 ? 60 : 16, dt);
-    head.scale.setScalar(this.headSize * (shape.head ?? 1));
-    handR.scale.setScalar(shape.hands ?? 1);
-    handL.scale.setScalar(shape.hands ?? 1);
+    head.scale.setScalar(this.headSize * (shape.head ?? 1) * HEAD_SIZE);
+    handR.scale.setScalar((shape.hands ?? 1) * 0.92);
+    handL.scale.setScalar((shape.hands ?? 1) * 0.92);
 
     // --------------------------------------------------- everybody's own way
     const { lean: forward = 0, chin = 0, crouch = 0, spread = 0, rock = 0 } = pose;
@@ -498,6 +515,8 @@ export class Character {
 
     // ---------------------------------------------------------------- arms
     const { right, left } = this;
+    right.loose = this.grip === 'fists' ? 0.85 : 0;
+    left.loose = this.grip === 'fists' ? 0.85 : this.grip === 'hold' ? 0.7 : 0;
     switch (this.grip) {
       case 'aim':
       case 'carry': {
@@ -515,14 +534,11 @@ export class Character {
           const z = front + deep;
           right.aim(-h - out, c * up + breath * 0.012, z - s * 0.17, pitch + s * 0.35, yaw);
           left.aim(h + out, c * up - breath * 0.012, z + s * 0.17, pitch - s * 0.35, -yaw);
-          break;
         }
-        right.aim(-0.1 - run * 0.1, c * (0.8 - run * 0.28) + breath * 0.012, 0.24 - s * 0.2 - run * 0.06, -0.55 + run * 0.4, 0.35 - run * 0.3);
-        left.aim(0.13 + run * 0.08, c * (0.76 - run * 0.26) - breath * 0.012, 0.29 + s * 0.2 - run * 0.1, -0.55 + run * 0.4, -0.35 + run * 0.3);
         break;
       case 'hold':
         right.aim(-h - 0.075, c * 0.46 + breath * 0.01 + abs(k) * 0.012, 0.2 - s * 0.09, -0.12 + s * 0.12, 0.12);
-        left.aim(h + 0.09, c * (0.16 + run * 0.24) + breath * 0.008, 0.045 + s * 0.23 + run * 0.03, 1.25 - run * 1.0, 0, 0);
+        left.aim(h + 0.1, c * (0.03 + run * 0.36) + breath * 0.008, 0.045 + s * 0.23 + run * 0.03, 1.25 - run * 1.0, 0, 0);
         break;
     }
     if (shape.spring) this.dangle(turned, dt, s, k, motion);

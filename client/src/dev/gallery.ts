@@ -15,7 +15,8 @@ const query = new URLSearchParams(location.search);
 const ids = query.get('id')?.split(',');
 const everyone = [...BRAWLERS, template].filter((b) => !ids || ids.includes(b.id));
 const inGame = query.get('view') === 'game';
-const inRow = query.get('view') === 'row';
+const front = query.get('view') === 'front';
+const inRow = query.get('view') === 'row' || front;
 
 await document.fonts.load('40px "Lilita One"');
 const renderer = new WebGLRenderer({ antialias: true });
@@ -31,7 +32,7 @@ sun.position.set(-3, 7, 6);
 scene.add(sun);
 
 const close = ids !== undefined && !inGame && !inRow;
-const apart = inRow ? 1.75 : 1.35;
+const apart = front ? 1.25 : inRow ? 1.75 : 1.35;
 const columns = everyone.length > 3 ? 2 : 1;
 const lines = Math.ceil(everyone.length / columns);
 
@@ -51,7 +52,7 @@ function closeUp(def: (typeof everyone)[number], n: number) {
 const cast = everyone.flatMap((def, i) => {
   if (close) return closeUp(def, i);
   const x = (i - (everyone.length - 1) / 2) * apart;
-  const angles = inGame ? [90, 20, 250] : inRow ? [80, 35] : [90, 35, 250];
+  const angles = inGame ? [90, 20, 250] : front ? [72] : inRow ? [80, 35] : [90, 35, 250];
   return angles.map((degrees, row) => {
     const character = new Character(def, { outline: inRow ? 0.011 : 0.016, detail: inRow ? 2 : 1 });
     character.root.position.set(x, inGame ? 0 : ((angles.length - 1) / 2 - row) * (inRow ? 2.3 : 1.95), inGame ? (row - 1) * 2 : 0);
@@ -64,7 +65,7 @@ const cast = everyone.flatMap((def, i) => {
 const camera = new PerspectiveCamera(inGame ? 32 : 24, innerWidth / innerHeight, 0.1, 100);
 const span = close ? 3.7 * columns : Math.max(everyone.length * apart, inGame ? 7 : 6.2);
 const tan = Math.tan((camera.fov * Math.PI) / 360);
-const distance = Math.max(span / 2 / tan / camera.aspect, (close ? lines * 1.08 : inGame ? 2.7 : inRow ? 2.25 : 3.0) / tan);
+const distance = Math.max(span / 2 / tan / camera.aspect, (close ? lines * 1.08 : inGame ? 2.7 : front ? 0.98 : inRow ? 2.25 : 3.0) / tan);
 if (inGame) {
   const pitch = (56 * Math.PI) / 180;
   camera.position.set(0, Math.sin(pitch) * distance, Math.cos(pitch) * distance);

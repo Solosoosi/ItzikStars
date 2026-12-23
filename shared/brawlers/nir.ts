@@ -41,7 +41,6 @@ export const nir: BrawlerDef = {
     head: { long: 0.6, jaw: -0.1, chin: 0.5, cheeks: -0.3, nose: 0.4, ears: 0.6, brows: 0.2, lips: 0.9 },
     hair: { style: 'wavy', color: '#5a3a1e', tips: '#cf9c55' },
     glasses: { style: 'shades', color: '#15151a' },
-    hat: { style: 'crown', color: '#ffc93c' },
     face: 'cool',
     shirt: { style: 'hoodie', color: '#a3a29c', accent: '#e9e6de' },
     pants: { style: 'long', color: '#33343d' },

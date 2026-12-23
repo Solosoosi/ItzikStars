@@ -239,7 +239,7 @@ export type HatStyle =
   | 'party';
 export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
 /** A small drawing on the shirt. */
-export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge';
+export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble';
 export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'skirt';
 export type ItemStyle =
   | 'none'

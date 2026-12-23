@@ -126,7 +126,7 @@ const PARTS: Part[] = [
     title: 'Drawings on shirts',
     code: 'look.shirt.print',
     view: 'person',
-    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48' }).map(([print, color]) => ({
+    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8' }).map(([print, color]) => ({
       name: print,
       look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'dancers' || print === 'badge' ? '#ffffff' : '#1d1a24', print } },
     })),

@@ -40,7 +40,6 @@ export const shaglil: BrawlerDef = {
     width: 1.12,
     head: { long: 0.3, jaw: 0.6, chin: 0.2, cheeks: -0.2, nose: 0.4, brows: 0.8 },
     hair: { style: 'curly', color: '#0f0c0d', tips: '#453c40' },
-    hat: { style: 'captain', color: '#ffffff', accent: '#26365e' },
     face: 'cool',
     eyes: '#3a2415',
     shirt: { style: 'tshirt', color: '#c8262f', accent: '#a51c25' },

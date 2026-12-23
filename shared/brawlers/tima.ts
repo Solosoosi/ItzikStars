@@ -42,7 +42,6 @@ export const tima: BrawlerDef = {
     head: { long: -0.1, jaw: 0.9, chin: -0.6, cheeks: 0.4, nose: 0.2, noseWide: 0.7, brows: 0.7 },
     hair: { style: 'buzz', color: '#2f2118' },
     beard: { style: 'stubble' },
-    hat: { style: 'helmet', color: '#66803f', accent: '#ffcf3f' },
     face: 'cool',
     shirt: { style: 'jacket', color: '#66803f', accent: '#d8cfa4' },
     pants: { style: 'cargo', color: '#4b5a33' },

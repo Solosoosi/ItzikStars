@@ -1,453 +1,728 @@
-// Everything from the neck down: shirts, arms, hands, pants, shoes, capes and backpacks.
+// Everything from the neck down. A slim, smooth body, and on top of it clothes in layers:
+// every shirt, pair of pants and shoe has hems, seams, folds, pockets and trims.
 
-import type { BufferGeometry, ColorRepresentation } from 'three';
-import { ball, bend, block, darker, ease, lighter, limb, mix, pill, type Placement, ring, sweep, type Triple, tube, turned } from '../sculpt.ts';
-import { Bone, type Body, type Frame, TORSO_DEPTH, torsoProfile, widthAt } from './parts.ts';
+import { BufferAttribute, type BufferGeometry, Color, type ColorRepresentation, Vector3 } from 'three';
+import { ball, bend, type Bind, block, close, darker, ease, lighter, lump, mix, paint, ring, sheet, steps, sweep, type Triple, tube } from '../sculpt.ts';
+import { type Crease, type Form, only, outline, piece, spotOn, stitch, tone, trace, turnOver, wear } from './form.ts';
+import { armForm, type Body, Bone, type Frame, legForm, torsoForm, widthAt } from './parts.ts';
 
-const SHORT_SLEEVES = new Set(['tshirt', 'jersey', 'apron']);
-const CLOTH = 0.06;
-const SKIN = 0.2;
-const LEATHER = 0.4;
+const CLOTH = 0.05;
+const SKIN = 0.16;
+const LEATHER = 0.32;
 const METAL = 1;
+const GOLD = '#ffc531';
+const { PI, abs, cos, exp, max, min, sin } = Math;
+const SIDES = [-1, 1] as const;
+
+interface Forms {
+  torso: Form;
+  /** Right (−1) and left (1). */
+  arms: Record<-1 | 1, Form>;
+  legs: Record<-1 | 1, Form>;
+  /** The height of a spot on the upper body: 0 is the hips, 1 the neck. */
+  up(t: number): number;
+}
 
 export function buildBody(body: Body): void {
-  buildTorso(body);
-  buildArms(body);
-  buildLegs(body);
-  buildExtras(body);
+  const forms: Forms = {
+    torso: torsoForm(body),
+    arms: { [-1]: armForm(body, -1), [1]: armForm(body, 1) } as Forms['arms'],
+    legs: { [-1]: legForm(body, -1), [1]: legForm(body, 1) } as Forms['legs'],
+    up: (t) => body.hips + t * body.chest,
+  };
+  buildPants(body, forms);
+  buildShoes(body, forms);
+  buildShirt(body, forms);
+  buildArms(body, forms);
+  buildExtras(body, forms);
 }
 
-/** How thick the neck is, compared to a normal one. */
-const neckOf = ({ half, shape }: Frame): number => Math.max(1, Math.min(1.7, (half / 0.212) * widthAt(shape, 1) * 0.86));
+/** Darker right under something, such as the chin or a shirt that hangs over the pants. */
+const under = (top: number, deep: number, strength = 1) => (_a: number, y: number): number => strength * ease(top - deep, top, y);
 
-/** A layer of clothes over the upper body, between two heights (0 is the waist, 1 the neck). */
-const layer = (body: Frame, thick: number, from: number, to: number, slice?: { from: number; length: number }) => {
-  const { chest } = body;
-  const profile = torsoProfile(body).map(([y, r]): [number, number] => [y, r * thick]);
-  const radiusAt = (y: number): number => {
-    const next = Math.max(1, profile.findIndex(([h]) => h >= y));
-    const [[y0, r0], [y1, r1]] = [profile[next - 1], profile[next]];
-    return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
-  };
-  const cut = profile.filter(([y]) => y > from * chest + 0.01 && y < to * chest - 0.01);
-  return turned([[from * chest, radiusAt(from * chest)], ...cut, [to * chest, radiusAt(to * chest)]], slice);
-};
+/** How far a shirt hangs down over the pants. */
+const hemOf = ({ look, hips, chest }: Body): number => hips - 0.03 - 0.34 * chest * (look.shirt.baggy ?? 0);
 
-/** Soft folds in cloth, deeper towards the lower end. `y` runs from `bottom` to `top`. */
-const wrinkled = (shape: BufferGeometry, bottom: number, top: number, deep: number, seed = 0): BufferGeometry =>
-  bend(shape, (p) => {
-    const around = Math.atan2(p.x, p.z);
-    const low = 1 - ease(bottom, top, p.y);
-    const wave = Math.sin(around * 3 + seed + (p.y / (top - bottom)) * 7) * 0.6 + Math.sin(around * 5 - seed * 2 - (p.y / (top - bottom)) * 11) * 0.4;
-    const size = 1 + wave * deep * (0.35 + low);
-    p.set(p.x * size, p.y, p.z * size);
-  });
+// ------------------------------------------------------------------ shirts
 
-/** Around the front of the body, `wide` degrees to both sides. The wheel starts at +z. */
-const front = (wide: number) => ({ from: (-wide * Math.PI) / 180, length: (wide * 2 * Math.PI) / 180 });
-
-function buildTorso(body: Body): void {
-  const { look, model, half, chest, shape } = body;
-  /** Big bodies need a bigger neck, and a bigger collar around it. */
-  const neck = neckOf(body);
-  const { shirt } = look;
-  const color = shirt.color;
+function buildShirt(body: Body, { torso, up }: Forms): void {
+  const { look, model, hips, chest, shape } = body;
+  const { shirt, skin } = look;
+  const { color, baggy = 0 } = shirt;
   /** Shirts with a drawing are one color. */
-  const accent = shirt.print ? darker(color, 0.12) : (shirt.accent ?? darker(color, 0.3));
-  const C = Bone.Chest;
-  const flat: [number, number, number] = [1, 1, TORSO_DEPTH];
-  /** The front of the chest at a height from 0 to 1. */
-  const face = (height: number, out = 0): number => {
-    const profile = torsoProfile(body);
-    const y = height * chest;
-    const i = Math.max(1, profile.findIndex(([h]) => h >= y));
-    const [[y0, r0], [y1, r1]] = [profile[i - 1], profile[i]];
-    return (r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)) * TORSO_DEPTH + out;
+  const accent = shirt.print ? darker(color, 0.16) : (shirt.accent ?? darker(color, 0.3));
+  const hem = hemOf(body);
+  const chin = under(up(1.08), chest * 0.3, 0.9);
+
+  // Neck and what the shirt leaves open.
+  wear(model, torso, { color: shape.spring ? darker(color, 0.45) : skin, from: up(0.66), to: up(1.28), out: 0, thick: 0, shine: SKIN, dark: under(up(1.25), chest * 0.3), fade: 0 });
+
+  /** Folds from the armpits to the middle, and around the waist. */
+  const folds: Crease[] = SIDES.flatMap((s) => [
+    { a: s * 1.0, y: up(0.66), long: 0.12, turn: s * 38, deep: 0.9 },
+    { a: s * 0.85, y: up(0.2), long: 0.13, turn: s * -24, deep: 0.9 },
+    { a: s * 1.25, y: up(0.08), long: 0.1, turn: s * -14, deep: 0.8 },
+    { a: PI - s * 0.7, y: up(0.24), long: 0.14, turn: s * 26, deep: 0.8 },
+  ]);
+  if (baggy) folds.push({ a: 0.5, y: hem + 0.07, long: 0.11, turn: 70, deep: 1 }, { a: -0.7, y: hem + 0.06, long: 0.1, turn: 105, deep: 1 }, { a: -0.15, y: up(0.3), long: 0.12, turn: 18, deep: 0.8 }, { a: 2.4, y: hem + 0.07, long: 0.12, turn: 80, deep: 1 });
+
+  /** How far the cloth is off the body. Loose shirts swing out below. */
+  const drape = (base: number) => (a: number, t: number): number => {
+    const y = hem + (up(0.97) - hem) * t;
+    const low = 1 - ease(hem, up(0.42), y);
+    const strong = max(0, (shape.shoulders ?? 0) - 0.3);
+    // Two flat chest muscles, with a line between them.
+    const side = abs(a) / 0.62;
+    const plate = strong * (0.03 * exp(-((side - 0.95) ** 4) * 1.4) * ease(up(0.46), up(0.56), y) * (1 - ease(up(0.8), up(0.93), y)) - 0.016 * exp(-((side / 0.16) ** 2)) * ease(up(0.4), up(0.62), y) * (1 - ease(up(0.8), up(0.9), y)));
+    return base + low * (0.012 + baggy * 0.036) + (y < hips ? baggy * 0.012 * (1 + sin(a * 5 + 1) * 0.5) : 0) + plate;
   };
-
-  const tank = shirt.style === 'tank top';
-  const loose = !tank && shirt.style !== 'suit' && shirt.style !== 'jacket';
-  model.add(C, loose ? wrinkled(turned(torsoProfile(body)), -0.05, chest * 0.8, 0.022, half * 40) : turned(torsoProfile(body)), tank ? look.skin : color, { size: flat, shine: tank ? SKIN : CLOTH });
-  model.add(C, turned([[-0.06, 0.125], [0.0, 0.1], [0.05, 0.084], [0.12, 0.084], [0.15, 0.06]]), shape.spring ? darker(color, 0.45) : look.skin, { at: [0, chest + 0.01, -0.004], size: [neck, shape.spring ? 0.5 : 1, neck * 0.92], shine: SKIN, shade: 0.05 });
-  /** A soft fold in the cloth. */
-  const fold = (x: number, y: number, long: number, turn: number) =>
-    !shirt.baggy && model.add(C, pill(0.012, long), darker(color, 0.1), { line: 0, at: [x * half, y * chest, face(y, -0.004) * Math.sqrt(Math.max(0, 1 - x * x * 0.8))], turn: [0, 0, turn], size: [1, 1, 0.6], shine: 0 });
-  const collar = (thick: number, tint: ColorRepresentation, wide = 1) =>
-    model.add(C, ring(0.115 * wide * neck, thick), tint, { at: [0, chest * 1.0, 0.006], turn: [82, 0, 0], size: [1.08, 1, 1], shine: CLOTH });
-  const hem = (tint: ColorRepresentation, y = 0.02) =>
-    model.add(C, layer(body, 1.055, y, y + 0.12), tint, { size: flat, shine: CLOTH, shade: 0.08 });
-
-  if ((shape.shoulders ?? 0) > 0.4) {
-    // Two big chest muscles under the shirt.
-    for (const side of [-1, 1]) {
-      const wide = half * widthAt(shape, 0.72);
-      // Wide and flat like two plates, not round.
-      model.add(C, bend(ball(1), (p) => p.set(Math.sign(p.x) * Math.abs(p.x) ** 0.72 * wide * 0.44, Math.sign(p.y) * Math.abs(p.y) ** 0.74 * chest * 0.2, p.z * 0.062)), tank ? look.skin : color, { at: [side * wide * 0.43, chest * 0.7, face(0.7, -0.032)], turn: [-8, side * 24, side * 5], shine: tank ? SKIN : CLOTH, shade: 0.14, line: 0.45 });
-    }
-  }
-  if (shirt.baggy) {
-    // Hangs down almost to the knees.
-    const low = -0.06 - 0.32 * chest * shirt.baggy;
-    // Wider in front, so the legs don't come through when leaning forward.
-    const room = (shape: BufferGeometry) => bend(shape, (p) => p.setZ(p.z + (1 - ease(low, chest * 0.35, p.y)) * (p.z > 0 ? 0.035 : 0.01)));
-    model.add(C, room(wrinkled(turned([[low + 0.012, half * 1.1], [low, half * 1.17], [-0.05, half * 1.13], [chest * 0.25, half * 1.07 * widthAt(shape, 0.25)], [chest * 0.5, half * 1.04 * widthAt(shape, 0.5)], [chest * 0.72, half * 1.115 * widthAt(shape, 0.72)], [chest * 0.9, half * 0.9 * widthAt(shape, 0.9)]]), low, chest * 0.8, 0.05, half * 31)), color, { size: flat, shine: CLOTH, shade: 0.16 });
-    model.add(C, room(turned([[low + 0.004, half * 1.08], [low + 0.03, 0.01]])), darker(color, 0.45), { size: flat, shine: 0, line: 0 });
-  }
+  const wavy = (a: number): number => hem + sin(a * 2 + 0.6) * 0.006 + (baggy ? sin(a * 3) * 0.006 : 0);
+  /** The main piece of a shirt. */
+  const main = (base: number, neckline: (a: number) => number, tint: ColorRepresentation = color, knit = 0) =>
+    wear(model, torso, { color: tint, from: wavy, to: neckline, out: drape(base), thick: base + 0.012 + baggy * 0.03, creases: knit ? [] : folds, dark: chin, fade: 0.26, shine: CLOTH, fine: baggy || (shape.shoulders ?? 0) > 0.4 ? 1.35 : 1.15, knit });
+  /** A band along the lower edge. */
+  const band = (tint: ColorRepresentation, tall: number, base: number, knit = 0) =>
+    wear(model, torso, { color: tint, from: (a) => wavy(a) - 0.002, to: (a) => wavy(a) + tall, out: (a, t) => drape(base)(a, (t * tall) / (up(0.97) - hem)) + 0.005, thick: 0.01, fade: 0.08, shine: CLOTH, knit, line: 0.6 });
+  const collar = (neckline: (a: number) => number, tint: ColorRepresentation, tall: number, out: number, knit = 0) =>
+    wear(model, torso, { color: tint, from: (a) => neckline(a) - tall * 0.5, to: (a) => neckline(a) + tall * 0.5, out, thick: out * 0.9, fade: 0.05, dark: under(up(1.1), chest * 0.2, 0.5), shine: CLOTH, knit, line: 0.6 });
+  /** Round in front, a bit higher behind. */
+  const round = (low: number, high = 1.0) => (a: number): number => up(high - (high - low) * ease(0.1, 1, max(0, cos(a))));
+  const hemStitch = (base: number, above: number) => {
+    if (!close()) return;
+    trace(model, torso, Array.from({ length: 25 }, (_, i): [number, number, number] => {
+      const a = (i / 24) * PI * 2 - PI;
+      return [a, wavy(a) + above, drape(base)(a, above / (up(0.97) - hem)) + 0.0025];
+    }), { color: darker(color, 0.3), wide: 0.0026, thick: 0.0018 });
+  };
 
   switch (shirt.style) {
-    case 'tank top':
-      model.add(C, layer(body, 1.03, -0.02, 0.74), color, { size: flat, shine: CLOTH });
-      for (const side of [-1, 1]) {
-        model.add(C, sweep([[side * half * 0.62, chest * 0.68, face(0.7, 0.004)], [side * half * 0.56, chest * 0.9, face(0.9, 0.012)], [side * half * 0.54, chest * 1.02, 0.02], [side * half * 0.56, chest * 0.9, -face(0.9, 0.012)], [side * half * 0.62, chest * 0.68, -face(0.7, 0.004)]], [0.04, 0.036, 0.034, 0.036, 0.04], 0.55), color, { shine: CLOTH });
-      }
-      hem(accent);
-      // Collar bones and a chest under the shirt.
-      for (const side of [-1, 1]) model.add(C, ball(half * 0.5), color, { at: [side * half * 0.42, chest * 0.6, face(0.6, -half * 0.36)], size: [1, 0.7, 0.8], shine: CLOTH, shade: 0.1 });
+    case 'tshirt': {
+      const neck = round(0.9);
+      main(0.013, neck);
+      collar(neck, accent, 0.03, 0.019, 0);
+      hemStitch(0.013, 0.02);
       break;
+    }
+    case 'jersey': {
+      // A V at the neck, panels down the sides and stripes.
+      const neck = (a: number): number => up(1.0 - 0.17 * max(0, 1 - abs(a) / 0.7) - 0.03 * max(0, cos(a)));
+      main(0.013, neck);
+      collar(neck, accent, 0.026, 0.019);
+      for (const s of SIDES) wear(model, torso, { color: accent, from: hem + 0.012, to: up(0.7), arc: (t) => (s > 0 ? [PI / 2 - 0.34 + t * 0.2, PI / 2 + 0.34 - t * 0.2] : [-PI / 2 - 0.34 + t * 0.2, -PI / 2 + 0.34 - t * 0.2]), out: (a, t) => drape(0.017)(a, t * 0.7), thick: 0.006, fade: 0.2, line: 0 });
+      band(accent, 0.022, 0.013);
+      hemStitch(0.013, 0.032);
+      break;
+    }
+    case 'tank top': {
+      // Wide straps, open at the sides. The arms and shoulders are bare.
+      wear(model, torso, { color: skin, from: up(0.3), to: up(1.02), out: 0.002, thick: 0, shine: SKIN, dark: chin, fade: 0.1 });
+      const cut = (a: number): number => {
+        const around = min(abs(a), PI - abs(a));
+        const strap = exp(-(((around - 0.72) / 0.3) ** 4));
+        return up((around < 0.72 ? 0.74 : 0.6) + strap * (around < 0.72 ? 0.25 : 0.39));
+      };
+      wear(model, torso, { color, from: wavy, to: cut, out: drape(0.012), thick: 0.012, creases: folds, dark: chin, fade: 0.24, shine: CLOTH, fine: 1.7 });
+      trace(model, torso, Array.from({ length: 49 }, (_, i): [number, number, number] => {
+        const a = (i / 48) * PI * 2 - PI;
+        return [a, cut(a) - 0.004, 0.0185];
+      }), { color: accent, wide: 0.0065, thick: 0.004 });
+      band(accent, 0.018, 0.012);
+      break;
+    }
     case 'hoodie':
-      // The hood lies on the shoulders like a thick collar that is open in front, and hangs down behind.
-      model.add(C, sweep([[0.012, chest * 0.79, face(0.79, 0.012)], [0.085 * neck, chest * 0.93, face(0.9, 0.028)], [0.155 * neck, chest * 1.06, 0.02], [0.115 * neck, chest * 1.1, -0.11 * neck], [0, chest * 1.1, -0.145 * neck], [-0.115 * neck, chest * 1.1, -0.11 * neck], [-0.155 * neck, chest * 1.06, 0.02], [-0.085 * neck, chest * 0.93, face(0.9, 0.028)], [-0.012, chest * 0.79, face(0.79, 0.012)]], [0.024, 0.042, 0.054, 0.058, 0.058, 0.058, 0.054, 0.042, 0.024]), color, { shine: CLOTH, shade: 0.26 });
-      model.add(C, bend(ball(0.175), (p) => p.set(p.x * 1.05, p.y * (p.y > 0 ? 0.75 : 1.15), p.z * (p.z > 0 ? 0.3 : 0.6))), color, { at: [0, chest * 0.92, -face(0.86, 0.0)], size: [Math.min(1.35, neck), Math.min(1.1, neck), 1], shine: CLOTH, shade: 0.3 });
-      model.add(C, bend(ball(0.11), (p) => p.set(p.x * 1.15, p.y * 0.55, p.z * 0.4)), darker(color, 0.32), { at: [0, chest * 1.07, -face(0.86, 0.0) - 0.045], size: [Math.min(1.35, neck), 1, 1], shine: 0, line: 0 });
-      // The pocket for both hands.
-      model.add(C, layer(body, 1.07, 0.05, 0.38, front(44)), darker(color, 0.06), { size: flat, shine: CLOTH, shade: 0.12 });
-      for (const side of [-1, 1]) model.add(C, sweep([[side * half * 0.76, chest * 0.12, face(0.12, -0.03)], [side * half * 0.7, chest * 0.25, face(0.25, -0.012)], [side * half * 0.5, chest * 0.38, face(0.38, 0.004)]], [0.008, 0.013, 0.008]), darker(color, 0.3), { shine: 0, line: 0 });
-      hem(darker(color, 0.12), -0.03);
-      for (const side of [-1, 1]) {
-        model.add(C, sweep([[side * 0.05, chest * 0.88, face(0.86, 0.045)], [side * 0.062, chest * 0.74, face(0.74, 0.02)], [side * 0.05, chest * (0.54 + side * 0.03), face(0.56, 0.014)]], [0.0095, 0.0095, 0.0095]), mix(color, accent, 0.55), { shine: 0.1 });
-        model.add(C, pill(0.0125, 0.03), accent, { at: [side * 0.05, chest * (0.5 + side * 0.03), face(0.52, 0.014)], shine: METAL });
-      }
-      break;
-    case 'jacket':
-      model.add(C, layer(body, 1.05, -0.09, 0.96, front(26)), accent, { size: flat, shine: CLOTH });
-      model.add(C, layer(body, 1.11, -0.08, 0.9, { from: 0.42, length: Math.PI * 2 - 0.84 }), color, { size: flat, shine: 0.14 });
-      for (const side of [-1, 1]) {
-        model.add(C, block(0.085, chest * 0.44, 0.035, 0.016), darker(color, 0.16), { at: [side * half * 0.56, chest * 0.76, face(0.76, 0.008)], turn: [-6, side * 26, side * -14], shine: 0.14 });
-        model.add(C, block(0.1, 0.035, 0.02, 0.01), darker(color, 0.22), { at: [side * half * 0.74, chest * 0.24, face(0.24, -0.02)], turn: [0, side * 40, 0] });
-        for (const y of [0.18, 0.4]) model.add(C, ball(0.017), '#ffd86b', { at: [side * half * 0.5, chest * y, face(y, -0.004)], size: [1, 1, 0.6], shine: METAL });
-      }
-      collar(0.036, darker(color, 0.16), 1.12);
-      break;
-    case 'jersey':
-      collar(0.022, accent);
-      for (const side of [-1, 1]) model.add(C, layer(body, 1.045, 0.06, 0.8, { from: side * (Math.PI / 2) - 0.2, length: 0.4 }), accent, { size: flat, shine: 0.18 });
-      hem(accent, -0.02);
-      fold(0.5, 0.3, 0.05, 30);
-      fold(-0.5, 0.26, 0.05, -30);
-      break;
-    case 'suit':
-      model.add(C, layer(body, 1.02, 0.34, 1, front(30)), '#ffffff', { size: flat, shine: CLOTH });
-      model.add(C, layer(body, 1.07, -0.08, 0.36, front(46)), color, { size: flat, shine: 0.12 });
-      model.add(C, layer(body, 1.07, -0.08, 0.92, { from: 0.44, length: Math.PI * 2 - 0.88 }), color, { size: flat, shine: 0.12 });
-      model.add(C, block(0.05, 0.042, 0.035, 0.014), accent, { at: [0, chest * 0.95, face(0.94, 0.016)], shine: 0.3 });
-      model.add(C, block(0.058, chest * 0.46, 0.02, 0.01), accent, { at: [0, chest * 0.68, face(0.68, 0.014)], turn: [-5, 0, 0], shine: 0.3 });
-      for (const side of [-1, 1]) {
-        model.add(C, block(0.075, chest * 0.52, 0.03, 0.014), darker(color, 0.22), { at: [side * half * 0.45, chest * 0.68, face(0.68, 0.012)], turn: [-4, side * 22, side * -17], shine: 0.35 });
-      }
-      model.add(C, ball(0.016), '#ffd86b', { at: [0, chest * 0.2, face(0.2, 0.016)], size: [1, 1, 0.6], shine: METAL });
-      model.add(C, block(0.05, 0.03, 0.02, 0.008), '#ffffff', { at: [half * 0.62, chest * 0.7, face(0.7, -0.012)], turn: [0, 30, 0] });
-      break;
-    case 'apron':
-      collar(0.022, accent);
-      model.add(C, layer(body, 1.06, -0.14, 0.78, front(50)), accent, { size: flat, shine: CLOTH });
-      model.add(C, layer(body, 1.1, 0.08, 0.36, front(30)), darker(accent, 0.12), { size: flat, shine: CLOTH });
-      model.add(C, layer(body, 1.05, 0.28, 0.37), darker(accent, 0.1), { size: flat, shine: CLOTH, shade: 0 });
-      for (const side of [-1, 1]) model.add(C, sweep([[side * half * 0.5, chest * 0.76, face(0.76, 0.01)], [side * 0.11, chest * 0.96, face(0.92, 0.02)], [side * 0.09, chest * 1.05, 0]], [0.017, 0.017, 0.017], 0.7), darker(accent, 0.1), { shine: CLOTH });
-      for (const side of [-1, 1]) model.add(C, sweep([[0, chest * 0.32, -face(0.32, 0.01)], [side * 0.09, chest * 0.38, -face(0.32, 0.03)], [side * 0.1, chest * 0.28, -face(0.32, 0.03)], [0, chest * 0.32, -face(0.32, 0.012)]], [0.012, 0.018, 0.018, 0.012]), darker(accent, 0.1), { shine: CLOTH });
-      break;
     case 'sweater':
-      // Knitted, with a thick collar.
-      collar(0.032, darker(color, 0.1));
-      model.add(C, ring(0.135, 0.02), darker(color, 0.16), { at: [0, chest * 0.955, 0.008], turn: [82, 0, 0], size: [1.12, 1.04, 1], shine: CLOTH, line: 0.4 });
-      hem(darker(color, 0.12), -0.04);
-      for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) model.add(C, pill(0.0075, chest * 0.46), lighter(color, 0.09), { line: 0, at: [x * half, chest * 0.48, face(0.5, 0.0) * Math.sqrt(1 - x * x * 0.86)], shine: 0, shade: 0 });
+    case 'long sleeves': {
+      const thick = shirt.style === 'long sleeves' ? 0.015 : 0.024;
+      const neck = shirt.style === 'hoodie' ? round(0.86) : round(0.93, 1.02);
+      const ribs = shirt.style === 'long sleeves' ? 0 : 34;
+      main(thick, neck, color, shirt.style === 'sweater' ? 22 : 0);
+      if (shirt.style === 'long sleeves') {
+        collar(neck, accent, 0.03, 0.02);
+        hemStitch(thick, 0.022);
+      } else band(darker(color, 0.1), 0.05, thick - 0.006, ribs);
+      if (shirt.style === 'sweater') {
+        // A thick rolled collar and two bands across the chest.
+        collar(round(0.98, 1.05), darker(color, 0.08), 0.075, 0.036, ribs);
+        for (const y of [0.5, 0.62]) wear(model, torso, { color: lighter(color, 0.16), from: up(y), to: up(y + 0.055), out: (a) => drape(thick + 0.002)(a, 0.6), thick: 0.006, fade: 0.1, line: 0 });
+      }
+      if (shirt.style === 'hoodie') buildHood(body, { torso, up } as Forms, thick, accent);
       break;
-    case 'long sleeves':
-      collar(0.026, accent);
-      hem(accent, -0.02);
-      fold(0.45, 0.32, 0.06, 28);
-      fold(-0.45, 0.28, 0.06, -28);
+    }
+    case 'jacket': {
+      // An open jacket over a shirt, with a zip, pockets and a collar that stands up.
+      const neck = round(0.9);
+      main(0.012, neck, accent);
+      collar(neck, darker(accent, 0.1), 0.028, 0.018);
+      const open = (t: number): [number, number] => [0.3 + t * 0.16, PI * 2 - 0.3 - t * 0.16];
+      const top = (a: number): number => up(0.99 - 0.1 * max(0, cos(a)));
+      wear(model, torso, { color, from: hem - 0.012, to: top, arc: open, out: (a, t) => 0.026 + (1 - t) * 0.012 + drape(0)(a, t), thick: 0.02, creases: folds, dark: chin, fade: 0.26, shine: 0.1, fine: 1.2 });
+      wear(model, torso, { color: darker(color, 0.14), from: hem - 0.016, to: hem + 0.03, arc: [0.3, PI * 2 - 0.3], out: 0.044, thick: 0.012, knit: 30, fade: 0.05, line: 0.6 });
+      wear(model, torso, { color: darker(color, 0.12), from: up(0.9), to: (a) => up(1.12 - 0.08 * max(0, cos(a))), arc: [0.5, PI * 2 - 0.5], out: (_a, t) => 0.032 + t * 0.022, thick: 0.014, fade: 0.05, line: 0.8 });
+      for (const s of SIDES) {
+        const edge = (t: number): number => s * (0.34 + t * 0.16);
+        trace(model, torso, [0.02, 0.3, 0.6, 0.86].map((t): [number, number] => [edge(t), hem + (up(0.95) - hem) * t]), { color: '#d9dde6', wide: 0.0045, thick: 0.003, out: 0.044, shine: METAL });
+        const pocket = spotOn(torso, s * 0.86, up(0.68), s * -6);
+        piece(model, pocket, outline.shield(0.088, 0.085), { color: lighter(color, 0.05), out: 0.028, thick: 0.01, bind: torso.bind });
+        piece(model, spotOn(torso, s * 0.86, up(0.68) + 0.034, s * -6), outline.box(0.098, 0.034, 5), { color: darker(color, 0.1), out: 0.036, thick: 0.01, bind: torso.bind });
+        piece(model, spotOn(torso, s * 0.86, up(0.68) + 0.026, 0), outline.box(0.015, 0.015, 2), { color: GOLD, out: 0.045, thick: 0.006, dome: 0.004, shine: METAL, line: 0, fine: 0.5, bind: torso.bind });
+        trace(model, torso, [[s * 0.72, up(0.24)], [s * 1.12, up(0.32)]], { color: darker(color, 0.4), wide: 0.007, thick: 0.003, out: 0.036 });
+      }
       break;
-    case 'tshirt':
-      collar(0.022, accent);
-      fold(0.52, 0.24, 0.06, 34);
-      fold(-0.52, 0.22, 0.06, -34);
+    }
+    case 'suit': {
+      const neck = round(0.94);
+      main(0.012, neck, '#ffffff');
+      wear(model, torso, { color, from: hem - 0.014, to: (a) => up(0.99 - 0.08 * max(0, cos(a))), arc: (t) => [0.06 + ease(0.32, 1, t) * 0.5, PI * 2 - 0.06 - ease(0.32, 1, t) * 0.5], out: (a, t) => 0.022 + (1 - t) * 0.01 + drape(0)(a, t), thick: 0.018, creases: folds.slice(0, 4), dark: chin, fade: 0.26, shine: 0.14, fine: 1.2 });
+      for (const s of SIDES) {
+        trace(model, torso, [[s * 0.1, up(0.38)], [s * 0.42, up(0.66)], [s * 0.66, up(0.92)], [s * 1.5, up(1.02)]], { color: darker(color, 0.24), wide: 0.03, thick: 0.008, out: 0.036, shine: 0.3, line: 0.6 });
+        trace(model, torso, [[s * 0.06, up(0.95), 0.03], [s * 0.4, up(1.0), 0.026]], { color: '#ffffff', wide: 0.022, thick: 0.008, line: 0.5 });
+      }
+      trace(model, torso, [[0, up(0.93)], [0, up(0.66)], [0, up(0.42)]], { color: accent, wide: 0.024, thick: 0.008, out: 0.022, shine: 0.3, line: 0.5 });
+      piece(model, spotOn(torso, 0, up(0.93)), outline.shield(0.05, 0.045), { color: accent, out: 0.026, thick: 0.016, shine: 0.3, bind: torso.bind });
+      for (const y of [0.26, 0.12]) piece(model, spotOn(torso, 0.02, up(y)), outline.box(0.022, 0.022, 2), { color: GOLD, out: 0.036, thick: 0.008, shine: METAL, fine: 0.5, bind: torso.bind });
+      piece(model, spotOn(torso, 0.85, up(0.7), 8), outline.box(0.06, 0.03, 4), { color: '#ffffff', out: 0.03, thick: 0.008, bind: torso.bind });
       break;
+    }
+    case 'apron': {
+      const neck = round(0.9);
+      main(0.013, neck);
+      collar(neck, accent, 0.03, 0.019);
+      wear(model, torso, { color: accent, from: hem - 0.07, to: up(0.74), arc: (t) => [-1.15 + ease(0.62, 0.72, t) * 0.45, 1.15 - ease(0.62, 0.72, t) * 0.45], out: (a, t) => 0.026 + drape(0)(a, t), thick: 0.01, fade: 0.2 });
+      wear(model, torso, { color: darker(accent, 0.12), from: up(0.02), to: up(0.28), arc: [-0.6, 0.6], out: 0.046, thick: 0.012, fade: 0.1 });
+      wear(model, torso, { color: darker(accent, 0.16), from: up(0.3), to: up(0.37), out: 0.034, thick: 0.01, fade: 0 });
+      for (const s of SIDES) trace(model, torso, [[s * 0.62, up(0.72)], [s * 0.7, up(0.9)], [s * 1.2, up(1.02)], [s * 2.4, up(0.96)], [s * 2.7, up(0.36)]], { color: darker(accent, 0.14), wide: 0.014, thick: 0.005, out: 0.026 });
+      break;
+    }
+  }
+
+  if (look.extras?.includes('belt') || baggy > 0.05) return;
+  // Something small on the chest: a pin.
+  if (shirt.style === 'tshirt' && !shirt.print && !shirt.text) {
+    wear(model, torso, { color: darker(color, 0.05), from: up(0.58), to: up(0.76), arc: [0.45, 1.0], out: (a, t) => drape(0.014)(a, 0.55 + t * 0.2), thick: 0.006, fade: 0.1, line: 0.4 });
+    trace(model, torso, [[0.43, up(0.755)], [1.02, up(0.755)]], { color: accent, wide: 0.007, thick: 0.004, out: drape(0.019)(0.7, 0.75) });
   }
 }
 
-/** A closed hand around a handle that points up. The arm comes from behind. */
-function buildHand(body: Body, bone: number, side: 1 | -1, skin: ColorRepresentation): void {
-  const { model } = body;
-  const r = 0.088;
-  model.add(bone, ball(r), skin, { size: [0.92, 1.02, 0.98], shine: SKIN, shade: 0.12 });
-  for (let i = 0; i < 4; i++) {
-    const y = 0.056 - i * 0.037;
-    const size = i === 0 || i === 3 ? 0.9 : 1;
-    model.add(bone, pill(0.0215 * size, 0.052), skin, { at: [side * -0.008, y, 0.066 - Math.abs(i - 1.4) * 0.006], turn: [0, side * 16, 90], shine: SKIN, shade: 0.28 });
+/** The hood on the back, the pocket for both hands, and the cords. */
+function buildHood({ model, look, half, shape }: Body, { torso, up }: Forms, thick: number, accent: ColorRepresentation): void {
+  const { color } = look.shirt;
+  const big = max(1, min(1.6, (half / 0.165) * widthAt(shape, 1) * 0.9));
+  const p = (a: number, y: number, out: number): Triple => torso.at(a, up(y), out).toArray() as Triple;
+  const roll: Triple[] = [p(0.05, 0.76, 0.03), p(0.42, 0.88, 0.036), p(1.1, 1.0, 0.05), p(2.1, 1.05, 0.06), p(PI, 1.05, 0.066), p(-2.1, 1.05, 0.06), p(-1.1, 1.0, 0.05), p(-0.42, 0.88, 0.036), p(-0.05, 0.76, 0.03)];
+  model.add(0, sweep(roll, [0.012, 0.027, 0.036, 0.042, 0.046, 0.042, 0.036, 0.027, 0.012].map((r) => r * big), 0.9), color, { shine: CLOTH, shade: 0.3, bind: only(Bone.Chest) });
+  // The dark inside, and the bag that hangs down behind.
+  const [bx, by, bz] = p(PI, 0.9, 0.03);
+  model.add(0, bend(ball(0.13), (q) => q.set(q.x * 1.08, q.y * (q.y > 0 ? 0.7 : 1.25) , q.z * 0.52)), color, { at: [bx, by, bz], size: [big, min(1.15, big), 1], shine: CLOTH, shade: 0.34, bind: only(Bone.Chest) });
+  trace(model, torso, [[PI, up(1.05), 0.108 * big], [PI, up(0.8), 0.1], [PI, up(0.62), 0.05]], { color: darker(color, 0.25), wide: 0.003, thick: 0.002, bind: only(Bone.Chest) });
+
+  const slant = (t: number): [number, number] => {
+    const w = 0.92 - ease(0.35, 1, t) * 0.36;
+    return [-w, w];
+  };
+  wear(model, torso, { color: lighter(color, 0.03), from: up(0.05), to: up(0.4), arc: slant, out: thick + 0.018, thick: 0.02, fade: 0.2, shine: CLOTH, line: 0.7 });
+  for (const s of SIDES) {
+    trace(model, torso, [0.38, 0.6, 0.8, 1].map((t): [number, number] => [s * (slant(t)[1] - 0.06), up(0.05 + 0.35 * t)]), { color: darker(color, 0.25), wide: 0.0032, thick: 0.002, out: thick + 0.0195 });
+    // Cords with metal ends.
+    trace(model, torso, [[s * 0.2, up(0.85), 0.05], [s * 0.24, up(0.72), thick + 0.016], [s * 0.2, up(0.56 + s * 0.02), thick + 0.012]], { color: mix(color, accent, 0.7), wide: 0.0075, thick: 0.0065, line: 0.5 });
+    trace(model, torso, [[s * 0.2, up(0.56 + s * 0.02), thick + 0.012], [s * 0.2, up(0.49 + s * 0.02), thick + 0.012]], { color: '#dfe3ea', wide: 0.0088, thick: 0.0075, shine: METAL, line: 0.5 });
   }
-  model.add(bone, pill(0.025, 0.05), skin, { at: [side * -0.052, 0.062, 0.036], turn: [58, side * -14, side * 34], shine: SKIN, shade: 0.2 });
 }
 
-function buildArms(body: Body): void {
-  const { look, model, arm, shape } = body;
-  const { shirt, item } = look;
-  const sleeve = shirt.color;
-  const trim = shirt.print ? darker(sleeve, 0.12) : (shirt.accent ?? darker(sleeve, 0.25));
-  const upper: [number, number] = [Bone.ArmL, Bone.ArmR];
-  const fore: [number, number] = [Bone.ForeL, Bone.ForeR];
-  const bare = shirt.style === 'tank top' || shirt.torn === true;
-  const short = SHORT_SLEEVES.has(shirt.style);
-  const strong = shape.arms ?? Math.max(0.9, Math.min(1.34, look.width ?? 1));
-  const muscles = bare ? Math.max(0, strong - 1) : 0;
+// ------------------------------------------------------------------- arms
 
-  const upperColor = bare || short ? look.skin : sleeve;
-  const foreColor = upperColor;
-  const wide = bare || short ? 1 : shirt.style === 'suit' ? 1.04 : 1.16;
-  const cloth = bare || short ? SKIN : CLOTH;
-  const cut = (shape: BufferGeometry, long: number, seed: number) => (wide > 1.1 ? wrinkled(shape, -long, long * 0.4, 0.05, seed) : shape);
-  model.pair(upper, () => cut(limb(0.084 * strong * wide, 0.066 * strong * wide, arm, bare || short ? 0.014 * strong : 0.004), arm, 1), upperColor, { shine: cloth, shade: 0.12 });
-  model.pair(fore, () => cut(limb(0.0625 * strong * wide, 0.052 * strong * (wide > 1.1 ? 1.24 : 1), arm * 0.9, 0.014 * strong), arm, 4), foreColor, { shine: cloth, shade: 0.12 });
-  if (muscles > 0.1) {
-    model.pair(upper, () => ball(0.1 * strong), upperColor, { at: [0.012, -0.012, 0], size: [1.05, 1.08, 1.05], shine: SKIN, shade: 0.12 });
-    model.pair(upper, () => ball(0.076 * strong), upperColor, { at: [0, -arm * 0.6, 0.03 * strong], size: [0.95, 1.25, 1], shine: SKIN, shade: 0.12 });
-    model.pair(fore, () => ball(0.074 * strong), foreColor, { at: [0.008, -arm * 0.28, 0], size: [1, 1.35, 1], shine: SKIN, shade: 0.1 });
-  }
-  if (shirt.torn) {
-    // What is left of the sleeves.
-    for (const [bone, side] of [[Bone.ArmR, -1], [Bone.ArmL, 1]] as const) {
-      model.add(bone, turned([[-0.052 * strong, 0.112 * strong], [-0.02 * strong, 0.115 * strong], [0.04 * strong, 0.103 * strong], [0.1 * strong, 0.05 * strong], [0.115 * strong, 0.005]]), sleeve, { turn: [0, 0, side * 10], shine: CLOTH });
-      // Loose threads.
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2 + 0.3;
-        const [x, z] = [Math.sin(a) * strong, Math.cos(a) * strong];
-        model.add(bone, sweep([[x * 0.105, -0.04 * strong, z * 0.105], [x * 0.11, (-0.058 - (i % 3) * 0.004) * strong, z * 0.11], [x * 0.112, (-0.066 - (i % 3) * 0.012) * strong, z * 0.112]], [0.02 * strong, 0.012 * strong, 0.003]), i % 2 ? sleeve : darker(sleeve, 0.08), { turn: [0, 0, side * 10], shine: CLOTH, shade: 0, line: 0.6 });
+function buildArms(body: Body, { arms }: Forms): void {
+  const { look, model, arm, shape, shoulder } = body;
+  const { shirt, skin, item, extras = [] } = look;
+  const { color } = shirt;
+  const trim = shirt.print ? darker(color, 0.16) : (shirt.accent ?? darker(color, 0.25));
+  const size = shape.arms ?? 1;
+  const top = shoulder[1];
+  const elbow = top - arm;
+  const wrist = elbow - arm * 0.98;
+  const short = ['tshirt', 'jersey', 'apron'].includes(shirt.style);
+  const bare = shirt.style === 'tank top';
+  const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, suit: 0.018 }[shirt.style as string] ?? 0.016;
+
+  for (const s of SIDES) {
+    const form = arms[s];
+    const reach = 0.05 * size;
+    // The arm itself.
+    wear(model, form, { color: skin, from: wrist, to: top + reach * 1.11, out: 0, thick: 0, shine: SKIN, fade: 0.08, dark: short || shirt.torn ? under(top - arm * 0.5, arm * 0.5, 0.8) : undefined, fine: size > 1.3 ? 1.3 : 1, creases: size > 1.3 ? [{ a: s * 0.5, y: elbow + arm * 0.78, long: 0.15 * size, turn: s * 24, deep: 0.8 }, { a: s * 0.2, y: elbow + 0.012, long: 0.1 * size, turn: 0, deep: 0.8 }] : [{ a: 0, y: elbow + 0.004, long: 0.07, deep: 0.5 }] });
+    const armpit: Crease[] = [{ a: -s * 0.9, y: top - 0.012, long: 0.09, turn: s * -40, deep: 0.8 }, { a: s * 2.4, y: top - 0.02, long: 0.09, turn: s * 40, deep: 0.8 }];
+    if (shirt.torn) {
+      // The sleeves were torn off: points and threads are left.
+      const ragged = (a: number): number => top - 0.03 * size - 0.02 * size * (1 + sin(a * 4 + s)) - 0.026 * size * abs((((a * 4.5) / PI + 9) % 1) * 2 - 1);
+      wear(model, form, { color, from: ragged, to: top + reach * 1.11, out: (_a, t) => 0.017 + (1 - t) * 0.016, thick: 0.02, creases: armpit, fade: 0.2, fine: 1.9, shine: CLOTH });
+      if (close()) for (let i = 0; i < 5; i++) {
+        const a = i * 1.27 + 0.4;
+        const y = ragged(a) + 0.006;
+        trace(model, form, [[a, y, 0.03], [a + 0.08, y - 0.02, 0.034], [a - 0.02, y - 0.036 - (i % 3) * 0.008, 0.03]], { color: lighter(color, 0.2), wide: 0.003, thick: 0.0025, sharp: true });
+      }
+    } else if (short) {
+      // Short sleeves get wide at the end.
+      const end = top - arm * 0.72;
+      const swing = (_a: number, t: number): number => 0.014 + 0.021 * (1 - t) ** 1.3;
+      wear(model, form, { color, from: (a) => end + s * sin(a) * 0.012, to: top + reach * 1.11, out: swing, thick: 0.032, creases: armpit, fade: 0.24, shine: CLOTH });
+      wear(model, form, { color: trim, from: (a) => end + s * sin(a) * 0.012 - 0.002, to: (a) => end + s * sin(a) * 0.012 + 0.018, out: 0.0385, thick: 0.01, fade: 0, line: 0.6 });
+      if (shirt.style === 'jersey') for (const y of [0.034, 0.052]) wear(model, form, { color: trim, from: end + y, to: end + y + 0.009, out: 0.036 - y * 0.12, thick: 0.004, fade: 0, line: 0 });
+    } else if (!bare) {
+      // Long sleeves with folds at the elbow and a cuff.
+      const end = wrist + arm * 0.2;
+      const loose = (_a: number, t: number): number => thick + 0.012 * exp(-(((t - 0.12) / 0.16) ** 2)) + 0.004;
+      const bends: Crease[] = [{ a: 0.2, y: elbow + 0.02, long: 0.12, turn: 14 }, { a: -0.3, y: elbow - 0.022, long: 0.11, turn: -12 }, { a: s * 1.7, y: elbow + 0.006, long: 0.1, turn: 8, deep: 0.8 }, { a: 0.5, y: end + 0.036, long: 0.1, turn: 16, deep: 0.9 }, { a: -0.9, y: end + 0.05, long: 0.1, turn: -14, deep: 0.9 }];
+      wear(model, form, { color, from: end, to: top + reach * 1.11, out: loose, thick: 0.02, creases: [...armpit, ...bends], fade: 0.2, shine: shirt.style === 'jacket' ? 0.1 : CLOTH, fine: 1.25, knit: shirt.style === 'sweater' ? 12 : 0 });
+      if (shirt.style === 'suit') {
+        wear(model, form, { color: '#ffffff', from: end - 0.018, to: end + 0.01, out: 0.014, thick: 0.012, fade: 0, line: 0.6 });
+        for (const y of [0.018, 0.036]) piece(model, spotOn(form, s * 1.9, end + y), outline.box(0.013, 0.013, 2), { color: GOLD, out: 0.026, thick: 0.006, shine: METAL, line: 0, fine: 0.5, bind: form.bind });
+      } else wear(model, form, { color: shirt.style === 'long sleeves' ? trim : darker(color, 0.12), from: end - 0.026, to: end + 0.012, out: thick + 0.004, thick: 0.02, knit: shirt.style === 'long sleeves' ? 0 : 14, fade: 0.05, line: 0.8 });
+      if (shirt.style === 'jacket') {
+        // Stripes on the sleeve and a patch.
+        for (const y of [0.6, 0.72]) wear(model, form, { color: trim, from: top - arm * y, to: top - arm * (y - 0.06), out: thick + 0.0075, thick: 0.005, fade: 0, line: 0 });
+        piece(model, spotOn(form, s * 1.45, top - arm * 0.22), outline.shield(0.055, 0.06), { color: trim, out: thick + 0.006, thick: 0.007, bind: form.bind });
       }
     }
-  }
-  if (look.extras?.includes('wraps')) {
-    const wrap = look.extrasColor ?? '#ffffff';
-    for (let i = 0; i < 4; i++) {
-      model.pair(fore, () => tube(0.079 * strong, 0.073 * strong, arm * 0.17), i % 2 ? darker(wrap, 0.1) : wrap, { at: [0, -arm * (0.42 + i * 0.13), 0], turn: [i % 2 ? 7 : -7, 0, 5], shine: CLOTH });
-    }
-  }
-  if (short) {
-    model.pair(upper, () => wrinkled(turned([[-arm * 0.86, 0.112 * strong], [-arm * 0.4, 0.108 * strong], [0, 0.102 * strong], [0.066 * strong, 0.082 * strong], [0.108 * strong, 0.008]]), -arm * 0.86, 0, 0.04, 2), sleeve, { shine: CLOTH });
-    model.pair(upper, () => ring(0.108 * strong, 0.0115), trim, { at: [0, -arm * 0.84, 0], turn: [90, 0, 0], shine: CLOTH });
-    // The dark inside of the sleeve.
-    model.pair(upper, () => tube(0.104 * strong, 0.104 * strong, 0.004), darker(sleeve, 0.4), { at: [0, -arm * 0.83, 0], shine: 0, line: 0 });
-  } else if (!bare) {
-    model.pair(fore, () => tube(0.066 * strong, 0.061 * strong, 0.05), shirt.style === 'suit' ? '#ffffff' : darker(sleeve, 0.14), { at: [0, -arm * 0.86, 0], shine: CLOTH });
-  }
 
-  if (look.extras?.includes('watch')) {
-    model.add(Bone.ForeL, tube(0.061 * strong, 0.06 * strong, 0.034), '#1b1b22', { at: [0, -arm * 0.8, 0], shine: 0.4 });
-    model.add(Bone.ForeL, tube(0.036, 0.036, 0.022), '#2c2c36', { at: [0.05 * strong, -arm * 0.8, 0.026], turn: [0, -28, 90], shine: 0.8 });
-    model.add(Bone.ForeL, tube(0.027, 0.027, 0.006), '#9fe4ff', { at: [0.05 * strong + 0.011, -arm * 0.8, 0.032], turn: [0, -28, 90], shine: 1, line: 0 });
+    const wrap = look.extrasColor ?? '#ffffff';
+    if (extras.includes('wraps')) {
+      // Tape around the lower arm and the hand, with a loose end.
+      const tape = '#f4efe6';
+      for (let i = 0; i < 5; i++) {
+        const y = wrist + 0.008 + i * arm * 0.115;
+        const tilt = (i % 2 ? 1 : -1) * 0.008;
+        wear(model, form, { color: i === 4 ? wrap : i % 2 ? darker(tape, 0.05) : tape, from: (a) => y + sin(a + i) * tilt, to: (a) => y + arm * 0.14 + sin(a + i) * tilt, out: 0.006 + (i % 2) * 0.004, thick: 0.008, fade: 0.1, line: i === 4 ? 0.8 : 0.3 });
+      }
+      trace(model, form, [[s * 2.0, wrist + arm * 0.5, 0.012], [s * 2.2, wrist + arm * 0.36, 0.03], [s * 2.0, wrist + arm * 0.22, 0.034]], { color: wrap, wide: 0.012, thick: 0.003, line: 0.5 });
+    }
+    if (extras.includes('watch') && s > 0) {
+      const y = wrist + arm * 0.14;
+      wear(model, form, { color: '#1b1b24', from: y - 0.013, to: y + 0.013, out: 0.009, thick: 0.009, fade: 0, shine: LEATHER });
+      const dial = spotOn(form, 1.5, y);
+      piece(model, dial, outline.box(0.056, 0.056, 2), { color: '#3a3d4b', out: 0.01, thick: 0.017, shine: METAL, bind: form.bind });
+      piece(model, dial, outline.box(0.042, 0.042, 2), { color: '#a5ecff', out: 0.022, thick: 0.007, shine: METAL, line: 0, bind: form.bind });
+    } else if (short || bare) {
+      // A sweatband, or a bracelet from a festival.
+      if (s < 0) wear(model, form, { color: trim, from: wrist + 0.006, to: wrist + 0.034, out: 0.009, thick: 0.009, fade: 0.05, line: 0.8, knit: 10 });
+      else trace(model, form, Array.from({ length: 13 }, (_, i): [number, number] => [(i / 12) * PI * 2, wrist + 0.02 + sin(i) * 0.001]), { color: look.shoes ?? trim, wide: 0.0055, thick: 0.004, out: 0.004, line: 0.5 });
+    }
   }
 
   if (item?.style === 'gloves') {
-    const color = item.color ?? '#d93636';
+    const glove = item.color ?? '#d93636';
     for (const [bone, side] of [[Bone.HandR, -1], [Bone.HandL, 1]] as const) {
-      model.add(bone, bend(ball(0.155), (p) => p.set(p.x * 0.94, p.y * (p.z > 0 ? 1.02 : 0.86), p.z * 1.12)), color, { at: [0, 0.01, 0.05], shine: 0.7 });
-      model.add(bone, sweep([[side * -0.1, 0.02, -0.03], [side * -0.135, 0.045, 0.05], [side * -0.1, 0.05, 0.13]], [0.05, 0.056, 0.044]), darker(color, 0.06), { shine: 0.7 });
-      model.add(bone, tube(0.1, 0.108, 0.075), lighter(color, 0.75), { at: [0, 0, -0.1], turn: [90, 0, 0], shine: 0.3 });
-      model.add(bone, ring(0.104, 0.012), item.accent ?? darker(color, 0.35), { at: [0, 0, -0.07], shine: 0.4 });
+      model.add(bone, bend(ball(0.128), (p) => p.set(p.x * 0.94, p.y * (p.z > 0 ? 1.04 : 0.84), p.z * 1.14)), glove, { at: [0, 0.006, 0.03], shine: 0.6, shade: 0.3 });
+      model.add(bone, sweep([[side * -0.07, 0.02, -0.03], [side * -0.108, 0.042, 0.03], [side * -0.09, 0.044, 0.1]], [0.036, 0.045, 0.034]), lighter(glove, 0.05), { shine: 0.6 });
+      model.add(bone, bend(tube(0.07, 0.082, 0.07), (p) => p), item.accent ?? '#ffffff', { at: [0, 0, -0.095], turn: [90, 0, 0], shine: 0.2 });
+      model.add(bone, ring(0.08, 0.009), darker(glove, 0.3), { at: [0, 0, -0.068], shine: 0.4 });
     }
     return;
   }
-  buildHand(body, Bone.HandR, -1, look.skin);
-  buildHand(body, Bone.HandL, 1, look.skin);
+  const taped = extras.includes('wraps') ? '#f4efe6' : null;
+  buildHand(body, Bone.HandR, -1, skin, taped);
+  buildHand(body, Bone.HandL, 1, skin, taped);
 }
 
-function buildLegs({ look, model, legs, half, shape }: Body): void {
-  const thigh: [number, number] = [Bone.LegL, Bone.LegR];
-  const shin: [number, number] = [Bone.ShinL, Bone.ShinR];
-  const { pants } = look;
-  const shoes = look.shoes ?? '#333344';
+/**
+ * A closed hand around a handle that points up, with the arm coming from behind: a palm, four
+ * bent fingers and a thumb over them. `tape` goes around the knuckles.
+ */
+function buildHand({ model }: Body, bone: number, side: 1 | -1, skin: ColorRepresentation, tape: ColorRepresentation | null): void {
+  const s = side;
+  const light = lighter(skin, 0.05);
+  model.add(bone, sweep([[0, 0, -0.08], [s * 0.003, 0.0, -0.045], [s * 0.01, 0.002, -0.005], [s * 0.012, 0.0, 0.04]], [0.034, 0.047, 0.062, 0.052], 0.88), skin, { shine: SKIN, shade: 0.16 });
+  model.add(bone, ball(0.042), skin, { at: [s * -0.012, 0.012, 0.034], size: [0.9, 1.05, 0.9], shine: SKIN, line: 0 });
+  const sizes = [0.0205, 0.0215, 0.0205, 0.018];
+  sizes.forEach((r, i) => {
+    const y = 0.052 - i * 0.0355;
+    const long = [0.96, 1, 0.97, 0.88][i];
+    const path: Triple[] = [[s * 0.052, y, 0.004], [s * 0.05, y, 0.05 * long], [s * 0.018, y * 0.97, 0.086 * long], [s * -0.026, y * 0.95, 0.078 * long], [s * -0.05, y * 0.93, 0.042], [s * -0.038, y * 0.92, 0.012]];
+    model.add(bone, sweep(path, [r * 0.92, r * 1.08, r * 1.06, r, r * 0.96, r * 0.8]), light, { shine: SKIN, shade: 0.34, line: 0.4 });
+    if (tape) model.add(bone, sweep([[s * 0.054, y, 0.012], [s * 0.052, y, 0.05 * long]], [r * 1.16, r * 1.2]), tape, { shine: CLOTH, shade: 0.2, line: 0.3 });
+  });
+  model.add(bone, sweep([[s * -0.012, 0.046, -0.044], [s * -0.044, 0.062, -0.006], [s * -0.058, 0.054, 0.036], [s * -0.046, 0.032, 0.078]], [0.022, 0.0265, 0.0235, 0.018]), light, { shine: SKIN, shade: 0.28, line: 0.5 });
+}
+
+// ------------------------------------------------------------ pants and shoes
+
+function buildPants(body: Body, { torso, legs: forms, up }: Forms): void {
+  const { look, model, legs, hip, hips, half, shape } = body;
+  const { pants, skin, extras = [] } = look;
+  const { color } = pants;
   const part = legs / 2;
-  const strong = shape.thighs ?? 0.72 + half * 1.28;
+  const knee = hip[1] - part;
+  const wide = shape.thighs ?? 1;
+  const boots = extras.includes('boots');
   const long = pants.style === 'long' || pants.style === 'cargo';
+  const hem = hemOf(body);
+  const shadow = under(hem, 0.09, 0.8);
+  const seam = darker(color, 0.34);
+  const pale = lighter(color, 0.24);
 
-  // Hips with a belt line.
-  model.add(Bone.Hips, turned([[-0.115, half * 0.3], [-0.09, half * 0.68], [-0.05, half * 0.87], [-0.01, half * 0.82], [0.02, half * 0.6]]), pants.color, { size: [1, 1, TORSO_DEPTH], shine: CLOTH });
-  if (pants.style !== 'skirt') {
-    model.add(Bone.Hips, turned([[-0.062, half * 0.89], [-0.052, half * 0.915], [-0.03, half * 0.915], [-0.02, half * 0.88]]), darker(pants.color, 0.34), { size: [1, 1, TORSO_DEPTH + 0.01], shine: LEATHER });
-    if (long && !look.extras?.includes('belt')) model.add(Bone.Hips, block(0.055, 0.045, 0.02, 0.01), '#ffd86b', { at: [0, -0.042, half * 0.915 * TORSO_DEPTH + 0.004], shine: METAL, line: 0.5 });
-  }
+  // The top part around the hips.
+  wear(model, torso, { color, from: up(-0.34), to: min(hips + 0.02, hem + 0.05), out: 0.013, thick: 0.03, fade: 0.1, dark: shadow, shine: CLOTH });
+  model.add(Bone.Hips, lump(half * 1.15, 0.09, half * 1.0, 2.4), color, { at: [0, hip[1] - hips - 0.012, 0], shine: CLOTH, shade: 0.4, line: 0 });
 
-  const leg = long ? pants.color : look.skin;
-  const cloth = long ? CLOTH : SKIN;
-  const boots = look.extras?.includes('boots') ?? false;
-  const loose = long ? 1.13 : 1;
-  const cut = (shape: BufferGeometry, seed: number) => (long ? wrinkled(shape, -part, part * 0.3, 0.045, seed) : shape);
-  model.pair(thigh, () => cut(limb(0.092 * strong * loose, 0.084 * strong * loose, part, long ? 0.004 : 0.012), 1), leg, { shine: cloth, shade: 0.1 });
-  model.pair(shin, () => cut(limb(0.083 * strong * loose, (long && !boots ? 0.086 : 0.062) * strong, part * 0.72, long ? 0 : 0.012), 3), leg, { shine: cloth, shade: 0.12 });
-  if (long) {
-    if (!boots) model.pair(shin, () => wrinkled(turned([[-0.036, 0.094 * strong], [-0.026, 0.115 * strong], [0.012, 0.112 * strong], [0.05, 0.09 * strong]]), -0.03, 0.05, 0.035, 2), darker(pants.color, 0.06), { at: [0, -part * 0.5, 0.004], shine: CLOTH });
-    // Seams down the sides and pockets.
-    model.pair(thigh, () => pill(0.0055, part * 0.9), darker(pants.color, 0.26), { at: [-0.1 * strong, -part * 0.45, 0], shine: 0, line: 0 });
-    model.pair([Bone.Hips, Bone.Hips], () => sweep([[half * 0.36, -0.03, half * 0.62], [half * 0.52, -0.075, half * 0.6], [half * 0.8, -0.085, half * 0.36]], [0.004, 0.0065, 0.004]), darker(pants.color, 0.3), { shine: 0, line: 0 });
-    if (pants.style === 'cargo') {
-      model.pair(thigh, () => block(0.034, 0.115, 0.12, 0.014), darker(pants.color, 0.05), { at: [-0.107 * strong, -part * 0.72, 0.006], shine: CLOTH });
-      model.pair(thigh, () => block(0.04, 0.036, 0.13, 0.012), darker(pants.color, 0.13), { at: [-0.109 * strong, -part * 0.46, 0.006], shine: CLOTH });
-      model.pair(thigh, () => ball(0.0095), '#d8d8dc', { at: [-0.13 * strong, -part * 0.5, 0.006], shine: METAL, line: 0 });
-    }
-  } else {
-    model.pair(shin, () => tube(0.068 * strong, 0.07 * strong, 0.075), '#ffffff', { at: [0, -part * 0.66, 0], shine: CLOTH });
-    if (pants.style === 'shorts') {
-      model.pair(thigh, () => wrinkled(turned([[-part * 0.98, 0.132 * strong], [-part * 0.5, 0.123 * strong], [-0.01, 0.106 * strong], [0.03, 0.08 * strong], [0.045, 0.01]]), -part, 0.02, 0.028, 2), pants.color, { shine: CLOTH });
-      model.pair(thigh, () => ring(0.127 * strong, 0.01), pants.stripes ?? darker(pants.color, 0.14), { at: [0, -part * 0.96, 0], turn: [90, 0, 0], shine: CLOTH });
-      if (pants.stripes) {
-        for (let i = 0; i < 9; i++) {
-          const around = (i / 9) * Math.PI * 2;
-          const [x, z] = [Math.sin(around) * strong, Math.cos(around) * strong];
-          model.pair(thigh, () => sweep([[x * 0.108, -0.012, z * 0.108], [x * 0.125, -part * 0.5, z * 0.125], [x * 0.134, -part * 0.94, z * 0.134]], [0.0038, 0.0038, 0.0038]), pants.stripes as string, { shine: 0, line: 0, shade: 0 });
-        }
-      }
-      model.pair(thigh, () => tube(0.123 * strong, 0.123 * strong, 0.004), darker(pants.color, 0.45), { at: [0, -part * 0.95, 0], shine: 0, line: 0 });
+  // A belt with loops and a buckle.
+  if (!extras.includes('belt') && !look.shirt.baggy && pants.style !== 'skirt') {
+    const y = hips - 0.047;
+    const leather = long ? darker(mix(color, '#4a2f1c', 0.6), 0.3) : darker(color, 0.2);
+    wear(model, torso, { color: leather, from: y - 0.015, to: y + 0.015, out: 0.023, thick: 0.012, fade: 0.05, shine: LEATHER, line: 0.7 });
+    if (long) {
+      for (const a of [0.62, -0.62, 1.7, -1.7, 2.7, -2.7]) trace(model, torso, [[a, y + 0.023], [a, y - 0.023]], { color, wide: 0.0085, thick: 0.005, out: 0.026, line: 0.4 });
+      piece(model, spotOn(torso, 0, y), outline.box(0.062, 0.05, 5), { color: '#cfd6e2', out: 0.027, thick: 0.01, shine: METAL, line: 0.8, bind: torso.bind });
+      piece(model, spotOn(torso, 0, y), outline.box(0.036, 0.026, 5), { color: leather, out: 0.034, thick: 0.007, shine: LEATHER, line: 0, bind: torso.bind });
+      trace(model, torso, [[0, y, 0.043], [0.17, y, 0.04]], { color: '#e8edf5', wide: 0.004, thick: 0.004, shine: METAL });
+      trace(model, torso, [[0.24, y], [0.6, y - 0.002]], { color: lighter(leather, 0.1), wide: 0.0115, thick: 0.004, out: 0.027, shine: LEATHER });
     } else {
-      // A skirt with folds.
-      const folds = bend(turned([[-legs * 0.56, half * 1.42], [-legs * 0.3, half * 1.18], [-0.01, half * 0.9], [0.03, half * 0.84]]), (p) => {
-        const around = Math.atan2(p.x, p.z);
-        const low = Math.max(0, -p.y / (legs * 0.56));
-        const wave = 1 + Math.cos(around * 9) * 0.075 * low;
-        p.x *= wave;
-        p.z *= wave * 0.84;
-      });
-      model.add(Bone.Hips, folds, pants.color, { shine: CLOTH });
+      // A cord to tie them.
+      for (const s of SIDES) trace(model, torso, [[s * 0.02, y, 0.03], [s * 0.14, y - 0.022, 0.034], [s * 0.1, y - 0.055, 0.026]], { color: '#f3f0ea', wide: 0.006, thick: 0.005, line: 0.4 });
     }
   }
+  if (pants.style === 'skirt') {
+    wear(model, torso, { color, from: up(-0.36) - legs * 0.2, to: hips + 0.01, out: (a, t) => 0.016 + (1 - t) * (0.07 + half * 0.4) + cos(a * 9) * 0.012 * (1 - t), thick: 0.02, fade: 0.24, fine: 1.8 });
+  } else if (close()) {
+    // The fly and the pockets.
+    trace(model, torso, [[0, hips - 0.07], [0.03, hips - 0.12]], { color: seam, wide: 0.003, thick: 0.002, out: 0.0145 });
+  }
 
-  const ground = -part - 0.022;
-  const feet = shape.feet ?? 1;
-  /** Bigger feet grow from the middle of the sole. */
-  const foot = (part: () => BufferGeometry, tint: ColorRepresentation, place: Placement) => {
-    const [x, y, z] = place.at ?? [0, 0, 0];
-    const size = place.size ?? 1;
-    model.pair(shin, part, tint, { ...place, at: [x * feet, ground + (y - ground) * feet, z * feet], size: typeof size === 'number' ? size * feet : [size[0] * feet, size[1] * feet, size[2] * feet] });
-  };
-  if (look.extras?.includes('barefoot')) {
-    foot(() => bend(ball(0.092), (p) => p.set(p.x * 0.96, Math.max(-0.045, p.y * 0.62), p.z * (p.z > 0 ? 1.7 : 1.05))), look.skin, { at: [0, ground + 0.052, 0.012], shine: SKIN, shade: 0.24 });
-    for (let i = 0; i < 5; i++) {
-      const size = i ? 0.0225 - i * 0.0018 : 0.031;
-      foot(() => ball(size), look.skin, { at: [-0.055 + i * 0.027, ground + 0.028, 0.168 - i * i * 0.0035], shine: SKIN });
+  for (const s of SIDES) {
+    const form = forms[s];
+    const ankle = boots ? 0.15 : 0.1;
+    const outer = (s * PI) / 2;
+    if (!long) wear(model, form, { color: skin, from: 0.075, to: hip[1], out: 0, thick: 0, shine: SKIN, fade: 0.05, dark: under(hip[1] - part * 0.7, part * 0.5, 0.9), creases: [{ a: 0, y: knee + 0.016, long: 0.06, deep: 0.5 }] });
+
+    if (long) {
+      // Folds behind and in front of the knee, and where the cloth is too long.
+      const creases: Crease[] = [
+        { a: 0.3 * s, y: knee + 0.028, long: 0.1, turn: 12 * s },
+        { a: -0.35 * s, y: knee - 0.018, long: 0.1, turn: -14 * s },
+        { a: s * 2.3, y: knee + 0.008, long: 0.1, turn: 10, deep: 0.9 },
+        { a: -0.2, y: hip[1] - 0.02, long: 0.1, turn: s * 34, deep: 0.9 },
+        { a: 0.5 * s, y: ankle + 0.045, long: 0.1, turn: -12, deep: 1.1 },
+        { a: -0.8 * s, y: ankle + 0.03, long: 0.09, turn: 16, deep: 1.1 },
+      ];
+      const loose = (_a: number, t: number): number => 0.013 + (boots ? 0.002 : 0.014 * (1 - t) + 0.01 * exp(-(((t - 0.13) / 0.1) ** 2)));
+      wear(model, form, { color, from: ankle, to: hip[1] + 0.074, out: loose, thick: 0.026, creases, fade: 0.16, dark: shadow, shine: CLOTH, fine: 1.3 });
+      if (!boots) {
+        // Rolled up once, so the paler inside shows.
+        wear(model, form, { color: pale, from: ankle - 0.006, to: ankle + 0.03, out: 0.036, thick: 0.014, fade: 0.05, line: 0.8 });
+        stitch(model, form, [-PI, ankle + 0.022], [PI, ankle + 0.022], 16, seam, 0.0365);
+      }
+      trace(model, form, [[outer, hip[1] + 0.02], [outer, knee], [outer, ankle + 0.03]].map(([a, y], i): [number, number, number] => [a, y, [0.0145, 0.0215, 0.029][i] - (boots ? [0, 0.006, 0.012][i] : 0)]), { color: pants.stripes ?? seam, wide: pants.stripes ? 0.016 : 0.0032, thick: 0.002, bind: form.bind });
+      trace(model, torso, [[s * 0.42, hips - 0.062], [s * 0.62, hips - 0.105], [s * 1.25, hips - 0.12]], { color: seam, wide: 0.0036, thick: 0.002, out: 0.0145 });
+      if (close()) trace(model, torso, [[s * 0.38, hips - 0.066], [s * 0.6, hips - 0.114], [s * 1.25, hips - 0.129]], { color: pale, wide: 0.0018, thick: 0.0012, out: 0.0145 });
+      if (pants.style === 'cargo') {
+        const y = knee + part * 0.34;
+        piece(model, spotOn(form, outer, y), outline.box(0.1 * wide, 0.1, 5), { color: lighter(color, 0.04), out: 0.016, thick: 0.02, bind: form.bind });
+        piece(model, spotOn(form, outer, y + 0.036), outline.box(0.112 * wide, 0.036, 5), { color: darker(color, 0.12), out: 0.032, thick: 0.012, bind: form.bind });
+        piece(model, spotOn(form, outer, y + 0.03), outline.box(0.014, 0.014, 2), { color: '#d5d8df', out: 0.043, thick: 0.006, shine: METAL, line: 0, fine: 0.5, bind: form.bind });
+      }
+    } else if (pants.style === 'shorts') {
+      const end = knee + part * 0.02;
+      const swing = (_a: number, t: number): number => 0.014 + 0.026 * (1 - t) ** 1.2;
+      wear(model, form, { color, from: (a) => end + s * sin(a) * 0.008, to: hip[1] + 0.074, out: swing, thick: 0.038, fade: 0.2, dark: shadow, creases: [{ a: 0.4 * s, y: end + 0.05, long: 0.1, turn: 76, deep: 0.9 }, { a: -0.5 * s, y: hip[1] - 0.02, long: 0.1, turn: s * 30, deep: 0.9 }, { a: 2.6 * s, y: end + 0.05, long: 0.1, turn: 96, deep: 0.9 }], shine: CLOTH, fine: 1.2 });
+      const edge = (t: number) => (a: number): number => end + s * sin(a) * 0.008 + t;
+      wear(model, form, { color: pants.stripes ? darker(color, 0.1) : darker(color, 0.14), from: edge(-0.002), to: edge(0.02), out: 0.043, thick: 0.01, fade: 0, line: 0.6 });
+      if (pants.stripes) {
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * PI * 2 + 0.2;
+          trace(model, form, [[a, end + 0.02, 0.0405], [a, (end + hip[1]) / 2, 0.028], [a, hip[1] + 0.02, 0.0155]], { color: pants.stripes, wide: 0.0028, thick: 0.0018 });
+        }
+      } else {
+        // A slanted pocket, and a split at the side.
+        trace(model, torso, [[s * 0.5, hips - 0.064], [s * 1.2, hips - 0.118]], { color: seam, wide: 0.0042, thick: 0.002, out: 0.0145 });
+        trace(model, form, [[outer, end + 0.05, 0.034], [outer, end + 0.004, 0.044]], { color: pale, wide: 0.006, thick: 0.002 });
+      }
     }
-    return;
-  }
 
-  if (look.extras?.includes('boots')) {
-    // Thick soles, a round toe and a high shaft with laces.
-    const under = '#20202a';
-    foot(() => bend(ball(0.108), (p) => p.set(p.x * 0.98, Math.max(-0.05, p.y * 0.92), p.z * (p.z > 0 ? 1.56 : 1.05))), shoes, { at: [0, ground + 0.088, 0.02], shine: LEATHER, shade: 0.24 });
-    foot(() => bend(tube(0.112, 0.112, 0.056, 20), (p) => p.set(p.x, p.y, p.z * (p.z > 0 ? 1.6 : 1.1))), under, { at: [0, ground + 0.028, 0.018], shine: 0.2 });
-    for (const z of [-0.07, 0, 0.07, 0.13]) foot(() => block(0.24, 0.022, 0.028, 0.006), darker(under, 0.3), { at: [0, ground + 0.012, z], shine: 0.1, line: 0 });
-    foot(() => turned([[0, 0.086], [0.05, 0.09], [0.07, 0.096], [0.08, 0.103], [0.094, 0.099]]), shoes, { at: [0, ground + 0.1, -0.006], shine: LEATHER, shade: 0.12 });
-    foot(() => ring(0.103, 0.014), lighter(shoes, 0.16), { at: [0, ground + 0.19, -0.006], turn: [90, 0, 0], shine: 0.2 });
-    for (const i of [0, 1, 2]) foot(() => pill(0.01, 0.058), '#f3efe4', { at: [0, ground + 0.178 - i * 0.022, 0.088 + i * 0.016], turn: [0, 0, i % 2 ? 80 : 100], shine: 0.1, shade: 0, line: 0 });
-    return;
-  }
-
-  // Sneakers: sole, toe cap, tongue and laces.
-  const sole = lighter(shoes, 0.82);
-  const upperShoe = () =>
-    bend(ball(0.1), (p) => {
-      const toe = Math.max(0, p.z) / 0.1;
-      p.set(p.x * (0.92 + toe * 0.12), Math.max(-0.05, p.y * (0.86 - toe * 0.24)), p.z * (p.z > 0 ? 1.62 : 1.02));
-    });
-  foot(upperShoe, shoes, { at: [0, ground + 0.073, 0.018], shine: LEATHER });
-  foot(() => bend(tube(0.1, 0.104, 0.042, 20), (p) => p.set(p.x * 1.03, p.y, p.z * (p.z > 0 ? 1.68 : 1.1))), sole, { at: [0, ground + 0.022, 0.018], shine: 0.25, shade: 0.3 });
-  foot(() => bend(ball(0.1), (p) => p.set(p.x * 1.1, Math.max(-0.02, p.y * 0.58), p.z * (p.z > 0 ? 0.88 : 0.2))), sole, { at: [0, ground + 0.046, 0.108], shine: 0.35 });
-  foot(() => tube(0.074, 0.084, 0.05), darker(shoes, 0.14), { at: [0, ground + 0.128, 0], shine: 0.2 });
-  for (const i of [0, 1, 2]) {
-    foot(() => pill(0.0095, 0.052), '#ffffff', { at: [0, ground + 0.142 - i * 0.017, 0.078 + i * 0.025], turn: [0, 0, 90], shine: 0.1, shade: 0, line: 0 });
+    if (!long && !extras.includes('barefoot')) {
+      // Socks with stripes.
+      const top = boots ? 0.235 : 0.17;
+      if (top < knee - 0.03) {
+        wear(model, form, { color: '#f5f2ec', from: 0.07, to: top, out: 0.007, thick: 0.007, fade: 0.1, shine: CLOTH, creases: [{ a: 0.2, y: 0.12, long: 0.08, turn: 8, deep: 0.7 }] });
+        wear(model, form, { color: '#ffffff', from: top - 0.022, to: top + 0.004, out: 0.0115, thick: 0.009, knit: 12, fade: 0, line: 0.7 });
+        const tint = look.shirt.accent && !look.shirt.print ? look.shirt.accent : look.shirt.color;
+        wear(model, form, { color: tint, from: top - 0.042, to: top - 0.032, out: 0.0095, thick: 0.003, fade: 0, line: 0 });
+      }
+    }
   }
 }
 
-function buildExtras(body: Body): void {
-  const { look, model, half, chest, shape, origins } = body;
+/** What a foot looks like from the side: how high it is from the heel (0) to the toes (1). */
+interface Last {
+  from?: number;
+  to?: number;
+  /** How far it is off the foot. */
+  grow?: number;
+  base: number;
+  high: (t: number) => number;
+  power?: number;
+}
+
+function buildShoes(body: Body, { legs }: Forms): void {
+  const { look, model, hip, shape } = body;
+  const extras = look.extras ?? [];
+  const size = 0.96 * (shape.feet ?? 1);
+  const color = look.shoes ?? '#33333f';
+  const [heel, toe] = [-0.074, 0.158];
+
+  for (const s of SIDES) {
+    const bind: Bind = only(s > 0 ? Bone.ShinL : Bone.ShinR);
+    /** A spot on the foot: `t` from heel to toe, `a` around it (0 is outside, a quarter turn is the top). */
+    const spot = ({ grow = 0, base, high, power = 2.7 }: Last, t: number, a: number, out = 0): Vector3 => {
+      const end = max(0, 1 - abs(2 * t - 1) ** (t < 0.5 ? 2.6 : 2.9)) ** (1 / 2.5);
+      const wide = 0.066 * (0.84 + 0.26 * ease(0.2, 0.74, t) - 0.05 * ease(0.8, 1, t)) * end;
+      const [u, v] = [cos(a), sin(a)];
+      const far = (abs(u) ** power + abs(v) ** power) ** (-1 / power);
+      const tall = high(t) * (0.35 + 0.65 * end);
+      const spring = ease(0.62, 1, t) ** 1.6 * 0.016;
+      const y = v > 0 ? v * far * (tall + grow + out) : v * far * min(0.004, base);
+      return new Vector3(
+        hip[0] * s + size * (s * 0.003 + s * u * far * (wide + (end > 0.02 ? grow + out : 0)) - s * 0.012 * ease(0.4, 1, t)),
+        size * (base + spring + y),
+        size * (heel + (toe - heel) * t + (t - 0.5) * 2 * (grow + out)),
+      );
+    };
+    const put = (last: Last, tint: ColorRepresentation, shine = LEATHER, line = 1, shade = 0.22): void => {
+      const { from = 0, to = 1 } = last;
+      const [columns, rows] = [steps(20, 10), steps(16 * (to - from) + 3, 4)];
+      const shape = sheet(rows, columns, (u, v) => {
+        // More slices at both ends, where it is round.
+        const k = u * u * (3 - 2 * u) * 0.6 + u * 0.4;
+        return spot(last, from + (to - from) * k, v * PI * 2);
+      });
+      const base = new Color(tint);
+      const tall = size * (last.base + last.high(0.3));
+      paint(shape, (p) => tone(base, 0.05 - shade * (1 - ease(0, tall, p.y)) + 0.08 * ease(0.8 * tall, tall, p.y)));
+      const normal = shape.getAttribute('normal');
+      const position = shape.getAttribute('position');
+      let sum = 0;
+      for (let i = 0; i < normal.count; i++) sum += (position.getX(i) - hip[0] * s) * normal.getX(i) + (position.getY(i) - 0.05) * normal.getY(i);
+      if (sum < 0) turnOver(shape);
+      model.add(0, shape, null, { bind, shine, line });
+    };
+    /** A band that lies over the shoe. */
+    const over = (last: Last, points: [t: number, a: number][], wide: number, tint: ColorRepresentation, flat = 0.5, out = 0.002, line = 0.4) =>
+      model.add(0, sweep(points.map(([t, a]) => spot(last, t, a, out).toArray() as Triple), points.map(() => wide), flat), tint, { bind, shine: 0.12, shade: 0.1, line });
+
+    if (extras.includes('barefoot')) {
+      const foot: Last = { base: 0.004, high: (t) => 0.092 - 0.052 * ease(0.22, 0.72, t) - 0.008 * ease(0.8, 1, t), grow: 0.004, power: 2.2, to: 0.97 };
+      put(foot, look.skin, SKIN);
+      for (let i = 0; i < 5; i++) {
+        const r = [0.023, 0.0175, 0.0165, 0.0155, 0.014][i];
+        const x = hip[0] * s - s * size * (0.046 - [0, 0.036, 0.062, 0.086, 0.106][i]);
+        model.add(0, ball(r * size), lighter(look.skin, 0.04), { at: [x, size * (r + 0.006), size * (0.158 - [0, 0.002, 0.01, 0.022, 0.036][i])], size: [1, 0.95, 1.3], bind, shine: SKIN, line: 0.5 });
+      }
+      continue;
+    }
+
+    const boots = extras.includes('boots');
+    const sole = boots ? '#2a2733' : lighter(color, 0.88);
+    const thick = boots ? 0.036 : 0.03;
+    const upper: Last = { base: thick * 0.8, high: (t) => 0.096 - 0.042 * ease(0.3, 0.72, t) - 0.006 * ease(0.75, 1, t) };
+    put({ base: 0, high: () => thick, grow: 0.011, power: 5 }, sole, 0.1);
+    put({ base: thick * 0.42, high: () => thick * 0.22, grow: 0.0145, power: 5 }, boots ? darker(sole, 0.3) : color, 0.1, 0);
+    if (boots) for (const t of [0.12, 0.28, 0.62, 0.78, 0.92]) for (const a of [0.02, PI - 0.02]) {
+      const p = spot({ base: 0, high: () => thick, grow: 0.012, power: 5 }, t, a);
+      model.add(0, block(0.012, 0.018, 0.018, 0.004), darker(sole, 0.35), { at: [p.x, 0.011, p.z], bind, line: 0 });
+    }
+    put(upper, color);
+    // A cap over the toes, a patch on the heel, and seams along them.
+    put({ ...upper, from: 0.74, grow: 0.0045 }, boots ? lighter(color, 0.16) : sole, 0.4, 0.4);
+    put({ ...upper, to: 0.2, grow: 0.004 }, darker(color, 0.2), LEATHER, 0.3);
+    over(upper, [[0.735, 0.1], [0.715, 0.8], [0.7, PI / 2], [0.715, PI - 0.8], [0.735, PI - 0.1]], 0.0055, darker(color, 0.3), 0.6, 0.004);
+    // The tongue and the laces.
+    const [tx, ty, tz] = spot(upper, 0.37, PI / 2, 0).toArray();
+    model.add(0, lump(0.062 * size, 0.068 * size, 0.026 * size, 2.8), boots ? color : lighter(color, 0.1), { at: [tx, ty + 0.016 * size, tz - 0.004], turn: [-26, 0, 0], bind, shine: CLOTH });
+    const lace = boots ? '#f4efe4' : '#ffffff';
+    for (const [i, t] of [0.43, 0.51, 0.59, 0.66].entries()) over(upper, [[t + (i % 2 ? 0.012 : -0.012), 0.92], [t, PI / 2], [t + (i % 2 ? -0.012 : 0.012), PI - 0.92]], 0.0074, lace, 0.6, 0.004);
+    if (close() && !boots) for (const side of SIDES) over(upper, [[0.42, PI / 2], [0.47, PI / 2 + side * 0.3], [0.44, PI / 2 + side * 0.62], [0.4, PI / 2 + side * 0.3], [0.42, PI / 2]], 0.0052, lace, 0.8, 0.011);
+    // Two slanted stripes on both sides.
+    for (const flank of [0, 1]) for (const t of [0.34, 0.46]) {
+      const a = (x: number): number => (flank ? PI - x : x);
+      over(upper, [[t + 0.07, a(0.12)], [t + 0.03, a(0.45)], [t - 0.02, a(0.95)]], 0.0085, boots ? darker(color, 0.25) : mix(color, look.shirt.color, 0.75), 0.35, 0.001, 0);
+    }
+    const leg = legs[s];
+    if (boots) {
+      // The shaft, folded over at the top, with a strap and a buckle.
+      const top = 0.215;
+      wear(model, leg, { color, from: 0.09 * size, to: top, out: (_a, t) => 0.021 + 0.008 * t, thick: 0.02, fade: 0.15, shine: LEATHER, bind: leg.bind, creases: [{ a: 0.6, y: 0.135, long: 0.09, turn: 8 }, { a: -0.6, y: 0.15, long: 0.09, turn: -8 }] });
+      wear(model, leg, { color: lighter(color, 0.24), from: top - 0.034, to: top + 0.004, out: 0.036, thick: 0.02, fade: 0.05, shine: 0.1 });
+      wear(model, leg, { color: '#2a2733', from: 0.142, to: 0.164, out: 0.034, thick: 0.012, fade: 0, shine: LEATHER, line: 0.7 });
+      piece(model, spotOn(leg, s * 0.75, 0.153), outline.box(0.034, 0.032, 5), { color: GOLD, out: 0.036, thick: 0.009, shine: METAL, bind: leg.bind });
+    } else {
+      // The padded edge around the ankle.
+      wear(model, leg, { color: darker(color, 0.12), from: 0.088 * size, to: 0.128 * size, out: (_a, t) => 0.02 + 0.004 * sin(t * PI), thick: 0.022, fade: 0, shine: 0.1, bind });
+      trace(model, leg, [[PI, 0.09 * size, 0.026], [PI, 0.112 * size, 0.034], [PI, 0.142 * size, 0.026]], { color: sole, wide: 0.012, thick: 0.004, bind, line: 0.4 });
+    }
+  }
+}
+
+// ----------------------------------------------------------------- extras
+
+function buildExtras(body: Body, { torso, up }: Forms): void {
+  const { look, model, half, chest, shape, origins, hips } = body;
   const extras = look.extras ?? [];
   const color = look.extrasColor ?? '#e2553d';
-  const back = -half * 1.02 * TORSO_DEPTH;
-  const C = Bone.Chest;
+  const C = only(Bone.Chest);
+  /** A spot on the upper body. */
+  const p = (a: number, t: number, out = 0): Triple => torso.at(a, up(t), out).toArray() as Triple;
+  const loose = look.shirt.style === 'hoodie' || look.shirt.style === 'sweater' || look.shirt.style === 'jacket' ? 0.03 : 0.018;
+
   if (shape.spring) {
     // From the collar to the chin, one long. The character stretches it.
     const turns = 5;
     const path: Triple[] = [];
     for (let i = 0; i <= turns * 10; i++) {
       const t = i / (turns * 10);
-      const around = t * turns * Math.PI * 2;
-      const wide = 0.078 * (0.9 + 0.1 * Math.cos(t * Math.PI * 2));
-      path.push([Math.sin(around) * wide, t, Math.cos(around) * wide]);
+      const around = t * turns * PI * 2;
+      const wide = 0.066 * (0.9 + 0.1 * cos(t * PI * 2));
+      path.push([sin(around) * wide, t, cos(around) * wide]);
     }
     // It is squashed to its real length later, so the wire is made taller here.
     const tall = 1 / shape.spring;
-    const coil = bend(sweep(path.map(([x, y, z]): Triple => [x, y / tall, z]), path.map(() => 0.0165)), (p) => p.setY(p.y * tall));
-    model.add(Bone.Spring, coil, '#c9d1de', { shine: 1, shade: 0 });
-    model.add(C, tube(0.1, 0.112, 0.03), '#8d97a8', { at: [0, origins[Bone.Spring].y - origins[C].y, origins[Bone.Spring].z], shine: 1 });
-    model.add(Bone.Head, tube(0.105, 0.09, 0.03), '#8d97a8', { at: [0, 0.0, 0], shine: 1 });
+    const coil = bend(sweep(path.map(([x, y, z]): Triple => [x, y / tall, z]), path.map(() => 0.0145)), (q) => q.setY(q.y * tall));
+    model.add(Bone.Spring, coil, '#ccd4e2', { shine: 1, shade: 0 });
+    // A plate with bolts, where the head belongs.
+    const y = origins[Bone.Spring].y - origins[Bone.Chest].y;
+    model.add(Bone.Chest, tube(0.082, 0.096, 0.03), '#98a3b8', { at: [0, y, origins[Bone.Spring].z], shine: METAL });
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * PI * 2 + 0.3;
+      model.add(Bone.Chest, ball(0.0115), '#e6ebf4', { at: [sin(a) * 0.088, y + 0.008, origins[Bone.Spring].z + cos(a) * 0.088], shine: METAL, line: 0.4 });
+    }
+    model.add(Bone.Head, tube(0.092, 0.078, 0.03), '#98a3b8', { at: [0, 0.0, 0], shine: METAL });
   }
+
   if (extras.includes('backpack')) {
-    model.add(C, block(half * 1.5, chest * 0.95, 0.19, 0.075), color, { at: [0, chest * 0.55, back - 0.075], shine: 0.14 });
-    model.add(C, block(half * 1.06, chest * 0.4, 0.08, 0.035), darker(color, 0.14), { at: [0, chest * 0.33, back - 0.175], shine: 0.14 });
-    model.add(C, block(half * 0.9, 0.018, 0.02, 0.008), '#ffe9b0', { at: [0, chest * 0.46, back - 0.216], shine: METAL });
-    model.add(C, sweep([[-0.05, chest * 1.0, back - 0.07], [-0.04, chest * 1.14, back - 0.07], [0.04, chest * 1.14, back - 0.07], [0.05, chest * 1.0, back - 0.07]], [0.014, 0.016, 0.016, 0.014]), darker(color, 0.25), { shine: 0.2 });
-    for (const side of [-1, 1]) {
-      model.add(C, sweep([[side * half * 0.6, chest * 0.98, back * 0.7], [side * half * 0.62, chest * 1.0, 0.02], [side * half * 0.64, chest * 0.8, -back + 0.004], [side * half * 0.72, chest * 0.45, -back * 0.86], [side * half * 0.96, chest * 0.22, -back * 0.1]], [0.03, 0.034, 0.034, 0.03, 0.026], 0.5), darker(color, 0.2), { shine: 0.14 });
+    const [, by, bz] = p(PI, 0.52, 0);
+    const z = bz - loose - 0.066;
+    const trim = darker(color, 0.3);
+    model.add(0, bend(lump(half * 1.75, chest * 1.05, 0.17, 2.9), (q) => q.setX(q.x * (1 - max(0, q.y / chest) * 0.3))), color, { at: [0, by, z], bind: C, shine: 0.1, shade: 0.3 });
+    model.add(0, lump(half * 1.3, chest * 0.44, 0.09, 2.9), lighter(color, 0.06), { at: [0, by - chest * 0.2, z - 0.078], bind: C, shine: 0.1, shade: 0.3 });
+    model.add(0, sweep([[-half * 0.56, by - chest * 0.06, z - 0.115], [0, by - chest * 0.03, z - 0.126], [half * 0.56, by - chest * 0.06, z - 0.115]], [0.006, 0.006, 0.006]), '#fff0c0', { bind: C, shine: METAL, line: 0 });
+    model.add(0, sweep([[-half * 0.72, by - chest * 0.1, z - 0.06], [-half * 0.62, by + chest * 0.36, z - 0.074], [0, by + chest * 0.47, z - 0.08], [half * 0.62, by + chest * 0.36, z - 0.074], [half * 0.72, by - chest * 0.1, z - 0.06]], [0.006, 0.006, 0.006, 0.006, 0.006]), trim, { bind: C, shine: 0, line: 0 });
+    model.add(0, sweep([[-0.04, by + chest * 0.47, z], [-0.032, by + chest * 0.6, z], [0.032, by + chest * 0.6, z], [0.04, by + chest * 0.47, z]], [0.011, 0.013, 0.013, 0.011]), trim, { bind: C });
+    // A small charm that hangs from the zip.
+    model.add(0, ball(0.024), GOLD, { at: [half * 0.6, by - chest * 0.16, z - 0.132], bind: C, shine: METAL });
+    for (const s of SIDES) {
+      trace(model, torso, [[s * 2.5, up(0.9)], [s * 1.35, up(1.0)], [s * 0.78, up(0.86)], [s * 0.82, up(0.6)], [s * 1.2, up(0.32)], [s * 1.7, up(0.2)]], { color: darker(color, 0.16), wide: 0.023, thick: 0.009, out: loose + 0.004, line: 0.8, bind: C });
+      trace(model, torso, [[s * 0.8, up(0.56)], [s * 0.9, up(0.48)]], { color: '#2b2b36', wide: 0.027, thick: 0.012, out: loose + 0.006, shine: LEATHER, line: 0.5, bind: C });
     }
   }
-  if (extras.includes('cape')) {
-    // Hangs on its own bone, so it can fly behind while running.
-    const top = widthAt(shape, 0.8);
-    const cloth = bend(turned([[-chest * 1.42, half * 1.75 * (0.4 + top * 0.6)], [-chest * 0.9, half * 1.5 * (0.2 + top * 0.8)], [-chest * 0.35, half * 1.22 * top], [0, half * 0.8 * top], [0.03, half * 0.6 * top]], { from: Math.PI * 0.62, length: Math.PI * 0.76 }), (p) => {
-      const low = Math.max(0, -p.y / (chest * 1.42));
-      const around = Math.atan2(p.x, -p.z);
-      const wave = 1 + Math.cos(around * 10) * 0.06 * low;
-      p.set(p.x * wave, p.y, p.z * wave * 0.8);
-    });
-    const inside = cloth.clone();
-    const index = inside.getIndex();
-    if (index) for (let i = 0; i < index.count; i += 3) [index.array[i + 1], index.array[i + 2]] = [index.array[i + 2], index.array[i + 1]];
-    inside.computeVertexNormals();
-    model.add(Bone.Cape, cloth, color, { shine: 0.1, at: [0, 0, -back * 0.55] });
-    model.add(Bone.Cape, inside, darker(color, 0.35), { shine: 0, at: [0, 0, -back * 0.55 + 0.004] });
-    model.add(C, ring(0.125 * neckOf(body), 0.036), darker(color, 0.12), { at: [0, chest * 1.0, 0], turn: [82, 0, 0], shine: CLOTH });
-    model.add(C, ball(0.032), '#ffd23f', { at: [0, chest * 0.95, 0.13], size: [1, 1, 0.6], shine: METAL });
-  }
+
+  if (extras.includes('cape')) buildCape(body, color, p);
+
   if (extras.includes('scarf')) {
-    model.add(C, ring(0.13, 0.056), color, { at: [0, chest * 1.04, 0.012], turn: [84, 0, 0], size: [1.12, 1.06, 1], shine: CLOTH });
-    model.add(C, ring(0.135, 0.045), darker(color, 0.06), { at: [0, chest * 0.98, 0.016], turn: [96, 8, 0], size: [1.12, 1.06, 1], shine: CLOTH });
-    model.add(C, sweep([[0.08, chest * 0.98, -back * 0.9], [0.1, chest * 0.8, -back + 0.028], [0.105, chest * 0.55, -back + 0.03]], [0.04, 0.048, 0.05], 0.42), darker(color, 0.05), { shine: CLOTH });
-    // The long end flies behind.
-    model.add(Bone.Cape, sweep([[-0.05, 0.02, back * 0.9], [-0.06, -chest * 0.35, back * 1.25], [-0.05, -chest * 0.75, back * 1.2], [-0.07, -chest * 1.05, back * 1.35]], [0.036, 0.05, 0.056, 0.05], 0.36), darker(color, 0.05), { shine: CLOTH });
+    model.add(0, sweep([p(PI, 1.02, 0.03), p(-2, 1.0, 0.04), p(-1, 0.96, 0.045), p(0, 0.92, 0.05), p(1, 0.96, 0.045), p(2, 1.0, 0.04), p(PI, 1.02, 0.03)], [0.045, 0.047, 0.05, 0.052, 0.05, 0.047, 0.045]), color, { bind: C, shade: 0.3 });
+    model.add(0, sweep([p(PI, 1.14, 0.03), p(-2, 1.12, 0.04), p(-1, 1.08, 0.04), p(0.2, 1.06, 0.04), p(1, 1.08, 0.04), p(2, 1.12, 0.04), p(PI, 1.14, 0.03)], [0.04, 0.042, 0.044, 0.046, 0.044, 0.042, 0.04]), lighter(color, 0.08), { bind: C, shade: 0.3 });
+    model.add(0, sweep([p(0.5, 0.96, 0.05), p(0.56, 0.74, 0.04), p(0.5, 0.42, 0.04)], [0.03, 0.042, 0.046], 0.4), darker(color, 0.05), { bind: C });
+    model.add(Bone.Cape, sweep([[-0.05, 0.02, -half * 0.9], [-0.06, -chest * 0.35, -half * 1.2], [-0.05, -chest * 0.75, -half * 1.15], [-0.07, -chest * 1.05, -half * 1.3]], [0.03, 0.042, 0.048, 0.044], 0.36), darker(color, 0.05), { shine: CLOTH });
   }
+
   if (extras.includes('beads')) {
     const beads = look.extrasColor ?? '#1d1a24';
-    model.add(C, sweep([[0, chest * 1.02, back * 0.55], [0.12, chest * 1.02, -0.02], [0.1, chest * 0.88, -back * 0.84], [0, chest * 0.62, -back + 0.018], [-0.1, chest * 0.88, -back * 0.84], [-0.12, chest * 1.02, -0.02], [0, chest * 1.02, back * 0.55]], [0.016, 0.016, 0.016, 0.017, 0.016, 0.016, 0.016]), beads, { shine: 0.8 });
-    model.add(C, ball(0.026), beads, { at: [0, chest * 0.61, -back + 0.024], shine: 1 });
+    const at: [number, number][] = [];
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * PI * 2;
+      at.push([a - PI, 1.0 - 0.42 * max(0, cos(a - PI)) ** 1.6]);
+    }
+    for (const [a, t] of at) model.add(0, ball(0.0145), beads, { at: p(a, t, loose + 0.008), bind: C, shine: 0.8, line: 0.6 });
+    model.add(0, lump(0.05, 0.06, 0.022, 2.4), GOLD, { at: p(0, 0.5, loose + 0.012), bind: C, shine: METAL });
   }
+
   if (extras.includes('strap')) {
     // A bag on a wide strap across the chest.
     const strap = look.extrasColor ?? '#1f1f27';
-    model.add(C, sweep([[-half * 0.5, chest * 1.0, 0], [-half * 0.42, chest * 0.88, -back * 0.86], [0, chest * 0.56, -back * 1.02 + 0.012], [half * 0.62, chest * 0.24, -back * 0.86], [half * 1.02, chest * 0.08, 0], [half * 0.55, chest * 0.32, back * 0.95], [-half * 0.2, chest * 0.8, back * 1.02], [-half * 0.5, chest * 1.0, 0]], [0.032, 0.034, 0.034, 0.034, 0.032, 0.034, 0.034, 0.032], 0.42), strap, { shine: 0.12 });
-    model.add(C, block(0.09, 0.2, 0.24, 0.05), strap, { at: [half * 1.06, chest * 0.0, -0.02], turn: [0, 0, 6], shine: 0.16 });
-    model.add(C, block(0.03, 0.09, 0.18, 0.02), lighter(strap, 0.1), { at: [half * 1.06 + 0.045, chest * -0.06, -0.02], turn: [0, 0, 6], shine: 0.16 });
+    trace(model, torso, [[-1.3, up(1.0)], [-0.7, up(0.86)], [0, up(0.52)], [0.8, up(0.2)], [1.6, up(0.06)]], { color: strap, wide: 0.02, thick: 0.007, out: loose + 0.004, line: 0.8, bind: C });
+    trace(model, torso, [[-1.3, up(1.0)], [-2.2, up(0.84)], [-PI, up(0.5)], [-PI - 0.8, up(0.2)], [-PI - 1.5, up(0.06)]], { color: strap, wide: 0.02, thick: 0.007, out: loose + 0.004, line: 0.8, bind: C });
+    piece(model, spotOn(torso, -0.36, up(0.7), 40), outline.box(0.05, 0.034, 5), { color: '#cfd6e2', out: loose + 0.01, thick: 0.01, shine: METAL, bind: C });
+    const [x, y, z] = p(PI / 2, 0.0, 0.05);
+    model.add(0, lump(0.075, 0.15, 0.19, 3), strap, { at: [x, y, z - 0.01], turn: [0, 0, 6], bind: C, shine: 0.14, shade: 0.3 });
+    model.add(0, lump(0.03, 0.085, 0.16, 3), lighter(strap, 0.14), { at: [x + 0.034, y + 0.026, z - 0.01], turn: [0, 0, 6], bind: C, shine: 0.14 });
+    model.add(0, lump(0.016, 0.026, 0.034, 3), GOLD, { at: [x + 0.052, y - 0.008, z - 0.01], turn: [0, 0, 6], bind: C, shine: METAL, line: 0.4 });
   }
+
   if (extras.includes('belt')) {
-    // A champion's belt.
-    model.add(Bone.Hips, turned([[-0.085, half * 0.93], [-0.075, half * 0.98], [-0.005, half * 0.99], [0.005, half * 0.94]]), '#2a1f2e', { size: [1, 1, TORSO_DEPTH + 0.02], shine: LEATHER });
-    const plate = half * 0.98 * TORSO_DEPTH;
-    model.add(Bone.Hips, ball(0.105), '#ffc93c', { at: [0, -0.04, plate], size: [1.15, 0.82, 0.32], shine: METAL });
-    model.add(Bone.Hips, ball(0.05), '#d93636', { at: [0, -0.04, plate + 0.026], size: [1, 1, 0.4], shine: METAL, line: 0 });
-    for (const side of [-1, 1]) model.add(Bone.Hips, ball(0.055), '#ffc93c', { at: [side * half * 0.66, -0.04, plate * 0.8], size: [0.8, 0.95, 0.4], turn: [0, side * 38, 0], shine: METAL });
+    // A champion's belt: leather, a big golden plate with a star, smaller plates and studs.
+    const y = hips - 0.035;
+    const plate = (a: number, size: number) => {
+      const at = spotOn(torso, a, y);
+      const oval = outline.box(0.15 * size, 0.118 * size, 2.5);
+      piece(model, at, oval, { color: darker(GOLD, 0.24), out: 0.034, thick: 0.014, shine: METAL, bind: torso.bind });
+      piece(model, at, outline.box(0.13 * size, 0.1 * size, 2.5), { color: GOLD, out: 0.044, thick: 0.01, dome: 0.008, shine: METAL, line: 0, bind: torso.bind });
+      return at;
+    };
+    wear(model, torso, { color: '#33202c', from: y - 0.034, to: y + 0.034, out: 0.032, thick: 0.02, fade: 0.1, shine: LEATHER });
+    for (const h of [-0.028, 0.028]) trace(model, torso, Array.from({ length: 25 }, (_, i): [number, number] => [(i / 24) * PI * 2, y + h]), { color: GOLD, wide: 0.0045, thick: 0.003, out: 0.0335, shine: METAL });
+    const middle = plate(0, 1.15);
+    piece(model, middle, outline.star(0.05), { color: '#e8344e', out: 0.058, thick: 0.01, dome: 0.004, shine: 0.7, line: 0.3, fine: 1.7, bind: torso.bind });
+    for (const s of SIDES) {
+      const small = plate(s * 0.86, 0.62);
+      piece(model, small, outline.box(0.034, 0.034, 2), { color: '#54d1ff', out: 0.052, thick: 0.01, dome: 0.006, shine: METAL, line: 0, bind: torso.bind });
+      for (const a of [1.35, 1.7, 2.05, 2.4]) piece(model, spotOn(torso, s * a, y), outline.box(0.024, 0.024, 2), { color: GOLD, out: 0.034, thick: 0.008, dome: 0.006, shine: METAL, line: 0, fine: 0.5, bind: torso.bind });
+    }
   }
+
   if (extras.includes('chain')) {
-    model.add(C, ring(0.145, 0.018, 360, 30), '#ffd23f', { at: [0, chest * 0.88, 0.06], turn: [56, 0, 0], shine: METAL });
-    model.add(C, ball(0.05), '#ffd23f', { at: [0, chest * 0.6, -back + 0.018], size: [1, 1, 0.42], shine: METAL });
-    model.add(C, ring(0.036, 0.008), '#fff0a8', { at: [0, chest * 0.6, -back + 0.036], shine: METAL });
+    const links = steps(26, 14);
+    for (let i = 0; i < links; i++) {
+      const a = (i / links) * PI * 2;
+      model.add(0, ring(0.014, 0.0055), GOLD, { at: p(a, 1.0 - 0.36 * max(0, cos(a)) ** 1.5, loose + 0.006), turn: [i % 2 ? 90 : 10, (a * 180) / PI, 0], bind: C, shine: METAL, line: 0.5 });
+    }
+    piece(model, spotOn(torso, 0, up(0.55)), outline.box(0.07, 0.07, 2), { color: GOLD, out: loose + 0.006, thick: 0.014, shine: METAL, bind: C });
+    piece(model, spotOn(torso, 0, up(0.55)), outline.star(0.026), { color: '#fff3bf', out: loose + 0.018, thick: 0.006, shine: METAL, line: 0, fine: 1.6, bind: C });
   }
 }
 
-/** The part of the chest or the back where a number goes. */
-export const shirtPatch = (body: Frame, behind: boolean, thick = 1.05): BufferGeometry =>
-  layer(body, thick, 0.26, 0.84, behind ? { from: Math.PI - 0.62, length: 1.24 } : { from: -0.62, length: 1.24 });
+/** Hangs on its own bone, so it can fly behind while running. It has a lining, a border and a collar. */
+function buildCape(body: Body, color: ColorRepresentation, p: (a: number, t: number, out?: number) => Triple): void {
+  const { model, half, chest, legs, shape } = body;
+  const wide = half * widthAt(shape, 0.8);
+  const long = chest * 0.95 + legs * 0.62;
+  const back = p(PI, 0.82, 0.03)[2];
+  const cloth = (inside: boolean) => {
+    const [columns, rows] = [steps(26, 12), steps(14, 7)];
+    const colors: Color[] = [];
+    const base = new Color(inside ? darker(color, 0.42) : color);
+    const border = new Color(inside ? darker(color, 0.5) : GOLD);
+    const shape = sheet(columns, rows, (u, v) => {
+      const side = u * 2 - 1;
+      const t = 1 - v;
+      const spread = wide * (0.86 + t * 0.62);
+      const folds = cos(side * 13) * 0.02 * t + cos(side * 5 + 1) * 0.016 * t;
+      const edge = t > 0.93 || abs(side) > 0.95;
+      colors.push(tone(edge ? border : base, inside ? 0 : 0.05 + folds * 7 - t * 0.14));
+      return new Vector3(side * spread, 0.02 - t * long - (1 - side * side) * 0.03 * t, back - 0.012 - t * 0.075 + side * side * (0.09 - t * 0.02) - folds + (inside ? 0.007 : 0));
+    });
+    // The good side of the cape is behind, the lining in front.
+    const normal = shape.getAttribute('normal');
+    let sum = 0;
+    for (let i = 0; i < normal.count; i++) sum += normal.getZ(i);
+    if (sum > 0 !== inside) turnOver(shape);
+    return paint(shape, (_, i) => colors[i]);
+  };
+  model.add(Bone.Cape, cloth(false), null, { shine: 0.08 });
+  model.add(Bone.Cape, cloth(true), null, { shine: 0, line: 0 });
+  const C = only(Bone.Chest);
+  // Lies around the shoulders and is held by two buttons with a cord.
+  model.add(0, sweep([p(0.62, 0.86, 0.036), p(1.2, 0.98, 0.046), p(2.2, 0.98, 0.05), p(PI, 0.98, 0.05), p(-2.2, 0.98, 0.05), p(-1.2, 0.98, 0.046), p(-0.62, 0.86, 0.036)], [0.02, 0.034, 0.04, 0.042, 0.04, 0.034, 0.02], 0.8), color, { bind: C, shine: CLOTH, shade: 0.3 });
+  for (const s of SIDES) model.add(0, lump(0.05, 0.05, 0.028, 2.2), GOLD, { at: p(s * 0.6, 0.86, 0.058), turn: [0, s * 30, 0], bind: C, shine: METAL });
+  model.add(0, sweep([p(0.6, 0.86, 0.06), p(0, 0.79, 0.07), p(-0.6, 0.86, 0.06)], [0.0065, 0.0065, 0.0065]), GOLD, { bind: C, shine: METAL, line: 0.4 });
+}
+
+/** The part of the chest or the back where a number or a drawing goes, seen from the chest bone. */
+export function shirtPatch(frame: Frame, behind: boolean, out = 0.02): BufferGeometry {
+  const form = torsoForm(frame);
+  const [columns, rows] = [14, 10];
+  const wide = 0.72;
+  const shape = sheet(columns, rows, (u, v) => {
+    const a = (u * 2 - 1) * wide + (behind ? PI : 0);
+    const spot = form.at(a, frame.hips + frame.chest * (0.26 + v * 0.56), out);
+    return spot.setY(spot.y - frame.hips);
+  });
+  const uv = new Float32Array((columns + 1) * (rows + 1) * 2);
+  for (let i = 0; i < uv.length / 2; i++) uv.set([(i % (columns + 1)) / columns, Math.floor(i / (columns + 1)) / rows], i * 2);
+  shape.setAttribute('uv', new BufferAttribute(uv, 2));
+  const normal = shape.getAttribute('normal');
+  if (normal.getZ(Math.floor(normal.count / 2)) > 0 === behind) turnOver(shape);
+  return shape;
+}

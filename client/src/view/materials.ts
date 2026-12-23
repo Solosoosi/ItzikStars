@@ -18,8 +18,8 @@ import {
 const ramp = new DataTexture(
   Uint8Array.from({ length: 64 }, (_, i) => {
     const t = i / 63;
-    const step = Math.min(1, Math.max(0, (t - 0.42) / 0.24));
-    return 255 * (0.36 + 0.14 * t + 0.5 * step * step * (3 - 2 * step));
+    const step = Math.min(1, Math.max(0, (t - 0.46) / 0.11));
+    return 255 * (0.36 + 0.12 * t + 0.52 * step * step * (3 - 2 * step));
   }),
   64,
   1,
@@ -34,12 +34,16 @@ export const INK = '#1b1430';
 const POLISH = /* glsl */ `
   vec3 polishNormal = normalize(vNormal);
   vec3 polishView = normalize(vViewPosition);
+  // Shadows turn a little violet instead of grey.
+  float polishDark = 1.0 - clamp(dot(outgoingLight, vec3(0.34)) / max(0.02, dot(diffuseColor.rgb, vec3(0.34))), 0.0, 1.0);
+  outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.84, 1.16), polishDark);
   float polishRim = pow(1.0 - clamp(dot(polishNormal, polishView), 0.0, 1.0), 2.6);
   outgoingLight += (diffuseColor.rgb * 0.75 + 0.05) * polishRim * smoothstep(-0.35, 0.8, polishNormal.y);
   #if NUM_DIR_LIGHTS > 0
     vec3 polishHalf = normalize(directionalLights[0].direction + polishView);
     float polishGlint = clamp(dot(polishNormal, polishHalf), 0.0, 1.0);
-    outgoingLight += vShine * (pow(polishGlint, 42.0) * 0.75 + pow(polishGlint, 9.0) * 0.13) * (diffuseColor.rgb * 0.45 + 0.55);
+    // Metal mirrors white light, everything else shines in its own color.
+    outgoingLight += vShine * (pow(polishGlint, 42.0) * 0.75 + pow(polishGlint, 9.0) * 0.2) * mix(diffuseColor.rgb * 1.5 + 0.08, vec3(1.0), vShine * vShine);
   #endif`;
 
 function polish(shader: WebGLProgramParametersWithUniforms, before = '', after = ''): void {
@@ -94,18 +98,27 @@ export interface OutlineMaterial extends MeshBasicMaterial {
 }
 
 /** The line around things: the same model, slightly bigger and inside out. */
-export function outlineMaterial(thickness: number): OutlineMaterial {
+export function outlineMaterial(thickness: number, behind = 0): OutlineMaterial {
   const material = new MeshBasicMaterial({ side: BackSide, vertexColors: true, transparent: true }) as OutlineMaterial;
   material.thickness = { value: thickness };
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     shader.uniforms.uThickness = material.thickness;
+    shader.uniforms.uBehind = { value: behind };
     shader.uniforms.uInk = { value: new Color(INK) };
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'uniform float uThickness;\nattribute vec2 aFinish;\nvoid main() {')
-      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uThickness * aFinish.y;');
+      .replace('void main() {', 'uniform float uThickness;\nuniform float uBehind;\nattribute vec2 aFinish;\nvoid main() {')
+      .replace('#include <begin_vertex>', 'vec3 transformed = position + normal * uThickness * aFinish.y;')
+      // Pushed behind the whole character, so there is a line around it but none inside. Less near
+      // the ground, or it would sink into the floor.
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 pushed = projectionMatrix * (mvPosition - vec4(0.0, 0.0, uBehind * smoothstep(0.0, 0.45, transformed.y), 0.0));
+        gl_Position.z = pushed.z / pushed.w * gl_Position.w;`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', 'uniform vec3 uInk;\nvoid main() {')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(uInk, outgoingLight * 0.22, 0.6);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(uInk, outgoingLight * 0.24, 0.72);\n#include <opaque_fragment>');
   };
   material.customProgramCacheKey = () => 'outline';
   return material;
