@@ -14,7 +14,7 @@ export const nir: BrawlerDef = {
     kind: 'shoot',
     name: 'Kholodets',
     description: 'Three wobbly portions of cold meat jelly. So sticky that you walk slower.',
-    damage: 480,
+    damage: 530,
     bullets: 3,
     spread: 20,
     range: 8.2,
@@ -48,7 +48,7 @@ export const nir: BrawlerDef = {
       shoes: '#4a3424',
       item: { style: 'none' },
     },
-    weapon: { damage: 260, every: 0.75, range: 4.5, speed: 11, size: 0.2, look: { shape: 'jelly', color: '#f0b340' } },
+    weapon: { damage: 290, every: 0.75, range: 4.5, speed: 11, size: 0.2, look: { shape: 'jelly', color: '#f0b340' } },
     color: '#e0a526',
   },
   stars: [

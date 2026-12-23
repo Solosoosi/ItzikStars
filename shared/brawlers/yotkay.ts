@@ -14,7 +14,7 @@ export const yotkay: BrawlerDef = {
     kind: 'shoot',
     name: 'Barbecue Smoke',
     description: 'Poison smoke that hangs in the air. It hurts again and again until you get out of it.',
-    damage: 440,
+    damage: 480,
     bullets: 3,
     spread: 36,
     range: 6.6,
@@ -22,7 +22,7 @@ export const yotkay: BrawlerDef = {
     size: 0.4,
     pierce: true,
     cloud: { size: 1.15, stays: 0.6, every: 0.4 },
-    effects: { burn: { damage: 240, seconds: 1.5, poison: true } },
+    effects: { burn: { damage: 260, seconds: 1.5, poison: true } },
     look: { shape: 'cloud', color: '#d3e36b' },
   },
   super: {

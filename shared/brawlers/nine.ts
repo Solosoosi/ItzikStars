@@ -15,7 +15,7 @@ export const nine: BrawlerDef = {
     name: 'Heavy Delivery',
     description: 'Throws two heavy dumbbells, one with each arm.',
     cooldown: 0.6,
-    damage: 600,
+    damage: 660,
     bursts: 2,
     burstDelay: 0.24,
     range: 6.8,
@@ -37,7 +37,7 @@ export const nine: BrawlerDef = {
       name: 'One More Set',
       description: 'Throws three dumbbells instead of two. They are a bit lighter.',
       hebrew: { name: 'עוד סט אחד', description: 'זורק שלוש משקולות במקום שתיים. הן קצת יותר קלות.' },
-      change: { attack: { bursts: 3, burstDelay: 0.2, damage: 470 } },
+      change: { attack: { bursts: 3, burstDelay: 0.2, damage: 520 } },
     },
     {
       name: 'Protein Shake',

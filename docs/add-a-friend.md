@@ -84,7 +84,7 @@ effects: {
 
 Every attack and super can have a `shout`, like `shout: 'This is for democracy!'`. It shows up in a speech bubble. `shoutsOften: 25` says it only 25 times out of 100.
 
-A bullet with `farDamage` hurts more the farther it flies: `damage: 1400, farDamage: 2000`.
+A bullet with `farDamage` hurts more the farther it flies: `damage: 1540, farDamage: 2000`.
 
 A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on the way, hangs in the air and hurts everyone inside again and again. `burn` with `poison: true` bubbles green instead of burning.
 
@@ -115,7 +115,7 @@ perk: {
 | | Weak | Normal | Strong |
 | --- | --- | --- | --- |
 | Health `hp` | 4000 | 5000 | 8000 |
-| Damage of one full attack | 1000 | 1400 | 2000 |
+| Damage of one full attack | 1100 | 1500 | 2200 |
 | `range` | 3 (fists), 5 | 7 to 8 | 10 (sniper) |
 | Bullet `speed` | 8 | 11 | 16 |
 | `reload` in seconds | 2.2 | 1.6 | 1 |

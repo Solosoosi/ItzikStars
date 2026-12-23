@@ -31,7 +31,7 @@ export const dolev: BrawlerDef = {
     shout: "It's not you, it's me!",
     shoutsOften: 20,
     cooldown: 0.5,
-    damage: 1080,
+    damage: 1190,
     range: 8.4,
     speed: 12.5,
     size: 0.3,
@@ -60,7 +60,7 @@ export const dolev: BrawlerDef = {
       face: 'cool',
       shirt: { style: 'tshirt', color: '#2b2b38', accent: '#8a4fd0' },
     },
-    weapon: { damage: 460, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'promotion', color: '#6d3fc4' } },
+    weapon: { damage: 510, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'promotion', color: '#6d3fc4' } },
     color: '#8a4fd0',
   },
   stars: [

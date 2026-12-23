@@ -39,7 +39,7 @@ function facts(def: BrawlerDef): HTMLElement[] {
       'dl',
       {},
       fact('heart', t('Health'), String(def.hp), def.hp / 9000),
-      fact('shoe', t('Speed'), t(SPEED_WORDS[def.speed]), (SPEEDS[def.speed] - 2) / 1.3),
+      fact('shoe', t('Speed'), t(SPEED_WORDS[def.speed]), (SPEEDS[def.speed] - 1.9) / 0.95),
       fact('clock', t('Reload'), t('{n} s', { n: def.reload }), 1.25 - def.reload / 2.4),
     ),
     move(def, def.attack, 'target', 'attack-info'),

@@ -34,8 +34,8 @@ export const DT = 1 / TICK_RATE;
 /** Seconds it takes a helper to dig themselves out of the ground. */
 export const DIGGING = 0.9;
 
-/** Raise this when an old app can no longer talk to a new server. */
-export const PROTOCOL_VERSION = 10;
+/** Raise this when an old app can no longer talk to a new server, or when it would walk at another speed. */
+export const PROTOCOL_VERSION = 11;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;
@@ -43,7 +43,7 @@ export const BODY_RADIUS = 0.4;
 export const HIT_RADIUS = 0.5;
 
 /** Walking speeds in tiles per second. */
-export const SPEEDS = { slow: 2.35, normal: 2.65, fast: 2.95, 'very fast': 3.25 } as const;
+export const SPEEDS = { slow: 2.2, normal: 2.4, fast: 2.6, 'very fast': 2.8 } as const;
 
 export const MAX_AMMO = 3;
 /** Seconds between two attacks when an ability does not say otherwise. */

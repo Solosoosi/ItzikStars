@@ -16,7 +16,7 @@ export const avner: BrawlerDef = {
     name: 'Windmill',
     description: 'Closes his eyes and hits all over the place. Terrible technique, but a lot of it.',
     cooldown: 0.7,
-    damage: 355,
+    damage: 390,
     range: 2.5,
     angle: 60,
     hits: 6,

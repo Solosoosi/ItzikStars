@@ -17,7 +17,7 @@ export const shabota: BrawlerDef = {
     shout: 'Fanan!',
     shoutsOften: 25,
     cooldown: 0.5,
-    damage: 1220,
+    damage: 1340,
     range: 8.6,
     speed: 13,
     size: 0.3,
@@ -32,7 +32,7 @@ export const shabota: BrawlerDef = {
     shout: 'Fanan!',
     charge: 5600,
     speed: { percent: 45, seconds: 5 },
-    ride: { damage: 850, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
+    ride: { damage: 940, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
     color: '#8dffc4',
   },
   stars: [

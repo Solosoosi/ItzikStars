@@ -15,7 +15,7 @@ export const heiblum: BrawlerDef = {
     name: 'Headphones',
     description: 'Throws headphones at you. They hurt, but 4 out of 10 just miss.',
     cooldown: 0.6,
-    damage: 1950,
+    damage: 2140,
     range: 9.5,
     speed: 13,
     size: 0.34,
@@ -27,7 +27,7 @@ export const heiblum: BrawlerDef = {
     name: 'Nothing',
     description: 'Does nothing. Really, nothing at all.',
     shout: 'Uh... what did I want to do?',
-    charge: 5000,
+    charge: 5400,
     color: '#cfe8d5',
   },
   stars: [

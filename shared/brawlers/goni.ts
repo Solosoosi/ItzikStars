@@ -15,7 +15,7 @@ export const goni: BrawlerDef = {
     name: 'Second-Hand Clothes',
     description: 'Throws a shirt, jeans and a sock. Whoever has them on their head walks slowly.',
     cooldown: 0.55,
-    damage: 470,
+    damage: 520,
     bursts: 3,
     burstDelay: 0.13,
     range: 8.6,
@@ -33,7 +33,7 @@ export const goni: BrawlerDef = {
     hp: 1300,
     seconds: 15,
     walks: 2.7,
-    weapon: { damage: 210, every: 0.8, range: 4.2, speed: 10.5, size: 0.2, look: { shape: 'heart', color: '#2a2433' } },
+    weapon: { damage: 230, every: 0.8, range: 4.2, speed: 10.5, size: 0.2, look: { shape: 'heart', color: '#2a2433' } },
     house: { hp: 2600, count: 3, every: 0.9, sign: 'הסנטר' },
     body: {
       skin: '#f6f4f7',
@@ -56,7 +56,7 @@ export const goni: BrawlerDef = {
       name: 'Buy 3, Get 1',
       description: 'There is a sale: he throws four pieces of clothing instead of three.',
       hebrew: { name: 'שלוש פלוס אחת', description: 'יש מבצע: הוא זורק ארבעה בגדים במקום שלושה.' },
-      change: { attack: { bursts: 4, damage: 400 } },
+      change: { attack: { bursts: 4, damage: 440 } },
     },
     {
       name: 'Shawarma First',

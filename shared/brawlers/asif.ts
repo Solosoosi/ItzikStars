@@ -15,7 +15,7 @@ export const asif: BrawlerDef = {
     name: 'What Is in the Pouch?',
     description: 'Digs in the pouch and throws three things at you. Nobody knows what comes out.',
     cooldown: 0.6,
-    damage: 530,
+    damage: 580,
     bursts: 3,
     burstDelay: 0.14,
     range: 7.6,
@@ -41,7 +41,7 @@ export const asif: BrawlerDef = {
     shout: 'I swear, I swear!',
     charge: 5800,
     speed: { percent: 25, seconds: 4.5 },
-    dance: { seconds: 4.5, every: 0.5, damage: 420, radius: 2.5, effects: { knockback: 0.25 } },
+    dance: { seconds: 4.5, every: 0.5, damage: 460, radius: 2.5, effects: { knockback: 0.25 } },
     color: '#ffd84a',
   },
   stars: [
@@ -49,7 +49,7 @@ export const asif: BrawlerDef = {
       name: 'Bottomless Pouch',
       description: 'There is always one more thing in there: four instead of three.',
       hebrew: { name: "פאוץ' בלי תחתית", description: 'תמיד יש שם עוד משהו: ארבעה דברים במקום שלושה.' },
-      change: { attack: { bursts: 4, damage: 420 } },
+      change: { attack: { bursts: 4, damage: 460 } },
     },
     {
       name: 'Dance Floor King',

@@ -15,7 +15,7 @@ export const iftach: BrawlerDef = {
     name: 'Roll Out the Barrel',
     description: 'Rolls a big barrel over everyone in the way.',
     cooldown: 0.5,
-    damage: 1020,
+    damage: 1120,
     range: 7.6,
     speed: 8.5,
     size: 0.44,
@@ -29,7 +29,7 @@ export const iftach: BrawlerDef = {
     description: 'Turns into a carriage. Running somebody over hurts and throws them out of the way.',
     charge: 6000,
     speed: { percent: 65, seconds: 4.5 },
-    ride: { damage: 1100, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
+    ride: { damage: 1210, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
     color: '#8fe3d8',
   },
   stars: [
