@@ -36,6 +36,20 @@ export const odex: BrawlerDef = {
     effects: { knockback: 0.8, stun: 0.5 },
     color: '#8fc4ff',
   },
+  stars: [
+    {
+      name: 'Soft Landing',
+      description: 'After every backflip he takes 30% less damage for a moment.',
+      hebrew: { name: 'נחיתה רכה', description: 'אחרי כל סלטה הוא חוטף 30% פחות נזק לרגע.' },
+      perk: { afterAttack: { armor: { percent: 30, seconds: 2 } } },
+    },
+    {
+      name: 'Momentum',
+      description: 'After the Corkscrew he runs 35% faster for 5 seconds.',
+      hebrew: { name: 'תנופה', description: 'אחרי הבורג הוא רץ 35% יותר מהר ל-5 שניות.' },
+      perk: { afterSuper: { speed: { percent: 35, seconds: 5 } } },
+    },
+  ],
   look: {
     skin: '#dcaa86',
     height: 1.03,

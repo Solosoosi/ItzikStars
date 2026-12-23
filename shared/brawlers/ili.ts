@@ -39,6 +39,20 @@ export const ili: BrawlerDef = {
     radius: 1.6,
     color: '#ffb14a',
   },
+  stars: [
+    {
+      name: 'Sandwich Break',
+      description: 'Once per life, when things get tight, he takes a big bite and heals.',
+      hebrew: { name: 'הפסקת כריך', description: 'פעם אחת בכל חיים, כשנהיה קשה, הוא נותן ביס גדול ומתרפא.' },
+      perk: { snack: { below: 35, heal: 32, emoji: '🥪' } },
+    },
+    {
+      name: 'Double High Five',
+      description: 'Every high five gives him health too, and friends get even more.',
+      hebrew: { name: 'כיף כפול', description: 'כל כיף מחזיר גם לו חיים, וחברים מקבלים עוד יותר.' },
+      change: { attack: { heal: 650, effects: { lifesteal: 0.18 } } },
+    },
+  ],
   look: {
     skin: '#dda983',
     height: 0.96,

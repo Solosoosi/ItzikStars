@@ -51,6 +51,10 @@ export function abilityWords(def: BrawlerDef, ability: Ability): { name: string;
   return { name: own?.name ?? ability.name, description: own?.description ?? ability.description };
 }
 
+/** Name and description of a star power or a blue add-on. */
+export const upgradeWords = (upgrade: { name: string; description: string; hebrew: { name: string; description: string } }): { name: string; description: string } =>
+  hebrew() ? upgrade.hebrew : upgrade;
+
 /** What somebody yells while using an ability, if anything. */
 export const shoutOf = (def: BrawlerDef, ability: Ability): string | undefined =>
   (hebrew() && def.hebrew?.[ability === def.super ? 'super' : 'attack']?.shout) || ability.shout;

@@ -55,6 +55,20 @@ export const halias: BrawlerDef = {
     effects: { slow: { percent: 60, seconds: 3 }, stun: 0.5 },
     look: { shape: 'snot', color: '#a8d02c' },
   },
+  stars: [
+    {
+      name: 'Third Nostril',
+      description: 'Nobody knows how, but now the snot comes in threes.',
+      hebrew: { name: 'נחיר שלישי', description: 'אף אחד לא מבין איך, אבל עכשיו יוצאים שלושה כדורי נזלת.' },
+      change: { attack: { bullets: 3, spread: 16, damage: 450 } },
+    },
+    {
+      name: 'Gas Leak',
+      description: 'It never stops leaking. Enemies who stand close lose health.',
+      hebrew: { name: 'דליפת גז', description: 'זה דולף כל הזמן. יריבים שעומדים קרוב מאבדים חיים.' },
+      perk: { aura: { radius: 2.4, damage: 150, color: '#a3d64a' } },
+    },
+  ],
   look: {
     skin: '#d4a07a',
     height: 1.02,

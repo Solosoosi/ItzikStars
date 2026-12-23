@@ -36,6 +36,20 @@ export const avner: BrawlerDef = {
     speed: { percent: 30, seconds: 6 },
     color: '#ff5a4d',
   },
+  stars: [
+    {
+      name: 'Short Fuse',
+      description: 'Below half health he hits 25% harder. Better not make him angry.',
+      hebrew: { name: 'פתיל קצר', description: 'מתחת לחצי חיים הוא מרביץ 25% חזק יותר. לא כדאי לעצבן.' },
+      perk: { low: { below: 50, damage: 25 } },
+    },
+    {
+      name: 'Right Over Him',
+      description: 'He is so small that every 4 seconds one hit flies right over his head.',
+      hebrew: { name: 'עובר מעל הראש', description: 'הוא כל כך נמוך שכל 4 שניות מכה אחת פשוט עוברת מעליו.' },
+      perk: { dodge: 4 },
+    },
+  ],
   look: {
     skin: '#f0c5a6',
     height: 0.76,

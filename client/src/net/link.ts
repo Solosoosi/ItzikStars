@@ -2,6 +2,7 @@
 // that is a server. For a match against bots it is a room inside this very page.
 
 import { PROTOCOL_VERSION, TICK_RATE } from '../../../shared/config.ts';
+import type { Kit } from '../../../shared/kit.ts';
 import type { ClientMessage, ServerMessage, Setup } from '../../../shared/protocol.ts';
 import type { Wire } from '../../../shared/room/host.ts';
 import { Room } from '../../../shared/room/room.ts';
@@ -37,7 +38,7 @@ export class SoloLink implements Link {
   private readonly room: Room;
   private waiting = 0;
 
-  constructor(player: { name: string; brawler: string }, setup: Partial<Setup>, listener: Listener) {
+  constructor(player: { name: string; brawler: string; kit: Kit }, setup: Partial<Setup>, listener: Listener) {
     this.room = new Room({ code: '', kind: 'solo', setup });
     this.room.join({ id: 'me', ...player, send: (message) => listener.message(message) });
   }
@@ -104,7 +105,7 @@ export class OnlineLink implements Link {
   private readonly off = new AbortController();
 
   /** `dial` makes a new line: to a server, or straight to the device of a friend. */
-  constructor(dial: () => Wire, hello: () => { token: string; name: string; brawler: string }, listener: Listener, patience: Patience = { first: FIRST_TRY, later: GIVE_UP, dial: SILENCE }) {
+  constructor(dial: () => Wire, hello: () => { token: string; name: string; brawler: string; kit: Kit }, listener: Listener, patience: Patience = { first: FIRST_TRY, later: GIVE_UP, dial: SILENCE }) {
     this.dial = dial;
     this.patience = patience;
     this.hello = () => ({ t: 'hello', v: PROTOCOL_VERSION, ...hello() });

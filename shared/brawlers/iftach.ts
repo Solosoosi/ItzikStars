@@ -32,6 +32,20 @@ export const iftach: BrawlerDef = {
     ride: { damage: 1100, effects: { knockback: 1.9, stun: 0.3 }, as: 'carriage' },
     color: '#8fe3d8',
   },
+  stars: [
+    {
+      name: 'Oiled Wheels',
+      description: 'The carriage keeps rolling for 2 more seconds.',
+      hebrew: { name: 'גלגלים משומנים', description: 'הכרכרה ממשיכה להתגלגל עוד 2 שניות.' },
+      change: { super: { speed: { seconds: 6.5 } } },
+    },
+    {
+      name: 'Spare Barrels',
+      description: 'The carriage comes fully loaded: it brings back all of his barrels.',
+      hebrew: { name: 'חביות רזרביות', description: 'הכרכרה באה עמוסה, ומחזירה לו את כל החביות.' },
+      perk: { afterSuper: { ammo: 3 } },
+    },
+  ],
   look: {
     skin: '#f2c4ac',
     height: 1.06,

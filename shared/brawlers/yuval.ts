@@ -36,6 +36,20 @@ export const yuval: BrawlerDef = {
     holds: { shape: 'pistol', color: '#4b5263' },
     look: { shape: 'bullet', color: '#ffd23f' },
   },
+  stars: [
+    {
+      name: 'Totally Chill',
+      description: 'Nothing stresses him out: heals a little all the time, even in a fight.',
+      hebrew: { name: "הכול בצ'יל", description: 'שום דבר לא מלחיץ אותו: מתרפא קצת כל הזמן, גם באמצע קרב.' },
+      perk: { calm: 1.8 },
+    },
+    {
+      name: 'Extra Foam',
+      description: 'He shook it even longer: a bigger splash that slows down more.',
+      hebrew: { name: 'המון קצף', description: 'ניער אפילו יותר: שפריץ גדול יותר שמאט חזק יותר.' },
+      change: { attack: { radius: 2.05, effects: { slow: { percent: 45 } } } },
+    },
+  ],
   look: {
     skin: '#efc3a8',
     height: 1.02,

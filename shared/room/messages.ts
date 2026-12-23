@@ -3,6 +3,7 @@
 
 import { findBrawler } from '../brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../config.ts';
+import { readKit } from '../kit.ts';
 import { findMap } from '../maps/index.ts';
 import { findMode } from '../modes/index.ts';
 import type { ModeId } from '../modes/types.ts';
@@ -58,6 +59,7 @@ export function readMessage(text: string): ClientMessage | null {
         token: raw.token,
         name: cleanName(raw.name),
         brawler: typeof raw.brawler === 'string' ? raw.brawler : '',
+        kit: readKit(raw.kit),
       };
     case 'quick':
       return typeof raw.mode === 'string' && findMode(raw.mode) ? { t: 'quick', mode: raw.mode as ModeId } : null;
@@ -72,6 +74,7 @@ export function readMessage(text: string): ClientMessage | null {
         t: 'me',
         ...(raw.name !== undefined && { name: cleanName(raw.name) }),
         ...(typeof raw.brawler === 'string' && findBrawler(raw.brawler) && { brawler: raw.brawler }),
+        ...(raw.kit !== undefined && { kit: readKit(raw.kit) }),
         ...(isInt(raw.team, 0, 1) && { team: raw.team }),
       };
     case 'setup': {

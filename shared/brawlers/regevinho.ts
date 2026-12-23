@@ -38,6 +38,20 @@ export const regevinho: BrawlerDef = {
     effects: { knockback: 1.4, burn: { damage: 600, seconds: 2, poison: true } },
     look: { shape: 'friend', friend: 'halias', color: '#9fcf4a' },
   },
+  stars: [
+    {
+      name: 'Express Delivery',
+      description: 'The Avners fly faster and farther. They like it even less.',
+      hebrew: { name: 'משלוח אקספרס', description: 'האבנרים עפים מהר יותר ורחוק יותר. הם עוד פחות מרוצים.' },
+      change: { attack: { range: 9.6, speed: 13.5 } },
+    },
+    {
+      name: 'Strong Back',
+      description: 'That comes from all the loading: 800 more health.',
+      hebrew: { name: 'גב של סבל', description: 'זה מרוב העמסות: 800 חיים יותר.' },
+      change: { hp: 6200 },
+    },
+  ],
   look: {
     skin: '#dda785',
     height: 1.03,

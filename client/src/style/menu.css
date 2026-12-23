@@ -362,6 +362,29 @@ input::placeholder { color: #6d6585; }
   white-space: nowrap;
 }
 
+.sign .under {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  max-width: 100%;
+}
+
+/* The two blue add-ons this brawler wears. */
+.wears {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.wears .icon {
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0.24rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.4rem;
+  background: linear-gradient(#6fd2ff, #1f86f0 75%);
+}
+
 .sign small {
   padding: 0.1rem 0.7rem;
   border-radius: 0.5rem;
@@ -676,6 +699,126 @@ input::placeholder { color: #6d6585; }
   font-size: 0.92rem;
   line-height: 1.3;
 }
+
+/* Two pages about the same brawler: what they do, and what you add. */
+.tabs {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 0.55rem;
+  background: var(--ink);
+}
+
+.tabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 36px;
+  padding: 0 0.3rem;
+  background: #33439d;
+  color: #fff;
+  font: 900 0.94rem/1.1 var(--display);
+  font-synthesis: none;
+}
+
+.tabs .icon { flex: none; width: 1rem; height: 1rem; }
+
+.tabs button[aria-pressed="true"] {
+  background: linear-gradient(#ffe45c, #ffb91f 70%);
+  color: var(--ink);
+}
+
+.tabs button:focus-visible { outline-offset: -5px; }
+
+.about h4 {
+  margin: 0 0 -0.2rem;
+  color: var(--pale);
+  font: 700 0.86rem/1.2 var(--text);
+}
+
+.star-power {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.6rem;
+  background: rgb(27 20 48 / 0.45);
+  color: #fff;
+  text-align: start;
+  transition: scale 0.08s;
+}
+
+.star-power > .icon {
+  flex: none;
+  width: 1.9rem;
+  height: 1.9rem;
+  color: #8d86ad;
+}
+
+.star-power b {
+  display: block;
+  font: 900 1rem/1.15 var(--display);
+  font-synthesis: none;
+}
+
+.star-power small {
+  display: block;
+  color: var(--pale);
+  font-size: 0.84rem;
+  line-height: 1.22;
+}
+
+.star-power[aria-pressed="true"] {
+  border-color: var(--sun);
+  background: linear-gradient(rgb(255 201 60 / 0.34), rgb(255 160 30 / 0.2));
+}
+
+.star-power[aria-pressed="true"] > .icon {
+  color: var(--sun);
+  filter: drop-shadow(0 0 5px rgb(255 201 60 / 0.7));
+}
+
+.gears {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.gear {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 0.55rem;
+  background: rgb(27 20 48 / 0.45);
+  color: #8fa3e6;
+  transition: scale 0.08s;
+}
+
+.gear .icon { width: 1.5rem; height: 1.5rem; }
+
+.gear[aria-pressed="true"] {
+  border-color: #c9f3ff;
+  background: linear-gradient(#6fd2ff, #1f86f0 75%);
+  color: #fff;
+}
+
+.star-power:active,
+.gear:active { scale: 0.96; }
+
+.gear-words {
+  min-height: 2.5em;
+  color: var(--pale);
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+
+.gear-words b { color: #9fe0ff; }
 
 /* ---------------------------------------------------------------- lobby */
 
@@ -1213,10 +1356,13 @@ input.code {
   .rules .details { align-content: center; }
   .rules .details .setting:has(.choice) { grid-template-columns: 1fr; }
   .rules .details .setting:has(.choice) .label { display: none; }
-  .about { padding: 0.55rem 0.75rem; gap: 0.4rem; }
+  .about { padding: 0.5rem 0.7rem; gap: 0.38rem; }
   .about header .name { font-size: 1.5rem; }
-  .fact { padding-block: 0.05rem; }
+  .about dl { grid-template-columns: repeat(3, auto); }
+  .about .fact { grid-template-columns: auto 1fr; justify-items: start; gap: 0.3rem; padding: 0.05rem 0.35rem; font-size: 0.84rem; white-space: nowrap; }
+  .about .fact dt { display: none; }
   .move p { font-size: 0.86rem; line-height: 1.25; }
+  .star-power { min-height: 44px; padding-block: 0.2rem; }
   .results .team { gap: 0.3rem; padding: 0.35rem; }
   .results .score { min-height: 2.3rem; padding-block: 0; }
   .results .face { width: 2.1rem; height: 2.1rem; }
@@ -1229,9 +1375,9 @@ input.code {
 /* Phones held sideways where the bars of the browser take their share too, like an iPhone. */
 @media (max-height: 370px) and (orientation: landscape) {
   .about { padding: 0.45rem 0.65rem; gap: 0.3rem; }
-  .about dl { grid-template-columns: repeat(3, auto); }
-  .about .fact { grid-template-columns: auto 1fr; justify-items: start; gap: 0.3rem; padding-inline: 0.35rem; font-size: 0.8rem; white-space: nowrap; }
-  .about .fact dt { display: none; }
+  .about .title { display: none; }
+  .about .fact { font-size: 0.8rem; }
+  .tabs button { min-height: 32px; }
   .move p { font-size: 0.8rem; line-height: 1.2; }
 }
 
@@ -1267,7 +1413,7 @@ input.code {
   .brawlers {
     grid-template:
       "bar" auto
-      "stand" minmax(8rem, 1fr)
+      "stand" minmax(6.5rem, 1fr)
       "about" auto
       "cards" auto
       "choose" auto / minmax(0, 1fr);

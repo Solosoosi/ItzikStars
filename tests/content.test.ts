@@ -5,6 +5,8 @@ import { describe, expect, test } from 'vitest';
 import { template } from '../shared/brawlers/_template.ts';
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef } from '../shared/brawlers/types.ts';
+import { GEARS } from '../shared/gears.ts';
+import { withStar } from '../shared/kit.ts';
 import { BODY_RADIUS } from '../shared/config.ts';
 import { MAPS, mapsFor } from '../shared/maps/index.ts';
 import { MODES } from '../shared/modes/index.ts';
@@ -62,7 +64,19 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     for (const words of [attack, special]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
   });
 
-  test('is not far too strong or weak', () => {
+  test('has two star powers with texts that fit', () => {
+    for (const { name, description, hebrew, change, perk } of b.stars) {
+      for (const words of [{ name, description }, hebrew]) {
+        expect(words.name.trim()).not.toBe('');
+        expect(words.name.length, `"${words.name}" is too long`).toBeLessThanOrEqual(20);
+        expect(words.description.length, `"${words.name}" needs a shorter description`).toBeLessThanOrEqual(80);
+      }
+      expect(change ?? perk, `"${name}" does nothing`).toBeDefined();
+    }
+  });
+
+  // With either star power, too.
+  test.each([b, withStar(b, 0), withStar(b, 1)])('is not far too strong or weak', (b) => {
     expect(b.hp).toBeGreaterThanOrEqual(3000);
     expect(b.hp).toBeLessThanOrEqual(10000);
     expect(b.reload).toBeGreaterThanOrEqual(0.6);
@@ -79,6 +93,15 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
   test('uses real colors', () => {
     for (const color of colors(b)) expect(color, 'write colors like #ff8800').toMatch(/^#[0-9a-f]{6}$/i);
   });
+});
+
+test('blue add-ons have texts that fit', () => {
+  for (const { name, description, hebrew } of GEARS) {
+    for (const words of [{ name, description }, hebrew]) {
+      expect(words.name.length).toBeLessThanOrEqual(18);
+      expect(words.description.length, `"${words.name}" needs a shorter description`).toBeLessThanOrEqual(80);
+    }
+  }
 });
 
 test('no two brawlers share an id or a name', () => {

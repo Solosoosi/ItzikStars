@@ -51,6 +51,20 @@ export const goni: BrawlerDef = {
     },
     color: '#b9a7ff',
   },
+  stars: [
+    {
+      name: 'Buy 3, Get 1',
+      description: 'There is a sale: he throws four pieces of clothing instead of three.',
+      hebrew: { name: 'שלוש פלוס אחת', description: 'יש מבצע: הוא זורק ארבעה בגדים במקום שלושה.' },
+      change: { attack: { bursts: 4, damage: 400 } },
+    },
+    {
+      name: 'Shawarma First',
+      description: 'The kids ate before they came, so they have a lot more health.',
+      hebrew: { name: 'קודם שווארמה', description: 'הילדים אכלו לפני שבאו, אז יש להם הרבה יותר חיים.' },
+      change: { super: { hp: 1900 } },
+    },
+  ],
   look: {
     skin: '#eebca2',
     height: 1,

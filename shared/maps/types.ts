@@ -16,7 +16,7 @@
 
 import type { ModeId } from '../modes/types.ts';
 
-export type ThemeId = 'desert' | 'park' | 'night';
+export type ThemeId = 'desert' | 'park' | 'night' | 'snow' | 'beach' | 'mall';
 
 export interface MapSource {
   id: string;

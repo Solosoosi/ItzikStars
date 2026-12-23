@@ -1,6 +1,7 @@
 // What the game remembers on this device: your name, brawler and settings.
 
 import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
+import type { Kit } from '../../shared/kit.ts';
 import { MODES } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
 import type { BotSetting } from '../../shared/protocol.ts';
@@ -12,6 +13,8 @@ export interface Saved {
   token: string;
   name: string;
   brawler: string;
+  /** The chosen star power and add-ons, for every brawler where somebody chose. */
+  kits: Record<string, Kit>;
   mode: ModeId;
   /** How good the computer players are when you play alone. */
   bots: Exclude<BotSetting, 'off'>;
@@ -37,6 +40,7 @@ function load(): Saved {
     token: newToken(),
     name: '',
     brawler: BRAWLERS[0].id,
+    kits: {},
     mode: MODES[0].id,
     bots: 'normal',
     sound: true,

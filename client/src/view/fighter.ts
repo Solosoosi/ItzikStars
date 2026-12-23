@@ -43,6 +43,8 @@ export class FighterView {
   flags = 0;
   carry = 0;
   power = 0;
+  /** Blue extra health. */
+  shield = 0;
   /** False while a bush hides them from you. */
   seen = false;
 
@@ -71,6 +73,7 @@ export class FighterView {
   private nextFlame = 0;
   private nextSpark = 0;
   private nextFlake = 0;
+  private nextWhiff = 0;
   private puffs = 0;
   /** Seconds left of flying like a screw. */
   private drilling = 0;
@@ -133,13 +136,14 @@ export class FighterView {
   }
 
   learn(step: number, wire: WireFighter): void {
-    const [, x, y, facing, hp, maxHp, flags, carry, power] = wire;
+    const [, x, y, facing, hp, maxHp, flags, carry, power, shield] = wire;
     this.track.push(step, x / 100, y / 100, facing);
     this.hp = hp;
     this.maxHp = maxHp;
     this.flags = flags;
     this.carry = carry;
     this.power = power;
+    this.shield = shield;
     this.seen = true;
   }
 
@@ -280,6 +284,18 @@ export class FighterView {
     particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.42 * this.size, color: '#1b1430', alpha: 0.26 * fade });
     particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.55 * this.size, color: this.color, alpha: 0.95 * fade });
 
+    const aura = this.def.stars[this.player.star].perk?.aura;
+    if (aura) {
+      // Whoever may get hurt has to see how far it reaches. Admirers only see a little glow.
+      const pulse = Math.sin(this.time * 3);
+      const size = aura.damage ? aura.radius : 0.95;
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.04, x, y, z: 0.027, size: size + pulse * 0.04, color: aura.color, alpha: (aura.damage ? 0.75 : 0.9) * fade });
+      if (this.time > this.nextWhiff) {
+        this.nextWhiff = this.time + (aura.damage ? 0.12 : 0.3);
+        if (aura.damage) this.effects.whiff(x, y, aura.radius, aura.color);
+        else this.effects.sparkle(x, y, aura.color, 1);
+      }
+    }
     if (this.has(Flag.Immune)) {
       particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 * this.size + lift, size: 1.02 * this.size, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {

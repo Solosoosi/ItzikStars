@@ -79,6 +79,20 @@ async function tap(selector: string, text = ''): Promise<void> {
   adb('shell', 'input', 'tap', String(Math.round(x)), String(Math.round(y)));
 }
 
+/** Whether fingers get as far as the page, and what is in the way if they do not. */
+async function whereTapsGo(selector: string, text: string): Promise<void> {
+  await ask(`(() => {
+    if (window.fingers) return;
+    window.fingers = [];
+    for (const kind of ['pointerdown', 'pointerup', 'pointercancel', 'click']) addEventListener(kind, (e) => window.fingers.push(kind + ' ' + (e.target.className || e.target.tagName)), true);
+  })()`);
+  await tap(selector, text).catch((error) => console.log('      no such button:', String(error).slice(0, 120)));
+  await pause(4);
+  console.log('      the page felt:', await ask<string>("window.fingers.splice(0).join(', ') || 'nothing'"));
+  const windows = adb('shell', 'dumpsys', 'window').split('\n').filter((line) => /mCurrentFocus|mFocusedApp|imeInputTarget|mInputShown/.test(line));
+  console.log(`      ${windows.map((line) => line.trim()).join('\n      ')}`);
+}
+
 /** Taps until it helps, at most four times. A very slow phone sometimes misses a finger. */
 async function press(selector: string, text: string, code: string, seconds: number): Promise<boolean> {
   for (let i = 0; i < 4; i++) {
@@ -86,6 +100,8 @@ async function press(selector: string, text: string, code: string, seconds: numb
     await tap(selector, text).catch(() => {});
     if (await until(code, seconds / 4)) return true;
     console.log(`      tapping ${text || selector} again`);
+    if (i === 2) await whereTapsGo(selector, text).catch((error) => console.log('      ', String(error).slice(0, 200)));
+    if (await ask<boolean>(`Boolean(${code})`).catch(() => false)) return true;
   }
   return false;
 }

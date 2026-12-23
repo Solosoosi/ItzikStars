@@ -39,6 +39,20 @@ export const omrezi: BrawlerDef = {
     effects: { stun: 0.5 },
     color: '#ff8fa0',
   },
+  stars: [
+    {
+      name: 'The Crowd Goes Wild',
+      description: 'Every knockout gives him a third of his health back.',
+      hebrew: { name: 'הקהל משתגע', description: 'כל נוק־אאוט מחזיר לו שליש מהחיים.' },
+      perk: { afterKnockout: { heal: 33 } },
+    },
+    {
+      name: "Champion's Belt",
+      description: 'After he takes a seat, he takes 35% less damage for a few seconds.',
+      hebrew: { name: 'חגורת אליפות', description: 'אחרי שהוא מתיישב הוא חוטף 35% פחות נזק לכמה שניות.' },
+      perk: { afterSuper: { armor: { percent: 35, seconds: 5 } } },
+    },
+  ],
   look: {
     skin: '#cf9a72',
     height: 1.08,

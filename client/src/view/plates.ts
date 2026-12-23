@@ -2,8 +2,12 @@
 // follow the 3D characters around, so text stays sharp on every screen.
 
 import { MAX_AMMO } from '../../../shared/config.ts';
+import { findGear } from '../../../shared/gears.ts';
 import { el, icon, nameOf } from '../ui/dom.ts';
 import type { Stage } from './stage.ts';
+
+/** What a whole blue shield holds. */
+const FULL_SHIELD = findGear('shield')?.perk.shield?.hp ?? 1;
 
 export type Relation = 'me' | 'mate' | 'enemy';
 
@@ -30,6 +34,7 @@ export class Plate {
   private readonly shown: Watched<boolean>;
   private readonly health: Watched<number>;
   private readonly share: Watched<number>;
+  private readonly shield: Watched<number>;
   private readonly stars: Watched<number>;
   private readonly power: Watched<number>;
   private readonly ammo: Watched<number> | null = null;
@@ -38,6 +43,9 @@ export class Plate {
     const fill = el('i', { class: 'fill' });
     const ghost = el('i', { class: 'ghost' });
     const number = el('b');
+    const blue = el('i');
+    const shield = el('div', { class: 'shield' }, blue);
+    shield.hidden = true;
     const starCount = el('span');
     const powerCount = el('span');
     const starBadge = el('div', { class: 'badge stars' }, icon('star'), starCount);
@@ -49,6 +57,7 @@ export class Plate {
       this.bubble,
       el('div', { class: 'badges' }, starBadge, powerBadge),
       name !== null && nameOf(name),
+      shield,
       el('div', { class: 'bar' }, ghost, fill, number),
     );
     if (relation === 'me') {
@@ -72,6 +81,10 @@ export class Plate {
       fill.style.transform = ghost.style.transform = `scaleX(${share})`;
       this.node.classList.toggle('low', share < 0.35);
     });
+    this.shield = new Watched((share) => {
+      shield.hidden = share === 0;
+      blue.style.transform = `scaleX(${share})`;
+    });
     this.stars = new Watched((count) => {
       starBadge.hidden = count === 0;
       starCount.textContent = String(count);
@@ -90,9 +103,10 @@ export class Plate {
     this.node.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
   }
 
-  set(facts: { hp: number; maxHp: number; stars?: number; power?: number; ammo?: number }): void {
+  set(facts: { hp: number; maxHp: number; shield?: number; stars?: number; power?: number; ammo?: number }): void {
     this.health.set(facts.hp);
     this.share.set(Math.round((facts.hp / facts.maxHp) * 200) / 200);
+    this.shield.set(Math.ceil(((facts.shield ?? 0) / FULL_SHIELD) * 40) / 40);
     this.stars.set(facts.stars ?? 0);
     this.power.set(facts.power ?? 0);
     if (facts.ammo !== undefined) this.ammo?.set(Math.floor(facts.ammo * 20) * 5);

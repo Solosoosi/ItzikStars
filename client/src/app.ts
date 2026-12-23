@@ -3,6 +3,7 @@
 
 import { BRAWLERS, findBrawler } from '../../shared/brawlers/index.ts';
 import type { BrawlerDef } from '../../shared/brawlers/types.ts';
+import { type Kit, readKit } from '../../shared/kit.ts';
 import { mapsFor } from '../../shared/maps/index.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId } from '../../shared/modes/types.ts';
@@ -359,7 +360,17 @@ export class App {
 
   choose(def: BrawlerDef): void {
     save({ brawler: def.id });
-    this.link?.send({ t: 'me', brawler: def.id });
+    this.link?.send({ t: 'me', brawler: def.id, kit: this.kitOf(def) });
+  }
+
+  /** The star power and the add-ons that you chose for somebody. */
+  kitOf(def: BrawlerDef): Kit {
+    return readKit(saved.kits[def.id]);
+  }
+
+  equip(def: BrawlerDef, kit: Kit): void {
+    save({ kits: { ...saved.kits, [def.id]: kit } });
+    if (def.id === saved.brawler) this.link?.send({ t: 'me', kit });
   }
 
   setLanguage(language: Language): void {
@@ -384,7 +395,7 @@ export class App {
     this.fullscreen();
     const maps = mapsFor(mode);
     this.link = new SoloLink(
-      { name: saved.name || t('You'), brawler: saved.brawler },
+      { name: saved.name || t('You'), brawler: saved.brawler, kit: this.kitOf(this.brawler) },
       { mode, bots: saved.bots, map: maps[Math.floor(Math.random() * maps.length)].id },
       { message: (m) => this.hear(m) },
     );
@@ -430,7 +441,7 @@ export class App {
     this.link = new HostLink({
       again,
       build: BUILD,
-      me: { name: this.playerName, brawler: saved.brawler },
+      me: { name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) },
       setup: { mode: saved.mode },
       listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       opened: rememberRoom,
@@ -446,7 +457,7 @@ export class App {
     this.newLine();
     this.link = new OnlineLink(
       () => new CallingWire(name),
-      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler }),
+      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) }),
       { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       search ? STRANGERS : FRIENDS,
     );
@@ -462,7 +473,7 @@ export class App {
     this.link = new HostLink({
       open: true,
       build: BUILD,
-      me: { name: this.playerName, brawler: saved.brawler },
+      me: { name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) },
       setup: { mode: search.mode },
       listener: { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
       opened: () => {},
@@ -563,7 +574,7 @@ export class App {
     this.newLine();
     this.link = new OnlineLink(
       socketTo(gameServer() ?? location.origin),
-      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler }),
+      () => ({ token: this.token, name: this.playerName, brawler: saved.brawler, kit: this.kitOf(this.brawler) }),
       { message: (m) => this.hear(m), state: (s) => this.lineChanged(s) },
     );
   }

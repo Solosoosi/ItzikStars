@@ -2,6 +2,7 @@
 // directly, so no game server is needed. It knows the same messages as the real server.
 
 import { BRAWLERS, findBrawler } from '../brawlers/index.ts';
+import type { Kit } from '../kit.ts';
 import { PROTOCOL_VERSION, TICK_RATE } from '../config.ts';
 import type { ClientMessage, ErrorCode, RoomView, ServerMessage, Setup } from '../protocol.ts';
 import { readMessage } from './messages.ts';
@@ -42,7 +43,7 @@ export interface HostOptions {
   kind: RoomView['kind'];
   setup?: Partial<Setup>;
   build?: string;
-  me: { name: string; brawler: string };
+  me: { name: string; brawler: string; kit: Kit };
   /** Messages for the player on this device. */
   hear: (message: ServerMessage) => void;
 }
@@ -144,7 +145,7 @@ export class Host {
     this.guests.set(hello.token, guest);
     send(wire, { t: 'welcome', v: PROTOCOL_VERSION, build: this.build });
     const brawler = findBrawler(hello.brawler)?.id ?? BRAWLERS[0].id;
-    this.room.join({ id: guest.id, name: hello.name, brawler, send: (m) => send(wire, m) });
+    this.room.join({ id: guest.id, name: hello.name, brawler, kit: hello.kit, send: (m) => send(wire, m) });
     return guest;
   }
 

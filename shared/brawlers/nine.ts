@@ -32,6 +32,20 @@ export const nine: BrawlerDef = {
     speed: { percent: 50, seconds: 10 },
     color: '#ff8f7a',
   },
+  stars: [
+    {
+      name: 'One More Set',
+      description: 'Throws three dumbbells instead of two. They are a bit lighter.',
+      hebrew: { name: 'עוד סט אחד', description: 'זורק שלוש משקולות במקום שתיים. הן קצת יותר קלות.' },
+      change: { attack: { bursts: 3, burstDelay: 0.2, damage: 470 } },
+    },
+    {
+      name: 'Protein Shake',
+      description: 'Leg Day starts with a shake that gives him 30% of his health.',
+      hebrew: { name: 'שייק חלבון', description: 'יום רגליים מתחיל בשייק שמחזיר לו 30% מהחיים.' },
+      perk: { afterSuper: { heal: 30 } },
+    },
+  ],
   look: {
     skin: '#d3a07a',
     height: 1.09,

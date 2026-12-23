@@ -44,6 +44,20 @@ export const asif: BrawlerDef = {
     dance: { seconds: 4.5, every: 0.5, damage: 420, radius: 2.5, effects: { knockback: 0.25 } },
     color: '#ffd84a',
   },
+  stars: [
+    {
+      name: 'Bottomless Pouch',
+      description: 'There is always one more thing in there: four instead of three.',
+      hebrew: { name: "פאוץ' בלי תחתית", description: 'תמיד יש שם עוד משהו: ארבעה דברים במקום שלושה.' },
+      change: { attack: { bursts: 4, damage: 420 } },
+    },
+    {
+      name: 'Dance Floor King',
+      description: 'Bigger moves: the dance hits enemies who are farther away.',
+      hebrew: { name: 'מלך הרחבה', description: 'תנועות גדולות יותר: הריקוד פוגע גם ברחוקים יותר.' },
+      change: { super: { dance: { radius: 3.2 } } },
+    },
+  ],
   look: {
     skin: '#dd9f7d',
     height: 1.05,

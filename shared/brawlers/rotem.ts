@@ -33,6 +33,20 @@ export const rotem: BrawlerDef = {
     hack: { typing: 1, seconds: 7.5, look: { shape: 'laptop', color: '#9aa6b8' } },
     color: '#4dff9a',
   },
+  stars: [
+    {
+      name: 'Extra Hot',
+      description: 'The carrots burn longer and much hotter.',
+      hebrew: { name: 'חריף אש', description: 'הגזרים בוערים יותר זמן והרבה יותר חזק.' },
+      change: { attack: { effects: { burn: { damage: 480, seconds: 3 } } } },
+    },
+    {
+      name: 'Firewall',
+      description: 'The hack comes with protection: 40% less damage for 4 seconds.',
+      hebrew: { name: 'חומת אש', description: 'הפריצה באה עם הגנה: 40% פחות נזק ל-4 שניות.' },
+      perk: { afterSuper: { armor: { percent: 40, seconds: 4 } } },
+    },
+  ],
   look: {
     skin: '#f2c5aa',
     height: 1.05,

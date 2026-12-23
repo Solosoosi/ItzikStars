@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 import { PROTOCOL_VERSION } from '../shared/config.ts';
+import { USUAL_KIT } from '../shared/kit.ts';
 import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
 import { Host, type Wire } from '../shared/room/host.ts';
 
@@ -49,13 +50,13 @@ let boss: Inbox;
 
 function make(kind: 'friends' | 'public' = 'friends'): void {
   boss = new Inbox();
-  host = new Host({ code: '1234', kind, build: 'new', setup: { mode: 'knockout', size: 2, bots: 'easy' }, me: { name: 'Dana', brawler: 'avner' }, hear: (m) => boss.all.push(m) });
+  host = new Host({ code: '1234', kind, build: 'new', setup: { mode: 'knockout', size: 2, bots: 'easy' }, me: { name: 'Dana', brawler: 'avner', kit: USUAL_KIT }, hear: (m) => boss.all.push(m) });
 }
 
 function friend(name: string, version = PROTOCOL_VERSION): TestWire {
   const wire = new TestWire();
   host.connect(wire);
-  wire.say({ t: 'hello', v: version, token: `${name}-secret-token-123456`, name, brawler: 'nir' });
+  wire.say({ t: 'hello', v: version, token: `${name}-secret-token-123456`, name, brawler: 'nir', kit: USUAL_KIT });
   return wire;
 }
 

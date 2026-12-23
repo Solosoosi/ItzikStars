@@ -304,6 +304,72 @@ export type SuperAbility = Ability & {
   charge: number;
 };
 
+// -------------------------------------------------- star powers and add-ons
+
+/** Something good that a perk gives for a moment, or at once. */
+export interface Reward {
+  /** So many hundredths of full health. */
+  heal?: number;
+  /** So many attacks come back right away. */
+  ammo?: number;
+  /** Fills this much of the super, out of 100. */
+  charge?: number;
+  speed?: { percent: number; seconds: number };
+  /** Takes less damage. */
+  armor?: { percent: number; seconds: number };
+  /** Hits harder. */
+  damage?: { percent: number; seconds: number };
+}
+
+/** What a star power or a blue add-on does all the time. Numbers without a note are out of 100. */
+export interface Perk {
+  /** Blue extra health. It comes back after `wait` seconds without being hit. */
+  shield?: { hp: number; wait: number };
+  /** Heals so much faster while nobody bothers them. */
+  healing?: number;
+  /** Heals this share of full health every second, even in a fight. */
+  calm?: number;
+  /** Attacks come back so much faster. */
+  reload?: number;
+  /** The super fills up so much faster. */
+  charge?: number;
+  /** Takes so much less damage. */
+  armor?: number;
+  /** Slowing, stunning and pushing work so much less. */
+  tough?: number;
+  /** Whoever gets hit cannot hide in a bush for so many extra seconds. */
+  sight?: number;
+  /** Inside bushes: walks faster, and heals this share of full health every second. */
+  bush?: { speed?: number; heal?: number };
+  /** Only while health is `below` this. */
+  low?: { below: number; damage?: number; reload?: number; speed?: number; armor?: number };
+  /** Everybody else within `radius` tiles loses `damage` health every second, or fills the super a bit every second. */
+  aura?: { radius: number; damage?: number; charge?: number; color: Color };
+  /** Takes less damage while a helper is around. */
+  guards?: { armor: number };
+  /** Every so many seconds, one hit just misses. */
+  dodge?: number;
+  /** Once per life: heals as soon as health is `below` this. `emoji` pops up over the head. */
+  snack?: { below: number; heal: number; emoji: string };
+  afterAttack?: Reward;
+  afterSuper?: Reward;
+  afterKnockout?: Reward;
+}
+
+/** Every field can be left out, all the way down. */
+type Partly<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]?: Partly<T[K]> } : T;
+
+/** Players pick one of two. It changes numbers of the brawler (`change`), does something new (`perk`), or both. */
+export interface StarPower {
+  name: string;
+  /** One short sentence that says what is different. */
+  description: string;
+  hebrew: { name: string; description: string };
+  /** New numbers. `{ attack: { bullets: 3 } }` leaves everything else about the attack as it is. */
+  change?: Partly<Pick<BrawlerDef, 'hp' | 'speed' | 'reload' | 'attack' | 'secondAttack' | 'super'>>;
+  perk?: Perk;
+}
+
 // -------------------------------------------------------------------- looks
 
 export type HairStyle =
@@ -542,6 +608,8 @@ export interface BrawlerDef {
   /** Takes turns with `attack`: first that one, then this one, and so on. */
   secondAttack?: Ability;
   super: SuperAbility;
+  /** Players choose one of the two. Never swap them later: saved choices count on the order. */
+  stars: [StarPower, StarPower];
   look: Look;
   /**
    * The same words for players who use the game in Hebrew. Everything here can be left out,

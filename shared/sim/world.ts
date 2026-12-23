@@ -2,7 +2,7 @@
 // Nothing in here knows about screens or networks. It runs on the server for
 // online matches and inside the browser for matches against bots.
 
-import type { Bullet as BulletSpec, DashAbility, HitEffects, Pool as PoolSpec, SummonAbility, ThrowAbility } from '../brawlers/types.ts';
+import type { Bullet as BulletSpec, DashAbility, HitEffects, Pool as PoolSpec, Reward, SummonAbility, ThrowAbility } from '../brawlers/types.ts';
 import {
   BODY_RADIUS,
   BUSH_SIGHT,
@@ -37,6 +37,7 @@ import {
   isStunned,
   type Motion,
   type Part,
+  sharpen,
   walkingSpeed,
 } from './fighter.ts';
 import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
@@ -228,6 +229,7 @@ export class World {
     this.markAttack(f, angle, (ability.cooldown ?? DEFAULT_COOLDOWN) / this.rate(f));
     this.events.push({ t: 'fire', id: f.id, slot: part, a: Math.round(angle) });
     castAbility(this, f, ability, part, angle, Math.max(0, fire.distance));
+    for (const perk of f.perks) this.reward(f, fire.slot === 1 ? perk.afterSuper : perk.afterAttack);
     return true;
   }
 
@@ -238,7 +240,7 @@ export class World {
 
   /** How hard somebody hits. 1 is normal. */
   private strength(f: Fighter): number {
-    return (1 + f.power * POWER_DAMAGE) * (f.pump && f.pump.until > this.tick ? 1 + f.pump.damage : 1);
+    return (1 + f.power * POWER_DAMAGE) * (f.pump && f.pump.until > this.tick ? 1 + f.pump.damage : 1) * (1 + f.edge.damage);
   }
 
   private markAttack(f: Fighter, angle: number, cooldown: number): void {
@@ -276,7 +278,8 @@ export class World {
       if (queued.until < tick) f.queued = null;
       else if (this.fire(f, queued)) f.queued = null;
     }
-    if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f)) / f.def.reload);
+    if (f.perks.length > 0) this.stepPerks(f);
+    if (f.ammo < MAX_AMMO) f.ammo = Math.min(MAX_AMMO, f.ammo + (DT * this.rate(f) * (1 + f.edge.reload)) / f.def.reload);
     if (f.motion) this.stepMotion(f);
     if (f.ride) this.stepRide(f, f.ride);
     if (f.dance) this.stepDance(f, f.dance);
@@ -291,8 +294,48 @@ export class World {
     if (!quiet) f.nextRegen = tick;
     else if (f.hp < f.maxHp && tick >= f.nextRegen) {
       f.nextRegen = tick + TICK_RATE;
-      this.heal(f, f.maxHp * REGEN_SHARE, null);
+      this.heal(f, f.maxHp * REGEN_SHARE * (1 + f.edge.healing), null);
     }
+  }
+
+  /** Everything that star powers and add-ons do by themselves. */
+  private stepPerks(f: Fighter): void {
+    const inBush = this.grid.inBush(f.x, f.y);
+    sharpen(f, inBush, this.structures.some((s) => s.alive && s.owner === f));
+    // What happens bit by bit happens twice a second, but not for everybody at the same time.
+    const pulse = (this.tick + f.id * 4) % PULSE === 0;
+    const share = PULSE / TICK_RATE;
+    for (const { shield, calm, bush, aura } of f.perks) {
+      if (shield && f.shield < f.maxShield && this.tick - f.lastHurt >= ticks(shield.wait)) {
+        if (f.shield === 0) this.events.push({ t: 'perk', id: f.id, k: 'shield' });
+        // It takes a second to grow back.
+        f.shield = Math.min(f.maxShield, f.shield + shield.hp * DT);
+      }
+      if (!pulse) continue;
+      if (calm) this.heal(f, (f.maxHp * calm * share) / 100, null);
+      if (bush?.heal && inBush && !isAirborne(f)) this.heal(f, (f.maxHp * bush.heal * share) / 100, null);
+      if (!aura) continue;
+      for (const enemy of this.fighters) {
+        if (!enemy.alive || enemy.team === f.team || isAirborne(enemy) || distance(f.x, f.y, enemy.x, enemy.y) > aura.radius) continue;
+        if (!this.grid.clearShot(f.x, f.y, enemy.x, enemy.y)) continue;
+        if (aura.damage) this.hurt(enemy, aura.damage * share * this.strength(f), f, false);
+        if (aura.charge) f.charge = Math.min(1, f.charge + (aura.charge * share) / 100);
+      }
+    }
+  }
+
+  /** Hands out what a star power promises after an attack, a super or a knockout. */
+  private reward(f: Fighter, reward: Reward | undefined): void {
+    if (!reward || !f.alive) return;
+    const { heal, ammo, charge, speed, armor, damage } = reward;
+    const { tick } = this;
+    if (heal) this.heal(f, (f.maxHp * heal) / 100, null);
+    if (ammo) f.ammo = Math.min(MAX_AMMO, f.ammo + ammo);
+    if (charge) f.charge = Math.min(1, f.charge + charge / 100);
+    // Nothing that is already better gets worse.
+    if (speed && !(f.haste && f.haste.until > tick && f.haste.share > speed.percent / 100)) f.haste = { share: speed.percent / 100, until: tick + ticks(speed.seconds) };
+    if (armor && !(f.guard && f.guard.until > tick && f.guard.share > armor.percent / 100)) f.guard = { share: armor.percent / 100, until: tick + ticks(armor.seconds) };
+    if (damage && !(f.pump && f.pump.until > tick)) f.pump = { damage: damage.percent / 100, rate: 0, until: tick + ticks(damage.seconds) };
   }
 
   /** Runs over whoever is in the way, but not the same one again right away. */
@@ -454,6 +497,9 @@ export class World {
     f.doubleUntil = 0;
     f.respawnAt = -1;
     f.hp = f.maxHp;
+    f.shield = f.maxShield;
+    f.nextDodge = 0;
+    f.snacked = false;
     f.ammo = MAX_AMMO;
     f.immuneUntil = first ? 0 : this.tick + ticks(SPAWN_SHIELD);
     if (!first) this.events.push({ t: 'spawn', id: f.id });
@@ -479,21 +525,52 @@ export class World {
     if (target.kind === 'fighter') {
       if (target.immuneUntil > this.tick || isAirborne(target)) return 0;
       if (target.guard && target.guard.until > this.tick) amount *= 1 - target.guard.share;
+      amount *= 1 - target.edge.armor;
       target.lastHurt = this.tick;
       target.revealedUntil = Math.max(target.revealedUntil, this.tick + ticks(REVEAL_SECONDS));
     } else {
       this.version.structures++;
     }
     amount = Math.max(1, Math.round(amount));
-    const dealt = Math.min(amount, target.hp);
-    target.hp -= dealt;
+    let shielded = 0;
+    if (target.kind === 'fighter' && target.shield > 0) {
+      shielded = Math.min(amount, target.shield);
+      target.shield -= shielded;
+      // A last crumb of it is no use to anybody.
+      if (target.shield < 1) {
+        target.shield = 0;
+        this.events.push({ t: 'perk', id: target.id, k: 'crack' });
+      }
+    }
+    const taken = Math.min(Math.round(amount - shielded), target.hp);
+    const dealt = Math.round(shielded + taken);
+    target.hp -= taken;
     this.events.push({ t: 'hit', id: target.id, n: amount, by: by?.id ?? -1 });
     if (by && by !== target) {
       if (target.kind === 'fighter') by.stats.damage += dealt;
-      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + dealt / by.def.super.charge);
+      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (1 + by.edge.charge)) / by.def.super.charge);
     }
     if (target.hp <= 0) this.knockOut(target, by === target ? null : by);
+    else if (target.kind === 'fighter' && !target.snacked) this.snack(target);
     return dealt;
+  }
+
+  /** A bite at the last moment, for whoever has a sandwich with them. */
+  private snack(f: Fighter): void {
+    const snack = f.perks.find((perk) => perk.snack)?.snack;
+    if (!snack || (f.hp / f.maxHp) * 100 >= snack.below) return;
+    f.snacked = true;
+    this.events.push({ t: 'perk', id: f.id, k: 'snack' });
+    this.heal(f, (f.maxHp * snack.heal) / 100, null);
+  }
+
+  /** Lets one hit fly past somebody who is good at that. */
+  private dodges(f: Fighter): boolean {
+    const every = f.perks.find((perk) => perk.dodge)?.dodge;
+    if (!every || this.tick < f.nextDodge || f.immuneUntil > this.tick) return false;
+    f.nextDodge = this.tick + ticks(every);
+    this.events.push({ t: 'perk', id: f.id, k: 'dodge' });
+    return true;
   }
 
   heal(f: Fighter, amount: number, by: Fighter | null): void {
@@ -516,19 +593,27 @@ export class World {
     dy: number,
   ): void {
     const wasImmune = target.kind === 'fighter' && target.immuneUntil > this.tick;
+    if (target.kind === 'fighter' && this.dodges(target)) return;
     const dealt = this.hurt(target, damage * this.strength(by), by, src === 0 || src === 3);
+    if (target.kind === 'fighter' && target.alive && !wasImmune) {
+      for (const { sight } of by.perks) if (sight) target.revealedUntil = Math.max(target.revealedUntil, this.tick + ticks(REVEAL_SECONDS + sight));
+    }
     if (!effects || wasImmune) return;
     if (effects.lifesteal) this.heal(by, dealt * effects.lifesteal, by);
     if (target.kind !== 'fighter' || !target.alive) return;
-    if (effects.slow) {
-      target.slow = { share: effects.slow.percent / 100, until: this.tick + ticks(effects.slow.seconds) };
-    }
-    if (effects.stun) this.stun(target, effects.stun);
+    /** What gets through to those who are not easily moved. */
+    const through = 1 - target.edge.tough;
+    if (effects.slow && through > 0) this.slow(target, effects.slow);
+    if (effects.stun && through > 0) this.stun(target, effects.stun * through);
     if (effects.burn) {
       const hits = Math.max(1, Math.round(ticks(effects.burn.seconds) / PULSE));
       target.burn = { perHit: effects.burn.damage / hits, hits, next: this.tick + PULSE, by, poison: effects.burn.poison };
     }
-    if (effects.knockback) this.push(target, dx, dy, effects.knockback);
+    if (effects.knockback && through > 0) this.push(target, dx, dy, effects.knockback * through);
+  }
+
+  private slow(f: Fighter, { percent, seconds }: { percent: number; seconds: number }): void {
+    if (f.edge.tough < 1) f.slow = { share: (percent / 100) * (1 - f.edge.tough), until: this.tick + ticks(seconds) };
   }
 
   private stun(f: Fighter, seconds: number): void {
@@ -613,7 +698,10 @@ export class World {
     }
     this.rules.dropBall?.(target);
     target.stats.deaths++;
-    if (by) by.stats.knockouts++;
+    if (by) {
+      by.stats.knockouts++;
+      for (const perk of by.perks) this.reward(by, perk.afterKnockout);
+    }
     target.motion = null;
     target.queued = null;
     target.burn = target.slow = target.haste = target.guard = target.pump = null;
@@ -774,7 +862,7 @@ export class World {
           if (spec.heal) this.heal(f, spec.heal * share, owner);
           continue;
         }
-        if (spec.slow) f.slow = { share: spec.slow.percent / 100, until: this.tick + ticks(spec.slow.seconds) };
+        if (spec.slow) this.slow(f, spec.slow);
         if (spec.damage) this.hurt(f, spec.damage * share * this.strength(owner), owner, pool.src === 0 || pool.src === 3);
       }
     }

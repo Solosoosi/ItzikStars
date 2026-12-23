@@ -3,10 +3,12 @@
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { SPEEDS } from '../../../shared/config.ts';
+import { findGear, type GearId, GEARS } from '../../../shared/gears.ts';
+import { withStar } from '../../../shared/kit.ts';
 import type { App } from '../app.ts';
-import { abilityWords, brawlerName, brawlerTitle, t, type Text } from '../lang/index.ts';
+import { abilityWords, brawlerName, brawlerTitle, t, type Text, upgradeWords } from '../lang/index.ts';
 import { el, icon, type IconName, nameOf } from './dom.ts';
-import { button, face, iconButton } from './parts.ts';
+import { button, face, GEAR_ICONS, iconButton } from './parts.ts';
 
 const SPEED_WORDS: Record<BrawlerDef['speed'], Text> = { slow: 'Slow', normal: 'Normal', fast: 'Fast', 'very fast': 'Very fast' };
 
@@ -24,10 +26,15 @@ const move = (def: BrawlerDef, ability: Ability, name: IconName, kind: string): 
   );
 };
 
+type Page = 'powers' | 'star' | 'gears';
+
+const heading = (def: BrawlerDef): HTMLElement[] => [
+  el('header', {}, nameOf(brawlerName(def), 'name inked'), el('span', { class: 'role', text: t(def.role) })),
+  el('p', { class: 'title', text: brawlerTitle(def), attrs: { dir: 'auto' } }),
+];
+
 function facts(def: BrawlerDef): HTMLElement[] {
   return [
-    el('header', {}, nameOf(brawlerName(def), 'name inked'), el('span', { class: 'role', text: t(def.role) })),
-    el('p', { class: 'title', text: brawlerTitle(def), attrs: { dir: 'auto' } }),
     el(
       'dl',
       {},
@@ -40,16 +47,90 @@ function facts(def: BrawlerDef): HTMLElement[] {
   ];
 }
 
+/** The two star powers. A tap counts at once. */
+function starPowers(app: App, def: BrawlerDef, again: () => void): HTMLElement[] {
+  const kit = app.kitOf(def);
+  const star = (which: 0 | 1) => {
+    const words = upgradeWords(def.stars[which]);
+    return el(
+      'button',
+      {
+        class: 'star-power',
+        attrs: { 'aria-pressed': String(kit.star === which) },
+        tap: () => {
+          app.equip(def, { ...kit, star: which });
+          app.click('pick');
+          again();
+        },
+      },
+      icon('star'),
+      el('span', {}, el('b', { text: words.name, attrs: { dir: 'auto' } }), el('small', { text: words.description, attrs: { dir: 'auto' } })),
+    );
+  };
+  return [el('h4', { text: t('Your star power: pick one') }), star(0), star(1)];
+}
+
+/** The blue add-ons. `latest` is the one whose words are shown. */
+function addOns(app: App, def: BrawlerDef, latest: GearId, again: (latest: GearId) => void): HTMLElement[] {
+  const kit = app.kitOf(def);
+  const gear = (id: GearId, name: string) =>
+    el(
+      'button',
+      {
+        class: 'gear',
+        attrs: { 'aria-pressed': String(kit.gears.includes(id)), 'aria-label': name, title: name },
+        tap: () => {
+          // The newest one stays, and the older one makes room.
+          if (!kit.gears.includes(id)) app.equip(def, { ...kit, gears: [kit.gears[1], id] });
+          app.click('pick');
+          again(id);
+        },
+      },
+      icon(GEAR_ICONS[id]),
+    );
+  const about = findGear(latest);
+  const words = about && upgradeWords(about);
+  return [
+    el('h4', { text: t('Your add-ons: pick two') }),
+    el('div', { class: 'gears' }, ...GEARS.map((g) => gear(g.id, upgradeWords(g).name))),
+    el('p', { class: 'gear-words' }, el('b', { text: `${words?.name}:` }), ' ', words?.description ?? ''),
+  ];
+}
+
+/** Stays the same while you look at one brawler after the other. */
+let page: Page = 'powers';
+
 export function brawlersScreen(app: App): HTMLElement {
   let shown = app.brawler;
   const info = el('section', { class: 'about' });
   const cards = BRAWLERS.map((def) =>
     el('button', { class: 'card', vars: { card: def.color }, tap: () => look(def) }, face(app, def.id), nameOf(brawlerName(def), 'name inked')),
   );
+  const fill = (latest: GearId) => {
+    const tab = (name: Page, words: Text, sign: IconName) =>
+      el(
+        'button',
+        {
+          attrs: { 'aria-pressed': String(page === name) },
+          tap: () => {
+            page = name;
+            fill(latest);
+          },
+        },
+        icon(sign),
+        t(words),
+      );
+    info.replaceChildren(
+      ...heading(shown),
+      el('div', { class: 'tabs', attrs: { role: 'group' } }, tab('powers', 'Powers', 'bolt'), tab('star', 'Star power', 'star'), tab('gears', 'Add-ons', 'shield')),
+      // The numbers are the ones you get with your star power.
+      ...(page === 'powers' ? facts(withStar(shown, app.kitOf(shown).star)) : page === 'star' ? starPowers(app, shown, () => fill(latest)) : addOns(app, shown, latest, fill)),
+    );
+  };
   const look = (def: BrawlerDef) => {
     shown = def;
     app.paint(def);
-    info.replaceChildren(...facts(def));
+    fill(app.kitOf(def).gears[1]);
     cards.forEach((card, i) => card.setAttribute('aria-pressed', String(BRAWLERS[i] === def)));
   };
   const screen = el(

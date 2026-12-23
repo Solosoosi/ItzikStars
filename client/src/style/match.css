@@ -64,6 +64,23 @@
 .plate.mate .name { color: #9fd3ff; }
 .plate.enemy .name { color: #ff9d9d; }
 
+/* The blue extra health sits right on top of the health bar. */
+.plate .shield {
+  height: 0.5em;
+  margin: 0 0.3em -1.5px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0.25em 0.25em 0 0;
+  background: #22386b;
+  overflow: hidden;
+}
+
+.plate .shield i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#c9f3ff 0 40%, #45bdff 40%);
+  transform-origin: left;
+}
+
 .plate .bar {
   position: relative;
   height: 1em;

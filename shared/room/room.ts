@@ -4,6 +4,7 @@
 
 import { BRAWLERS, findBrawler } from '../brawlers/index.ts';
 import { TICK_RATE, ticks } from '../config.ts';
+import { type Kit, randomKit } from '../kit.ts';
 import { findMap, mapsFor } from '../maps/index.ts';
 import { findMode, MODES } from '../modes/index.ts';
 import {
@@ -39,6 +40,7 @@ interface Member {
   id: string;
   name: string;
   brawler: string;
+  kit: Kit;
   team: number;
   online: boolean;
   send: (message: ServerMessage) => void;
@@ -51,6 +53,7 @@ export interface Newcomer {
   id: string;
   name: string;
   brawler: string;
+  kit: Kit;
   send: (message: ServerMessage) => void;
 }
 
@@ -170,6 +173,7 @@ export class Room {
       case 'me':
         if (message.name) member.name = message.name;
         if (message.brawler && findBrawler(message.brawler)) member.brawler = message.brawler;
+        if (message.kit) member.kit = message.kit;
         if (message.team !== undefined && message.team !== member.team && this.count(message.team) < this.setup.size) {
           member.team = message.team;
         }
@@ -222,7 +226,7 @@ export class Room {
     const people = this.members.filter((m) => m.online);
     const seats: Seat[] = people.map((m, i) => {
       m.fighter = i;
-      return { name: m.name, brawler: m.brawler, team: m.team, bot: false };
+      return { name: m.name, brawler: m.brawler, kit: m.kit, team: m.team, bot: false };
     });
     const names = this.shuffle(BOT_NAMES);
     const addBot = (team: number) => {
@@ -231,6 +235,7 @@ export class Room {
       seats.push({
         name: names[seats.length % names.length],
         brawler: this.pick(fresh.length ? fresh : BRAWLERS).id,
+        kit: randomKit(this.random),
         team,
         bot: true,
       });

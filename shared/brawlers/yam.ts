@@ -33,6 +33,20 @@ export const yam: BrawlerDef = {
     ride: { as: 'snowboard' },
     color: '#9fdcff',
   },
+  stars: [
+    {
+      name: 'Black Ice',
+      description: 'The snowballs are even colder: enemies walk much slower.',
+      hebrew: { name: 'קרח שחור', description: 'כדורי השלג עוד יותר קרים: יריבים הולכים הרבה יותר לאט.' },
+      change: { attack: { effects: { slow: { percent: 35, seconds: 1.3 } } } },
+    },
+    {
+      name: 'Warm Hoodie',
+      description: 'On the snowboard he takes 30% less damage.',
+      hebrew: { name: 'סווטשירט חם', description: 'על הסנובורד הוא חוטף 30% פחות נזק.' },
+      change: { super: { shield: { percent: 30, seconds: 8 } } },
+    },
+  ],
   look: {
     skin: '#cb9672',
     height: 1.04,

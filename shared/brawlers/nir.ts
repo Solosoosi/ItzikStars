@@ -51,6 +51,20 @@ export const nir: BrawlerDef = {
     weapon: { damage: 260, every: 0.75, range: 4.5, speed: 11, size: 0.2, look: { shape: 'jelly', color: '#f0b340' } },
     color: '#e0a526',
   },
+  stars: [
+    {
+      name: 'One More Eindornik',
+      description: 'Three Eindorniks climb out of the ground instead of two.',
+      hebrew: { name: 'עוד עינדורניק', description: 'שלושה עינדורניקים בוקעים מהאדמה במקום שניים.' },
+      change: { super: { count: 3, hp: 1700 } },
+    },
+    {
+      name: 'Royal Guard',
+      description: 'As long as one Eindornik stands, the king takes 20% less damage.',
+      hebrew: { name: 'המשמר המלכותי', description: 'כל עוד עינדורניק אחד עומד, המלך חוטף 20% פחות נזק.' },
+      perk: { guards: { armor: 20 } },
+    },
+  ],
   look: {
     skin: '#f2c8ae',
     height: 1.06,

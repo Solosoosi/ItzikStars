@@ -33,6 +33,20 @@ export const amon: BrawlerDef = {
     drinks: { shape: 'water', color: '#c4e9ff' },
     color: '#c4a5ff',
   },
+  stars: [
+    {
+      name: 'Aura Farming',
+      description: 'Enemies close by have to look at him, and that fills his super.',
+      hebrew: { name: 'אאורה פארמינג', description: 'יריבים קרובים חייבים להסתכל עליו, וזה ממלא לו את האולטי.' },
+      perk: { aura: { radius: 6.5, charge: 2.5, color: '#b58cff' } },
+    },
+    {
+      name: 'Shared Joy',
+      description: 'The sun gives friends health too, and more of it comes back to him.',
+      hebrew: { name: 'שמחה משותפת', description: 'השמש נותנת חיים גם לחברים, ויותר מהם חוזרים אליו.' },
+      change: { attack: { heal: 400, effects: { lifesteal: 0.28 } } },
+    },
+  ],
   look: {
     skin: '#dfb08c',
     height: 1.07,

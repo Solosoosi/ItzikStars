@@ -6,6 +6,7 @@ import { Clock } from '../client/src/game/clock.ts';
 import { Self } from '../client/src/game/self.ts';
 import { Track } from '../client/src/game/track.ts';
 import { DT, SPEEDS } from '../shared/config.ts';
+import { USUAL_KIT } from '../shared/kit.ts';
 import { findMap } from '../shared/maps/index.ts';
 import { distance } from '../shared/math.ts';
 import type { ServerMessage, Snapshot, WireCommand } from '../shared/protocol.ts';
@@ -64,7 +65,7 @@ function run(lagMs: number, jitterMs: number, seconds = 25): Report {
     return { id, i, down, up, clock: new Clock(), self: new Self(new Grid(map.width, map.height, map.tiles)), other: new Track(), move: -1, turnAt: 0, waiting: 0, x: 0, y: 0, ox: NaN, oy: NaN, alive: true, seen: false, begins: 1e9 };
   });
   let now = 0;
-  for (const p of people) room.join({ id: p.id, name: p.id, brawler: 'rotem', send: (m) => p.down.send(m, now) });
+  for (const p of people) room.join({ id: p.id, name: p.id, brawler: 'rotem', kit: USUAL_KIT, send: (m) => p.down.send(m, now) });
   room.handle('a', { t: 'start' });
 
   const report: Report = { ownJump: 0, ownGap: 0, otherJump: 0, walked: 0 };

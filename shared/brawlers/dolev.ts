@@ -63,6 +63,20 @@ export const dolev: BrawlerDef = {
     weapon: { damage: 460, every: 0.9, range: 5, speed: 11, size: 0.3, look: { shape: 'promotion', color: '#6d3fc4' } },
     color: '#8a4fd0',
   },
+  stars: [
+    {
+      name: 'Promotions for All',
+      description: 'The promotion flies through everybody. Nobody is left out.',
+      hebrew: { name: 'קידום לכולם', description: 'הקידום עובר דרך כולם. אף אחד לא נשאר בחוץ.' },
+      change: { attack: { pierce: true, size: 0.36 } },
+    },
+    {
+      name: "Let's Take a Break",
+      description: 'When it gets serious he runs: 25% faster below half health.',
+      hebrew: { name: 'בוא ניקח הפסקה', description: 'כשזה נהיה רציני הוא בורח: 25% מהר יותר מתחת לחצי חיים.' },
+      perk: { low: { below: 50, speed: 25 } },
+    },
+  ],
   look,
   hebrew: {
     name: 'דולב',

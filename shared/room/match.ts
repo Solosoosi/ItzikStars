@@ -3,6 +3,7 @@
 
 import { findBrawler } from '../brawlers/index.ts';
 import { INTRO_SECONDS, ticks } from '../config.ts';
+import type { Kit } from '../kit.ts';
 import type { GameMap } from '../maps/types.ts';
 import type { ModeDef } from '../modes/types.ts';
 import {
@@ -20,6 +21,8 @@ import { World } from '../sim/world.ts';
 export interface Seat {
   name: string;
   brawler: string;
+  /** Leave it out to play without a star power and add-ons. */
+  kit?: Kit;
   team: number;
   bot: boolean;
 }
@@ -31,6 +34,7 @@ interface Player {
   commands: Command[];
   /** Steps this player may still use up. Stops anyone from moving faster than time. */
   budget: number;
+  star: 0 | 1;
   lastSeq: number;
   sent: Sent;
 }
@@ -63,15 +67,16 @@ export class Match {
       const def = findBrawler(seat.brawler);
       if (!def) throw new Error(`Unknown brawler "${seat.brawler}"`);
       // Without teams everyone is their own team.
-      return createFighter(id, seat.name, def, options.mode.teams ? seat.team : id, seat.bot);
+      return createFighter(id, seat.name, def, options.mode.teams ? seat.team : id, seat.bot, seat.kit);
     });
     this.world = new World(options.map, options.mode, fighters, options.seed);
     this.world.frozenUntil = ticks(INTRO_SECONDS);
-    this.players = fighters.map((fighter) => ({
+    this.players = fighters.map((fighter, i) => ({
       fighter,
       bot: fighter.bot ? new Bot(this.world, fighter, options.level) : null,
       commands: [],
       budget: 0,
+      star: options.seats[i].kit?.star ?? 0,
       lastSeq: 0,
       sent: { ...NOTHING_SENT },
     }));
@@ -144,7 +149,7 @@ export class Match {
       you: id,
       tick: world.tick,
       begins: world.frozenUntil,
-      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, team: f.team, bot: f.bot })),
+      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, star: this.players[f.id].star, team: f.team, bot: f.bot })),
       broken: [...world.broken],
     };
   }
@@ -224,6 +229,7 @@ export class Match {
         id: f.id,
         name: f.name,
         brawler: f.def.id,
+        star: this.players[f.id].star,
         team: f.team,
         bot: f.bot,
         place: result.places?.[f.id] ?? 0,
@@ -254,5 +260,5 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.motion?.kind === 'hug') flags |= Flag.Hugging;
   if (f.hackedUntil > tick) flags |= Flag.Hacked;
   if (f.next) flags |= Flag.Second;
-  return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power];
+  return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power, Math.ceil(f.shield)];
 }

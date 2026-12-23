@@ -51,6 +51,21 @@ export const template: BrawlerDef = {
     look: { shape: 'pizza', color: '#ffb347' },
   },
 
+  stars: [
+    {
+      name: 'Two Balls',
+      description: 'Kicks two balls instead of one. They are a bit softer.',
+      hebrew: { name: 'שני כדורים', description: 'בועט שני כדורים במקום אחד. הם קצת יותר רכים.' },
+      change: { attack: { bursts: 2, damage: 700 } },
+    },
+    {
+      name: 'Second Wind',
+      description: 'Every knockout gives a quarter of the health back.',
+      hebrew: { name: 'אוויר חדש', description: 'כל נוק־אאוט מחזיר רבע מהחיים.' },
+      perk: { afterKnockout: { heal: 25 } },
+    },
+  ],
+
   look: {
     skin: '#e0ac85',
     height: 1,

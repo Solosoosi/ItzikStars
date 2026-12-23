@@ -38,6 +38,20 @@ export const nitzan: BrawlerDef = {
     effects: { knockback: 5 },
     color: '#4f9bff',
   },
+  stars: [
+    {
+      name: 'New Batteries',
+      description: 'The megaphone is even louder, and the waves reach farther.',
+      hebrew: { name: 'סוללות חדשות', description: 'המגפון חזק עוד יותר, והגלים מגיעים רחוק יותר.' },
+      change: { attack: { range: 8.6 } },
+    },
+    {
+      name: 'Road Block',
+      description: 'After the scream nobody gets anywhere: everyone walks at half speed.',
+      hebrew: { name: 'חוסמים את הכביש', description: 'אחרי הצעקה אף אחד לא מתקדם: כולם הולכים בחצי מהירות.' },
+      change: { super: { effects: { slow: { percent: 50, seconds: 2.5 } } } },
+    },
+  ],
   look: {
     skin: '#f1cbb3',
     height: 1.05,

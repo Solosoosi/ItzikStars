@@ -30,6 +30,20 @@ export const heiblum: BrawlerDef = {
     charge: 5000,
     color: '#cfe8d5',
   },
+  stars: [
+    {
+      name: 'Noise Cancelling',
+      description: 'He hears nothing, so nothing can slow him, stun him or push him.',
+      hebrew: { name: 'ביטול רעשים', description: 'לא שומע כלום, אז שום דבר לא מאט, מהמם או דוחף אותו.' },
+      perk: { tough: 100 },
+    },
+    {
+      name: 'Lucky Bounce',
+      description: 'The headphones bounce off walls, so even a miss can hit.',
+      hebrew: { name: 'פספוס עם מזל', description: 'האוזניות קופצות מהקירות, אז גם פספוס יכול לפגוע.' },
+      change: { attack: { bounces: 2, range: 11 } },
+    },
+  ],
   look: {
     skin: '#f5cdb4',
     height: 1.1,

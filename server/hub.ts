@@ -4,6 +4,7 @@ import { randomInt, randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { BRAWLERS, findBrawler } from '../shared/brawlers/index.ts';
 import { PROTOCOL_VERSION, TICK_RATE } from '../shared/config.ts';
+import type { Kit } from '../shared/kit.ts';
 import { type ClientMessage, CODE_LENGTH, type ErrorCode, type ServerMessage } from '../shared/protocol.ts';
 import { Room } from '../shared/room/room.ts';
 import { readMessage } from '../shared/room/messages.ts';
@@ -25,6 +26,7 @@ interface Session {
   id: string;
   name: string;
   brawler: string;
+  kit: Kit;
   room: Room | null;
   socket: WebSocket | null;
   lostAt: number;
@@ -151,13 +153,14 @@ export class Hub {
   private enter(socket: WebSocket, hello: Extract<ClientMessage, { t: 'hello' }>): Session {
     let session = this.sessions.get(hello.token);
     if (!session) {
-      session = { token: hello.token, id: randomUUID().slice(0, 8), name: '', brawler: '', room: null, socket, lostAt: 0, wrongCodes: 0 };
+      session = { token: hello.token, id: randomUUID().slice(0, 8), name: '', brawler: '', kit: hello.kit, room: null, socket, lostAt: 0, wrongCodes: 0 };
       this.sessions.set(hello.token, session);
     }
     const old = session.socket;
     session.socket = socket;
     session.name = hello.name;
     session.brawler = findBrawler(hello.brawler)?.id ?? BRAWLERS[0].id;
+    session.kit = hello.kit;
     if (old && old !== socket) old.close(4001, 'opened somewhere else');
     send(socket, { t: 'welcome', v: PROTOCOL_VERSION, build: this.build });
     if (session.room?.has(session.id)) session.room.setOnline(session.id, (m) => send(socket, m));
@@ -209,6 +212,7 @@ export class Hub {
       case 'me':
         if (message.name) session.name = message.name;
         if (message.brawler) session.brawler = message.brawler;
+        if (message.kit) session.kit = message.kit;
         break;
       default:
     }
@@ -219,7 +223,7 @@ export class Hub {
     if (session.room && session.room !== room) session.room.leave(session.id);
     session.room = room;
     const { socket } = session;
-    room.join({ id: session.id, name: session.name, brawler: session.brawler, send: (m) => send(socket, m) });
+    room.join({ id: session.id, name: session.name, brawler: session.brawler, kit: session.kit, send: (m) => send(socket, m) });
   }
 
   private open(kind: 'friends' | 'public', setup?: ConstructorParameters<typeof Room>[0]['setup']): Room | null {

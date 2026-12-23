@@ -7,7 +7,7 @@ import { iPhoneBrowser } from '../phone.ts';
 import { save, saved } from '../store.ts';
 import { el, icon, nameOf } from './dom.ts';
 import { friendsWindow } from './friends.ts';
-import { button, face, iconButton, modeCard, nameField, windowBox } from './parts.ts';
+import { button, face, GEAR_ICONS, iconButton, modeCard, nameField, windowBox } from './parts.ts';
 import { homeScreenTip, settingsWindow } from './settings.ts';
 
 export const logo = (): HTMLElement =>
@@ -62,7 +62,12 @@ export function homeScreen(app: App): HTMLElement {
       'button',
       { class: 'sign', tap: () => app.go('brawlers'), attrs: { 'aria-label': `${brawlerName(brawler)}. ${t('Choose another brawler')}` } },
       nameOf(brawlerName(brawler)),
-      el('small', { text: brawlerTitle(brawler), attrs: { dir: 'auto' } }),
+      el(
+        'span',
+        { class: 'under' },
+        el('small', { text: brawlerTitle(brawler), attrs: { dir: 'auto' } }),
+        el('span', { class: 'wears', attrs: { 'aria-hidden': 'true' } }, ...app.kitOf(brawler).gears.map((id) => icon(GEAR_ICONS[id]))),
+      ),
     ),
     el(
       'div',

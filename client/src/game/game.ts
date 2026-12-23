@@ -7,6 +7,7 @@ import { findBrawler } from '../../../shared/brawlers/index.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Look, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, TICK_RATE } from '../../../shared/config.ts';
+import { withStar } from '../../../shared/kit.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
@@ -178,7 +179,7 @@ export class Game {
       const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
       const view = new FighterView({
         player,
-        def: findBrawler(player.brawler) ?? template,
+        def: withStar(findBrawler(player.brawler) ?? template, player.star),
         relation,
         plate: this.plates.add(playerName(player), relation),
         particles: this.particles,
@@ -715,6 +716,23 @@ export class Game {
         this.noise('pop', view.x, view.y);
         return;
       }
+      case 'perk': {
+        const view = this.fighters[event.id];
+        const spot = this.spotOf(event.id);
+        if (!spot || !view.present) return;
+        const mine = view === this.me ? 1 : 0.6;
+        if (event.k === 'dodge') {
+          this.plates.number(spot.x, spot.y, t('Missed!'), 'dealt');
+          this.noise('miss', spot.x, spot.y, mine);
+        } else if (event.k === 'snack') {
+          view.plate.say(view.def.stars[view.player.star].perk?.snack?.emoji ?? '😋');
+          this.noise('snack', spot.x, spot.y, mine);
+        } else {
+          effects.shield(spot.x, spot.y, event.k === 'crack');
+          this.noise(event.k, spot.x, spot.y, mine);
+        }
+        return;
+      }
     }
   }
 
@@ -801,7 +819,7 @@ export class Game {
       view.plate.show(view.present);
       if (!view.present) continue;
       const mine = view === me;
-      view.plate.set({ hp: view.hp, maxHp: view.maxHp, stars: view.carry, power: view.power, ammo: mine ? self.ammo : undefined });
+      view.plate.set({ hp: view.hp, maxHp: view.maxHp, shield: view.shield, stars: view.carry, power: view.power, ammo: mine ? self.ammo : undefined });
     }
 
     this.followWithCamera(dt);

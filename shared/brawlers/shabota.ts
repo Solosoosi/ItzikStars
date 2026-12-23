@@ -35,6 +35,20 @@ export const shabota: BrawlerDef = {
     ride: { damage: 850, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
     color: '#8dffc4',
   },
+  stars: [
+    {
+      name: 'Off the Post',
+      description: 'The ball bounces off walls three times, and it flies farther.',
+      hebrew: { name: 'קורה ופנימה', description: 'הכדור קופץ מהקירות שלוש פעמים, ועף רחוק יותר.' },
+      change: { attack: { bounces: 3, range: 10 } },
+    },
+    {
+      name: 'Goal Celebration',
+      description: 'Every knockout counts as a goal: he heals and runs 35% faster.',
+      hebrew: { name: 'חגיגת גול', description: 'כל נוק־אאוט הוא גול: הוא מתרפא קצת ורץ 35% יותר מהר.' },
+      perk: { afterKnockout: { heal: 20, speed: { percent: 35, seconds: 4 } } },
+    },
+  ],
   look: {
     skin: '#f1c6aa',
     height: 1.02,

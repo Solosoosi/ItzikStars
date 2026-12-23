@@ -36,6 +36,20 @@ export const tima: BrawlerDef = {
     effects: { knockback: 1.6 },
     color: '#ffcf3f',
   },
+  stars: [
+    {
+      name: 'Tank Armor',
+      description: 'Below half health he takes 25% less damage.',
+      hebrew: { name: 'שריון של טנק', description: 'מתחת לחצי חיים הוא חוטף 25% פחות נזק.' },
+      perk: { low: { below: 50, armor: 25 } },
+    },
+    {
+      name: 'Hugs Heal',
+      description: 'A good hug helps both sides. Well, mostly him: he gets health.',
+      hebrew: { name: 'חיבוק מרפא', description: 'חיבוק טוב עוזר לשני הצדדים. טוב, בעיקר לו: הוא מקבל חיים.' },
+      change: { super: { effects: { lifesteal: 1 } } },
+    },
+  ],
   look: {
     skin: '#eab394',
     height: 1,

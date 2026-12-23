@@ -2,6 +2,7 @@
 // Matches against bots use the same messages, only without a network in between.
 
 import type { ModeId, ModeState } from './modes/types.ts';
+import type { Kit } from './kit.ts';
 import type { BotLevel } from './sim/bots.ts';
 import type { GameEvent, PickupKind, Source } from './sim/events.ts';
 import type { Slot } from './sim/fighter.ts';
@@ -24,12 +25,12 @@ export interface Setup {
 
 export type ClientMessage =
   /** First message on every connection. The token is a secret that lets you come back after losing signal. */
-  | { t: 'hello'; v: number; token: string; name: string; brawler: string }
+  | { t: 'hello'; v: number; token: string; name: string; brawler: string; kit: Kit }
   | { t: 'quick'; mode: ModeId }
   | { t: 'create'; setup?: Partial<Setup> }
   | { t: 'join'; code: string }
   | { t: 'leave' }
-  | { t: 'me'; name?: string; brawler?: string; team?: number }
+  | { t: 'me'; name?: string; brawler?: string; kit?: Kit; team?: number }
   | { t: 'setup'; setup: Partial<Setup> }
   | { t: 'start' }
   | { t: 'in'; c: WireCommand[] }
@@ -63,6 +64,8 @@ export interface PlayerView {
   id: number;
   name: string;
   brawler: string;
+  /** Which star power they chose. It changes what you see, such as the number of bullets. */
+  star: 0 | 1;
   team: number;
   bot: boolean;
 }
@@ -108,8 +111,8 @@ export const Flag = {
   Dancing: 65536,
 } as const;
 
-/** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups] */
-export type WireFighter = [number, number, number, number, number, number, number, number, number];
+/** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups, blue shield] */
+export type WireFighter = [number, number, number, number, number, number, number, number, number, number];
 /** [id, kind (0 box, 1 helper, 2 house), team, x × 100, y × 100, health, full health, facing, owner] */
 export type WireStructure = [number, 0 | 1 | 2, number, number, number, number, number, number, number];
 /** [id, kind, x × 100, y × 100, from x × 100, from y × 100] */

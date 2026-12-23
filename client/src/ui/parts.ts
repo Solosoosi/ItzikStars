@@ -2,6 +2,7 @@
 
 import { BRAWLERS, findBrawler } from '../../../shared/brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../../../shared/config.ts';
+import type { GearId } from '../../../shared/gears.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { MODES } from '../../../shared/modes/index.ts';
 import type { ModeDef, ModeId } from '../../../shared/modes/types.ts';
@@ -15,6 +16,8 @@ import { el, icon, type IconName } from './dom.ts';
 export const MODE_ICONS: Record<ModeId, IconName> = { starGrab: 'star', football: 'ball', knockout: 'burst', showdown: 'crown' };
 /** Every mode has its own color, so you find it without reading. */
 export const MODE_COLORS: Record<ModeId, string> = { starGrab: '#9a45f5', football: '#22a455', knockout: '#f2612c', showdown: '#0f97ad' };
+
+export const GEAR_ICONS: Record<GearId, IconName> = { shield: 'shield', healing: 'heart', damage: 'fist', reload: 'clock', super: 'bolt', grass: 'grass', eyes: 'eye', boots: 'boot' };
 
 export type Look = 'sun' | 'blue' | 'green' | 'red' | 'ink';
 

@@ -35,6 +35,20 @@ export const yotkay: BrawlerDef = {
     ride: { damage: 500, effects: { knockback: 1.8, stun: 0.4 }, smoke: '#d5d8dd' },
     color: '#ff9f1c',
   },
+  stars: [
+    {
+      name: 'Hyperfocus',
+      description: 'Below half health he suddenly concentrates and reloads 40% faster.',
+      hebrew: { name: 'היפר-פוקוס', description: 'מתחת לחצי חיים הוא פתאום מתרכז, ונטען 40% יותר מהר.' },
+      perk: { low: { below: 50, reload: 40 } },
+    },
+    {
+      name: 'And Another One',
+      description: 'Every knockout fills half of his super.',
+      hebrew: { name: 'ועוד אחד', description: 'כל נוק־אאוט ממלא לו חצי אולטי.' },
+      perk: { afterKnockout: { charge: 50 } },
+    },
+  ],
   look: {
     skin: '#e2ae8c',
     height: 1.05,

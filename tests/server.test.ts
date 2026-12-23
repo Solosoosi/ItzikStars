@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
 import { PROTOCOL_VERSION } from '../shared/config.ts';
+import { USUAL_KIT } from '../shared/kit.ts';
 import type { ClientMessage, ServerMessage } from '../shared/protocol.ts';
 import { createGameServer, type GameServer } from '../server/app.ts';
 import { serveFiles } from '../server/files.ts';
@@ -77,7 +78,7 @@ async function connect(name: string, token = `${name}-secret-token-123456`): Pro
   const friend = new Friend(socket);
   friends.push(friend);
   await new Promise((resolve, reject) => socket.once('open', resolve).once('error', reject));
-  friend.send({ t: 'hello', v: PROTOCOL_VERSION, token, name, brawler: 'avner' });
+  friend.send({ t: 'hello', v: PROTOCOL_VERSION, token, name, brawler: 'avner', kit: USUAL_KIT });
   await friend.wait('welcome');
   return friend;
 }
@@ -244,7 +245,7 @@ describe('bad visitors', () => {
     const friend = new Friend(socket);
     friends.push(friend);
     await new Promise((resolve) => socket.once('open', resolve));
-    friend.send({ t: 'hello', v: 0, token: 'some-long-enough-token', name: 'Old', brawler: 'avner' });
+    friend.send({ t: 'hello', v: 0, token: 'some-long-enough-token', name: 'Old', brawler: 'avner', kit: USUAL_KIT });
     expect((await friend.wait('error')).code).toBe('old-version');
   });
 

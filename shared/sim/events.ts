@@ -35,6 +35,8 @@ export type GameEvent =
   | { t: 'break'; i: number }
   | { t: 'kick'; id: number }
   | { t: 'goal'; team: number; by: number }
-  | { t: 'emote'; id: number; e: number };
+  | { t: 'emote'; id: number; e: number }
+  /** A star power or an add-on did something: a hit missed, a snack was eaten, or the blue shield broke or came back. */
+  | { t: 'perk'; id: number; k: 'dodge' | 'snack' | 'crack' | 'shield' };
 
 export type PickupKind = 'star' | 'power';

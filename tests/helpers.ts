@@ -1,5 +1,6 @@
-import type { BrawlerDef } from '../shared/brawlers/types.ts';
+import type { BrawlerDef, Perk } from '../shared/brawlers/types.ts';
 import { template } from '../shared/brawlers/_template.ts';
+import type { Kit } from '../shared/kit.ts';
 import { buildMap } from '../shared/maps/build.ts';
 import type { GameMap } from '../shared/maps/types.ts';
 import type { ModeDef, ModeRules } from '../shared/modes/types.ts';
@@ -39,6 +40,15 @@ export function duel(
   const me = createFighter(0, 'Me', brawler(mine), 0, false);
   const foe = createFighter(1, 'Foe', brawler(theirs), 1, false);
   return { world: new World(drawMap(rows), mode, [me, foe], 1), me, foe };
+}
+
+/** The same two, but with star powers. The add-ons are ones that do nothing in these tests. */
+export function starred(rows: string[], mine: Perk, theirs: Perk = {}, more: Partial<BrawlerDef> = {}): { world: World; me: Fighter; foe: Fighter } {
+  const kit: Kit = { star: 0, gears: ['grass', 'super'] };
+  const wearing = (perk: Perk) => brawler({ ...more, stars: [{ ...template.stars[0], change: undefined, perk }, template.stars[1]] });
+  const me = createFighter(0, 'Me', wearing(mine), 0, false, kit);
+  const foe = createFighter(1, 'Foe', wearing(theirs), 1, false, kit);
+  return { world: new World(drawMap(rows), sandbox(), [me, foe], 1), me, foe };
 }
 
 let seq = 0;

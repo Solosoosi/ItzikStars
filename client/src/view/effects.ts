@@ -318,6 +318,25 @@ export class Effects {
     }
   }
 
+  /** The blue shield breaks into pieces, or closes around somebody again. */
+  shield(x: number, y: number, broken: boolean): void {
+    if (broken) {
+      this.particles.emit({ shape: Shape.Bubble, x, y, z: 0.75, size: 0.95, grow: 1.35, color: '#7fdcff', life: 0.2 });
+      this.scatter(9, x, y, 0.8, '#9be6ff', 4.2, 0.1);
+      this.scatter(4, x, y, 0.8, '#ffffff', 3.2, 0.07);
+    } else {
+      this.particles.emit({ shape: Shape.Bubble, x, y, z: 0.75, size: 1.5, grow: 0.95, color: '#7fdcff', life: 0.35 });
+      this.sparkle(x, y, '#7fdcff', 5);
+    }
+  }
+
+  /** The air around somebody who smells. */
+  whiff(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    const turn = Math.random() * Math.PI * 2;
+    const reach = Math.sqrt(Math.random()) * radius * 0.92;
+    this.particles.emit({ shape: Shape.Puff, x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach, z: 0.1, size: 0.08, grow: between(0.16, 0.3), color, alpha: 0.55, life: between(0.6, 1), dz: between(0.5, 1.1) });
+  }
+
   /** Somebody loses it: the ground shakes and steam flies off. */
   rage(x: number, y: number): void {
     this.wave(x, y, 1.5, '#ff3b30');

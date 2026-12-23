@@ -126,6 +126,12 @@ const RECIPES = {
   alarm: { beeps: melody([12, 7, 12, 7], 0.11, 0.11, 'square', 0.12) },
   win: { beeps: [...melody([0, 4, 7, 12, 7, 12, 16], 0.12, 0.28, 'square', 0.13), ...melody([-12, -8, -5, 0, -5, 0, 4], 0.12, 0.3, 'triangle', 0.3)] },
   lose: { beeps: [...melody([7, 5, 3, 0], 0.2, 0.34, 'square', 0.12), ...melody([-5, -7, -9, -12], 0.2, 0.4, 'triangle', 0.28)] },
+  /** Glass, but blue. */
+  crack: { beeps: [{ from: 1900, to: 700, wave: 'triangle', seconds: 0.1, volume: 0.3 }, { from: 2600, to: 1200, wave: 'triangle', seconds: 0.09, volume: 0.2, delay: 0.05 }], hisses: [{ from: 6500, to: 2600, filter: 'highpass', seconds: 0.12, volume: 0.35 }], vary: 0.1 },
+  shield: { beeps: [{ from: 420, to: 1250, wave: 'sine', seconds: 0.22, volume: 0.26 }, { from: 840, to: 1700, wave: 'sine', seconds: 0.2, volume: 0.12, delay: 0.06 }] },
+  miss: { hisses: [{ from: 900, to: 4200, filter: 'bandpass', sharp: 2, seconds: 0.16, volume: 0.6 }], vary: 0.1 },
+  /** Three bites. */
+  snack: { hisses: [0, 0.13, 0.26].map((delay) => ({ from: 2600, to: 900, filter: 'bandpass' as const, sharp: 0.9, seconds: 0.07, volume: 0.7, delay })), beeps: melody([7, 12, 16], 0.13, 0.12, 'sine', 0.16), vary: 0.08 },
   pop: { beeps: [{ from: 420, to: 1000, wave: 'sine', seconds: 0.08, volume: 0.36 }], vary: 0.2 },
 } satisfies Record<string, Recipe>;
 
