@@ -39,6 +39,7 @@ import { projectileShape } from '../view/looks/items.ts';
 import { Particles, Shape } from '../view/particles.ts';
 import { type Plate, Plates } from '../view/plates.ts';
 import type { Portraits } from '../view/portraits.ts';
+import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { TEAM_COLORS, THEMES } from '../view/themes.ts';
 import { boxModel, helperModel, powerModel, starModel } from '../view/things.ts';
@@ -730,7 +731,7 @@ export class Game {
   private batch(key: string, make: () => ConstructorParameters<typeof Batch>[0], outline: number): Batch {
     let batch = this.batches.get(key);
     if (!batch) {
-      batch = new Batch(make(), { outline, shadow: true });
+      batch = new Batch(withDetail(FAR, make), { outline, shadow: true });
       batch.begin();
       this.batches.set(key, batch);
       this.models.add(batch.root);

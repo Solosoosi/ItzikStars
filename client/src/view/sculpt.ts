@@ -43,7 +43,10 @@ export interface Placement {
 
 let fine = 1;
 
-/** Builds something with rounder shapes than normal. 1 is for matches, 2 is for close-ups. */
+/** For everything in a match: seen from far away, and drawn a hundred times. */
+export const FAR = 0.6;
+
+/** Builds something with rounder or simpler shapes. FAR is for matches, 1 for small pictures, 2 for close-ups. */
 export function withDetail<T>(factor: number, build: () => T): T {
   const before = fine;
   fine = factor;
@@ -56,19 +59,68 @@ export function withDetail<T>(factor: number, build: () => T): T {
 
 /** How many corners a round thing of this size needs to look round. */
 const corners = (radius: number, wanted = 0): number =>
-  Math.round(Math.min(30, Math.max(Math.min(wanted, 12), 5.6 + Math.abs(radius) * 58)) * fine);
+  Math.max(5, Math.round(Math.min(30, Math.max(Math.min(wanted, 12), 5.6 + Math.abs(radius) * 58)) * fine));
 
 export const ball = (radius: number, detail = 0): BufferGeometry => {
   const around = corners(radius, Math.min(detail, 18));
-  return new SphereGeometry(radius, around, Math.max(6, Math.round(around * 0.66)));
+  return new SphereGeometry(radius, around, Math.max(fine < 1 ? 4 : 6, Math.round(around * 0.66)));
 };
 
 /** A sausage standing up. `length` is the straight part. */
 export const pill = (radius: number, length: number, detail = 0): BufferGeometry =>
   new CapsuleGeometry(radius, length, Math.max(2, Math.round((2 + radius * 16) * fine)), corners(radius, detail));
 
-export const block = (width: number, height: number, depth: number, round = 0.04): BufferGeometry =>
-  new RoundedBoxGeometry(width, height, depth, Math.round((Math.max(width, height, depth) > 0.3 ? 2 : 1) * Math.max(1, fine)), Math.min(round, width / 2, height / 2, depth / 2));
+export const block = (width: number, height: number, depth: number, round = 0.04): BufferGeometry => {
+  const edge = Math.min(round, width / 2, height / 2, depth / 2);
+  if (fine < 1) return brick(width, height, depth, edge);
+  return new RoundedBoxGeometry(width, height, depth, Math.round((Math.max(width, height, depth) > 0.3 ? 2 : 1) * fine), edge);
+};
+
+/**
+ * A box with its edges cut off. The light runs smoothly from one side to the next, so from far
+ * away the edges look round. It has 44 triangles, a really round one has hundreds.
+ */
+function brick(width: number, height: number, depth: number, edge: number): BufferGeometry {
+  const half = [width / 2, height / 2, depth / 2];
+  const points: number[] = [];
+  const lights: number[] = [];
+  const faces: number[] = [];
+  // Every corner of the box has three points, one on each side that meets there.
+  const at = (corner: number, axis: number) => corner * 3 + axis;
+  for (let corner = 0; corner < 8; corner++) {
+    const sign = [0, 1, 2].map((a) => ((corner >> a) & 1 ? 1 : -1));
+    for (let axis = 0; axis < 3; axis++) {
+      for (let a = 0; a < 3; a++) {
+        points.push(sign[a] * (half[a] - (a === axis ? 0 : edge)));
+        lights.push(a === axis ? sign[a] : 0);
+      }
+    }
+  }
+  const place = (i: number) => new Vector3(points[i * 3], points[i * 3 + 1], points[i * 3 + 2]);
+  // Which way round a triangle goes decides which side of it you see: always the outside.
+  const face = (a: number, b: number, c: number) => {
+    const out = place(b).sub(place(a)).cross(place(c).sub(place(a)));
+    if (out.dot(place(a).add(place(b)).add(place(c))) > 0) faces.push(a, b, c);
+    else faces.push(a, c, b);
+  };
+  const quad = (a: number, b: number, c: number, d: number) => {
+    face(a, b, c);
+    face(a, c, d);
+  };
+  for (let axis = 0; axis < 3; axis++) {
+    const [u, v] = [1 << ((axis + 1) % 3), 1 << ((axis + 2) % 3)];
+    for (const side of [0, 1 << axis]) quad(at(side, axis), at(side + u, axis), at(side + u + v, axis), at(side + v, axis));
+    // The four long edges that run along this axis.
+    const [p, q] = [(axis + 1) % 3, (axis + 2) % 3];
+    for (const corner of [0, u, v, u + v]) quad(at(corner, p), at(corner + (1 << axis), p), at(corner + (1 << axis), q), at(corner, q));
+  }
+  for (let corner = 0; corner < 8; corner++) face(at(corner, 0), at(corner, 1), at(corner, 2));
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.setAttribute('normal', new BufferAttribute(new Float32Array(lights), 3));
+  shape.setIndex(faces);
+  return shape;
+}
 
 export const tube = (top: number, bottom: number, height: number, detail = 0): BufferGeometry =>
   new CylinderGeometry(top, bottom, height, corners(Math.max(top, bottom), Math.min(detail, 20)));
@@ -113,8 +165,8 @@ export function turned(profile: [number, number][], slice?: { from: number; leng
 /** An arm or leg: hangs down from its joint and gets thicker or thinner. Both ends are round. */
 export function limb(top: number, bottom: number, length: number, muscle = 0): BufferGeometry {
   const profile: Vector2[] = [];
-  const round = Math.round(3 * fine);
-  const straight = Math.round((muscle ? 4 : 2) * fine);
+  const round = Math.max(2, Math.round(3 * fine));
+  const straight = Math.max(muscle ? 3 : 1, Math.round((muscle ? 4 : 2) * fine));
   for (let i = 0; i <= round; i++) {
     const a = -Math.PI / 2 + (i / round) * (Math.PI / 2);
     profile.push(new Vector2(Math.max(0.0001, Math.cos(a) * bottom), -length + Math.sin(a) * bottom));

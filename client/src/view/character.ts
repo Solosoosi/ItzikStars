@@ -13,6 +13,7 @@ import {
   Quaternion,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   SRGBColorSpace,
   Vector3,
 } from 'three';
@@ -37,12 +38,12 @@ interface Model {
 
 const models = new Map<string, Model>();
 
-/** Builds the model once. Everyone who plays this brawler shares it. `fine` is rounder, for close-ups. */
-function modelOf(def: BrawlerDef, fine: boolean): Model {
-  const key = `${def.id}${fine ? '+' : ''}`;
+/** Builds the model once. Everyone who plays this brawler shares it. More `detail` is rounder, see `withDetail`. */
+function modelOf(def: BrawlerDef, detail: number): Model {
+  const key = `${def.id} ${detail}`;
   const known = models.get(key);
   if (known) return known;
-  const built = withDetail(fine ? 2 : 1, (): Model => {
+  const built = withDetail(detail, (): Model => {
     const { look } = def;
     const height = look.height ?? 1;
     const width = look.width ?? 1;
@@ -89,8 +90,9 @@ function modelOf(def: BrawlerDef, fine: boolean): Model {
 
 /** Forget a model, so it is built again after its look changed. */
 export const forgetModel = (id: string): void => {
-  for (const key of [id, `${id}+`]) {
-    models.get(key)?.geometry.dispose();
+  for (const [key, model] of models) {
+    if (!key.startsWith(`${id} `)) continue;
+    model.geometry.dispose();
     models.delete(key);
   }
 };
@@ -251,10 +253,10 @@ export class Character {
   private readonly tailSide = new Spring(120, 8);
   private readonly cape = new Spring(70, 9);
 
-  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number; fine?: boolean } = {}) {
+  constructor(def: BrawlerDef, options: { shadow?: boolean; outline?: number; detail?: number } = {}) {
     this.def = def;
     this.grip = gripOf(def.look.item?.style);
-    const model = modelOf(def, options.fine ?? false);
+    const model = modelOf(def, options.detail ?? 1);
     this.model = model;
     this.height = model.height;
 
@@ -271,7 +273,7 @@ export class Character {
     this.veil = new SkinnedMesh(model.geometry, this.depth);
     this.veil.visible = false;
     mesh.castShadow = options.shadow ?? false;
-    mesh.receiveShadow = options.fine ?? false;
+    mesh.receiveShadow = (options.detail ?? 1) > 1;
     // Characters are drawn before smoke and other see-through things.
     this.veil.renderOrder = -3;
     mesh.renderOrder = outline.renderOrder = -2;
@@ -279,8 +281,9 @@ export class Character {
     this.body.updateMatrixWorld(true);
     const skeleton = new Skeleton(this.bones);
     for (const part of [this.veil, mesh, outline]) {
-      // The model never leaves its spot by much, so skip the expensive size checks.
-      part.frustumCulled = false;
+      // Big enough for every movement. Measuring it would be slow, and without it the phone also
+      // draws everybody who is not on the screen.
+      part.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 1.7);
       part.bind(skeleton);
     }
     this.root.add(this.spin);

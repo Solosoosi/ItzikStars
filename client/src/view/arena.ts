@@ -12,6 +12,7 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshLambertMaterial,
@@ -26,7 +27,7 @@ import type { GameMap } from '../../../shared/maps/types.ts';
 import { createRandom } from '../../../shared/math.ts';
 import { Grid, Tile } from '../../../shared/sim/grid.ts';
 import { leafMaterial, outlineMaterial, type Part, toon } from './materials.ts';
-import { ball, block, darker, lighter, mix, Sculpture, smooth, sweep, tube, withDetail } from './sculpt.ts';
+import { ball, block, darker, FAR, lighter, mix, Sculpture, smooth, sweep, tube, withDetail } from './sculpt.ts';
 import { TEAM_COLORS, type Theme, THEMES } from './themes.ts';
 
 /** Pixels per tile in the painted ground. */
@@ -35,11 +36,21 @@ const PIXELS = 80;
 const MARGIN = 14;
 /** Tiles around you where a bush turns see-through. */
 const SEE_THROUGH = 2.1;
+/** The map is cut into strips this many tiles tall. Strips that are off the screen cost nothing. */
+const STRIP = 7;
 
 interface Batch {
   mesh: InstancedMesh;
   /** Which copy belongs to which tile. */
   tiles: number[];
+}
+
+/** The bushes of one strip. */
+interface Bushes {
+  tiles: number[];
+  fade: InstancedBufferAttribute;
+  /** Only shown while one of these bushes is see-through. */
+  clear: InstancedMesh[];
 }
 
 export class Arena {
@@ -49,9 +60,9 @@ export class Arena {
   private readonly myTeam: number;
   private readonly theme: Theme;
   private readonly batches: Batch[] = [];
-  private readonly bushFade: InstancedBufferAttribute | null = null;
-  private readonly bushTiles: number[] = [];
-  private readonly clearBushes: InstancedMesh[] = [];
+  /** Rocks and trees outside, which never change. */
+  private readonly border: InstancedMesh[] = [];
+  private readonly bushes: Bushes[] = [];
   private readonly wind = { value: 0 };
   private readonly water: ShaderMaterial | null = null;
   private readonly storm: ShaderMaterial;
@@ -68,41 +79,14 @@ export class Arena {
 
     this.addGround();
     const random = createRandom(map.width * 31 + map.id.length);
-    this.addBlocks(Tile.Wall, stone(this.theme.wall), random);
-    this.addBlocks(Tile.Crate, woodenCrate(this.theme.crate), random);
-    this.addBlocks(Tile.Solid, pillar(this.theme.solid), random);
-    this.addBorder(random);
-    this.addGoals();
-
-    this.bushTiles = this.tilesOf(Tile.Bush);
-    if (this.bushTiles.length) {
-      const geometry = bush(this.theme.bush);
-      this.bushFade = new InstancedBufferAttribute(new Float32Array(this.bushTiles.length).fill(1), 1);
-      this.bushFade.setUsage(DynamicDrawUsage);
-      geometry.setAttribute('aFade', this.bushFade);
-      const places = this.bushTiles.map((tile) => {
-        const size = 0.97 + random() * 0.14;
-        return this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2) + random() * 0.5, size, 0.9 + random() * 0.24);
-      });
-      // Solid bushes first. The see-through ones come last: first only their depth, so no insides
-      // show, then the leaves.
-      (['solid', 'depth', 'clear'] satisfies Part[]).forEach((part, order) => {
-        const material = leafMaterial(part, this.wind);
-        const mesh = new InstancedMesh(geometry, material, this.bushTiles.length);
-        places.forEach((place, i) => mesh.setMatrixAt(i, place));
-        mesh.castShadow = part === 'solid';
-        mesh.receiveShadow = part !== 'depth';
-        mesh.frustumCulled = false;
-        if (order) {
-          mesh.renderOrder = order;
-          this.clearBushes.push(mesh);
-        }
-        this.root.add(mesh);
-        this.trash.push(material);
-        this.batches.push({ mesh, tiles: this.bushTiles });
-      });
-      this.trash.push(geometry);
-    }
+    withDetail(FAR, () => {
+      this.addBlocks(Tile.Wall, stone(this.theme.wall), random);
+      this.addBlocks(Tile.Crate, woodenCrate(this.theme.crate), random);
+      this.addBlocks(Tile.Solid, pillar(this.theme.solid), random);
+      this.addBorder(random);
+      this.addGoals();
+      this.addBushes(random);
+    });
 
     if (map.tiles.includes(Tile.Water)) this.water = this.addWater();
     [this.storm, this.stormMesh] = this.addStorm();
@@ -318,6 +302,22 @@ export class Arena {
 
   // ------------------------------------------------------------------- walls
 
+  /** One mesh for every strip of the map, so the phone can skip what is not on the screen. */
+  private addCopies(geometry: BufferGeometry, material: Material, places: Matrix4[]): { mesh: InstancedMesh; picked: number[] }[] {
+    const strips = new Map<number, number[]>();
+    places.forEach((place, i) => {
+      const strip = Math.floor(place.elements[14] / STRIP);
+      strips.set(strip, [...(strips.get(strip) ?? []), i]);
+    });
+    return [...strips.values()].map((picked) => {
+      const mesh = new InstancedMesh(geometry, material, picked.length);
+      picked.forEach((i, n) => mesh.setMatrixAt(n, places[i]));
+      mesh.computeBoundingSphere();
+      this.root.add(mesh);
+      return { mesh, picked };
+    });
+  }
+
   private addBlocks(kind: number, geometry: BufferGeometry, random: () => number): void {
     const tiles = this.tilesOf(kind);
     if (!tiles.length) {
@@ -326,18 +326,53 @@ export class Arena {
     }
     const material = toon();
     const line = outlineMaterial(0.016);
-    const mesh = new InstancedMesh(geometry, material, tiles.length);
-    const outline = new InstancedMesh(geometry, line, tiles.length);
-    tiles.forEach((tile, i) => {
-      const place = this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2), 1, 0.94 + random() * 0.12);
-      mesh.setMatrixAt(i, place);
-      outline.setMatrixAt(i, place);
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = outline.frustumCulled = false;
-    this.root.add(mesh, outline);
-    this.batches.push({ mesh, tiles }, { mesh: outline, tiles });
+    const places = tiles.map((tile) => this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2), 1, 0.94 + random() * 0.12));
+    for (const look of [material, line]) {
+      for (const { mesh, picked } of this.addCopies(geometry, look, places)) {
+        mesh.castShadow = mesh.receiveShadow = look === material;
+        this.batches.push({ mesh, tiles: picked.map((i) => tiles[i]) });
+      }
+    }
     this.trash.push(geometry, material, line);
+  }
+
+  private addBushes(random: () => number): void {
+    const tiles = this.tilesOf(Tile.Bush);
+    if (!tiles.length) return;
+    const places = tiles.map((tile) => {
+      const size = 0.97 + random() * 0.14;
+      return this.placeAt(tile, Math.floor(random() * 4) * (Math.PI / 2) + random() * 0.5, size, 0.9 + random() * 0.24);
+    });
+    const leaves = bush(this.theme.bush);
+    // Solid bushes first. The see-through ones come last: first only their depth, so no insides
+    // show, then the leaves.
+    (['solid', 'depth', 'clear'] satisfies Part[]).forEach((part, order) => {
+      const material = leafMaterial(part, this.wind);
+      this.trash.push(material);
+      this.addCopies(leaves, material, places).forEach(({ mesh, picked }, strip) => {
+        if (part === 'solid') {
+          const fade = new InstancedBufferAttribute(new Float32Array(picked.length).fill(1), 1);
+          fade.setUsage(DynamicDrawUsage);
+          this.bushes.push({ tiles: picked.map((i) => tiles[i]), fade, clear: [] });
+        }
+        const bushes = this.bushes[strip];
+        // The same leaves for all, but every strip has its own list of see-through bushes.
+        const own = new BufferGeometry().setIndex(leaves.getIndex());
+        for (const [name, values] of Object.entries(leaves.attributes)) own.setAttribute(name, values);
+        own.setAttribute('aFade', bushes.fade);
+        mesh.geometry = own;
+        mesh.castShadow = part === 'solid';
+        mesh.receiveShadow = part !== 'depth';
+        if (order) {
+          mesh.renderOrder = order;
+          mesh.visible = false;
+          bushes.clear.push(mesh);
+        }
+        this.trash.push(own);
+        this.batches.push({ mesh, tiles: bushes.tiles });
+      });
+    });
+    this.trash.push(leaves);
   }
 
   /** Rocks and trees around the arena, so it does not end in nothing. */
@@ -352,26 +387,20 @@ export class Arena {
     for (let x = -1; x <= width; x++) spots.push([x, -1], [x, height]);
     for (let y = 0; y < height; y++) spots.push([-1, y], [width, y]);
     const material = toon();
-    const rocks = new InstancedMesh(rock, material, spots.length);
-    spots.forEach(([x, y], i) => {
-      rocks.setMatrixAt(
-        i,
-        new Matrix4().compose(
-          new Vector3(x + 0.5, 0, y + 0.5),
-          new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (random() - 0.5) * 0.25),
-          new Vector3(1, 0.9 + random() * 0.3, 1),
-        ),
-      );
-    });
-
-    const tree = withDetail(0.7, () =>
-      new Sculpture()
-        .add(0, tube(0.13, 0.2, 0.9), '#7a4a30', { at: [0, 0.4, 0] })
-        .add(0, ball(0.85), theme.bush[0], { at: [0, 1.35, 0], size: [1, 0.9, 1], shade: 0.4 })
-        .add(0, ball(0.66), theme.bush[1], { at: [0.16, 1.8, 0.1], size: [1, 0.85, 1], shade: 0.3 })
-        .add(0, ball(0.42), theme.bush[2], { at: [0.05, 2.2, 0.12], shade: 0.2 })
-        .build(),
+    const rocks = spots.map(([x, y]) =>
+      new Matrix4().compose(
+        new Vector3(x + 0.5, 0, y + 0.5),
+        new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (random() - 0.5) * 0.25),
+        new Vector3(1, 0.9 + random() * 0.3, 1),
+      ),
     );
+
+    const tree = new Sculpture()
+      .add(0, tube(0.13, 0.2, 0.9), '#7a4a30', { at: [0, 0.4, 0] })
+      .add(0, ball(0.85), theme.bush[0], { at: [0, 1.35, 0], size: [1, 0.9, 1], shade: 0.4 })
+      .add(0, ball(0.66), theme.bush[1], { at: [0.16, 1.8, 0.1], size: [1, 0.85, 1], shade: 0.3 })
+      .add(0, ball(0.42), theme.bush[2], { at: [0.05, 2.2, 0.12], shade: 0.2 })
+      .build();
     const places: [number, number][] = [];
     while (places.length < (width + height) * 1.3) {
       const x = -MARGIN + random() * (width + MARGIN * 2);
@@ -379,22 +408,17 @@ export class Arena {
       if (x > -2.6 && x < width + 2.6 && y > -2.6 && y < height + 2.6) continue;
       places.push([x, y]);
     }
-    const trees = new InstancedMesh(tree, material, places.length);
-    places.forEach(([x, y], i) => {
+    const trees = places.map(([x, y]) => {
       const size = 0.8 + random() * 0.8;
-      trees.setMatrixAt(
-        i,
-        new Matrix4().compose(
-          new Vector3(x, 0, y),
-          new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), random() * 6),
-          new Vector3(size, size * (0.85 + random() * 0.3), size),
-        ),
+      return new Matrix4().compose(
+        new Vector3(x, 0, y),
+        new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), random() * 6),
+        new Vector3(size, size * (0.85 + random() * 0.3), size),
       );
     });
-    for (const mesh of [rocks, trees]) {
+    for (const { mesh } of [...this.addCopies(rock, material, rocks), ...this.addCopies(tree, material, trees)]) {
       mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      this.root.add(mesh);
+      this.border.push(mesh);
     }
     this.trash.push(rock, tree, material);
   }
@@ -550,29 +574,30 @@ export class Arena {
     this.wind.value += dt;
     if (this.water) this.water.uniforms.uTime.value += dt;
     this.storm.uniforms.uTime.value += dt;
-    if (!this.bushFade) return;
     const { width } = this.map;
-    const fades = this.bushFade.array as Float32Array;
-    let changed = false;
-    let clear = false;
-    this.bushTiles.forEach((tile, i) => {
-      const x = (tile % width) + 0.5;
-      const y = Math.floor(tile / width) + 0.5;
-      const open = eyes.some((e) => Math.hypot(e.x - x, e.y - y) < SEE_THROUGH);
-      const next = fades[i] + ((open ? 0.4 : 1) - fades[i]) * Math.min(1, dt * 10);
-      if (Math.abs(next - fades[i]) > 0.002) {
-        fades[i] = next;
-        changed = true;
-      }
-      clear ||= fades[i] < 0.99;
-    });
-    if (changed) this.bushFade.needsUpdate = true;
-    for (const mesh of this.clearBushes) mesh.visible = clear;
+    for (const { tiles, fade, clear } of this.bushes) {
+      const fades = fade.array as Float32Array;
+      let changed = false;
+      let open = false;
+      tiles.forEach((tile, i) => {
+        const x = (tile % width) + 0.5;
+        const y = Math.floor(tile / width) + 0.5;
+        const near = eyes.some((e) => Math.hypot(e.x - x, e.y - y) < SEE_THROUGH);
+        const next = fades[i] + ((near ? 0.4 : 1) - fades[i]) * Math.min(1, dt * 10);
+        if (Math.abs(next - fades[i]) > 0.002) {
+          fades[i] = next;
+          changed = true;
+        }
+        open ||= fades[i] < 0.99;
+      });
+      if (changed) fade.needsUpdate = true;
+      for (const mesh of clear) mesh.visible = open;
+    }
   }
 
   dispose(): void {
     this.root.removeFromParent();
-    for (const { mesh } of this.batches) mesh.dispose();
+    for (const mesh of [...this.batches.map((batch) => batch.mesh), ...this.border]) mesh.dispose();
     for (const thing of this.trash) thing.dispose();
   }
 }
@@ -643,7 +668,8 @@ function pillar({ side, top }: Theme['solid']): BufferGeometry {
 /** A clump of big pointed leaves that fills one tile. */
 function bush([dark, middle, light]: Theme['bush']): BufferGeometry {
   const clump = new Sculpture();
-  withDetail(0.55, () => {
+  // Simpler than the rest: there are more bushes than anything else, and leaves hide the details.
+  withDetail(0.4, () => {
     clump.add(0, ball(0.5, 18), darker(dark, 0.12), { at: [0, 0.24, 0], size: [1.1, 0.92, 1.1], shade: 0.4, shine: 0 });
     // From the outside in: low dark leaves, higher light ones.
     for (const [count, out, tall, tint, shift] of [

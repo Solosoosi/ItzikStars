@@ -36,7 +36,7 @@ const lines = Math.ceil(everyone.length / columns);
 function closeUp(def: (typeof everyone)[number], n: number) {
   const [column, line] = [n % columns, Math.floor(n / columns)];
   return [70, 25, 262].map((degrees, i) => {
-    const character = new Character(def, { outline: 0.01, fine: true });
+    const character = new Character(def, { outline: 0.01, detail: 2 });
     character.root.position.x = (i - 1 + (column - (columns - 1) / 2) * 3.1) * 1.25;
     character.root.position.y = ((lines - 1) / 2 - line) * 1.95;
     character.face((degrees * Math.PI) / 180);

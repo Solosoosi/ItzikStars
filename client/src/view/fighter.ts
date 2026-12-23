@@ -9,6 +9,7 @@ import { Character } from './character.ts';
 import type { Effects } from './effects.ts';
 import { type Particles, Shape } from './particles.ts';
 import type { Plate, Relation } from './plates.ts';
+import { FAR } from './sculpt.ts';
 import { TEAM_COLORS } from './themes.ts';
 
 export const RELATION_COLORS: Record<Relation, string> = {
@@ -78,7 +79,7 @@ export class FighterView {
     this.particles = options.particles;
     this.effects = options.effects;
     this.dust = options.dust;
-    this.character = new Character(options.def, { shadow: true, outline: 0.02 });
+    this.character = new Character(options.def, { shadow: true, outline: 0.02, detail: FAR });
     this.character.lean(-LEAN * options.side);
     this.character.root.scale.setScalar(SIZE);
     this.character.root.visible = false;

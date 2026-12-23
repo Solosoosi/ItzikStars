@@ -10,6 +10,7 @@ import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts
 import { bounce } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
 import { projectileShape } from '../view/looks/items.ts';
+import { FAR, withDetail } from '../view/sculpt.ts';
 import { type Particles, Shape } from '../view/particles.ts';
 
 type Shot = Extract<GameEvent, { t: 'shot' }>;
@@ -160,7 +161,7 @@ export class Flights {
     const key = `${look.shape} ${look.color}`;
     let batch = this.batches.get(key);
     if (!batch) {
-      batch = new Batch(projectileShape(look.shape, look.color), { capacity: 64, outline: 0.16 });
+      batch = new Batch(withDetail(FAR, () => projectileShape(look.shape, look.color)), { capacity: 64, outline: 0.16 });
       this.batches.set(key, batch);
       this.layer.add(batch.root);
       batch.begin();
