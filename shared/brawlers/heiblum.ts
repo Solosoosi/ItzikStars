@@ -9,7 +9,7 @@ export const heiblum: BrawlerDef = {
   color: '#5f9e6e',
   hp: 5000,
   speed: 'normal',
-  reload: 1.4,
+  reload: 1.32,
   attack: {
     kind: 'shoot',
     name: 'Headphones',

@@ -9,7 +9,7 @@ export const shaglil: BrawlerDef = {
   color: '#d62839',
   hp: 4300,
   speed: 'normal',
-  reload: 2,
+  reload: 1.84,
   attack: {
     kind: 'shoot',
     name: 'The Big Brown One',
