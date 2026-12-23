@@ -7,7 +7,7 @@ export const odex: BrawlerDef = {
   title: 'The parkour kid',
   role: 'Assassin',
   color: '#3f7fd6',
-  hp: 4300,
+  hp: 5000,
   speed: 'very fast',
   reload: 1.45,
   attack: {
@@ -15,7 +15,7 @@ export const odex: BrawlerDef = {
     name: 'Speed Vault',
     description: 'A short sprint right through everyone. Good for hitting and for running away.',
     cooldown: 0.5,
-    damage: 1050,
+    damage: 1280,
     range: 3.4,
     speed: 14,
     color: '#8fc4ff',
@@ -45,6 +45,7 @@ export const odex: BrawlerDef = {
     pants: { style: 'cargo', color: '#55575c' },
     shoes: '#8a5a34',
     item: { style: 'none' },
+    extras: ['boots'],
   },
   hebrew: {
     name: 'אודקס',

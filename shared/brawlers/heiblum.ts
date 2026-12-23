@@ -41,7 +41,6 @@ export const heiblum: BrawlerDef = {
     skin: '#f5cdb4',
     height: 1.1,
     width: 1.12,
-    stance: 'wobble',
     body: { head: 1.02, legs: 1.04, arms: 1.04, reach: 1.06, feet: 1.06 },
     head: {
       wide: 0.1,

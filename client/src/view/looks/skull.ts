@@ -46,8 +46,8 @@ export function skullOf(look: Look): Skull {
     let py = y * (y > 0 ? 1 : 1.03 + long * 0.13) - ease(0.25, 1, low) * front * (0.08 + long * 0.08);
     let pz = z * (z < 0 ? 1.05 : 0.94);
     // Under the jaw it goes up to the neck.
-    py += low * low * behind * 0.46;
-    if (z < 0) pz *= 1 - ease(0.05, 0.8, low) * 0.24;
+    py += low * low * behind * 0.3;
+    if (z < 0) pz *= 1 - ease(0.15, 0.9, low) * 0.2;
     // The forehead leans back, the chin comes forward.
     pz += front * (ease(0.1, 0.95, low) * (0.07 + chin * 0.08) - up * up * 0.1);
     pz += hill(x / (0.34 - chin * 0.09), (y + 0.86) / 0.2) * front * (0.05 + chin * 0.08);
@@ -103,12 +103,10 @@ export function skinOf(look: Look, skull: Skull): BufferGeometry {
   return paint(shape, (_, i) => {
     const { x, y, z } = directions[i];
     const front = ease(0.1, 0.5, z);
-    // Anger goes to the head.
-    const hot = look.extras?.includes('steam') ? 0.42 * ease(-0.7, 0.15, y) * front : 0;
     const side = abs(x);
     const red = (hill((side - 0.56) / 0.2, (y + 0.2) / 0.13) * blush + hill(x / 0.14, (y + 0.15) / 0.1) * 0.55) * front;
     // Painted shadows: under the chin, the nose and the hair.
     const dark = max(ease(-0.62, -0.84, y) * 0.75, hill(x / 0.2, (y + 0.34) / 0.04) * 0.55 * front, hill(x / 0.2, (y + 0.72) / 0.05) * 0.3 * front, ease(0.4, 0.6, y) * 0.45, hill((side - EYE_X) / 0.26, (y - EYE_Y - 0.2) / 0.1) * 0.3 * front);
-    return skin.clone().lerp(warm, min(1, red + hot)).lerp(shadow, dark).multiplyScalar(1.03);
+    return skin.clone().lerp(warm, min(1, red)).lerp(shadow, dark).multiplyScalar(1.03);
   });
 }

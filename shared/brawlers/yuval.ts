@@ -14,7 +14,7 @@ export const yuval: BrawlerDef = {
     kind: 'shoot',
     name: 'Chill Wave',
     description: 'A calm wave. Enemies get slow, friends get health.',
-    damage: 950,
+    damage: 860,
     heal: 400,
     range: 7,
     speed: 8,

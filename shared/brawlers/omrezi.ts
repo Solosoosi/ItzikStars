@@ -40,7 +40,6 @@ export const omrezi: BrawlerDef = {
     skin: '#cf9a72',
     height: 1.08,
     width: 1.2,
-    stance: 'flex',
     body: { head: 0.97, arms: 1.16, hands: 1.1, shoulders: 0.22, thighs: 1.12, feet: 1.08 },
     head: {
       wide: 0.05,

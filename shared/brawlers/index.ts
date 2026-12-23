@@ -18,8 +18,8 @@ import { regevinho } from './regevinho.ts';
 import { rotem } from './rotem.ts';
 import { shaglil } from './shaglil.ts';
 import { tima } from './tima.ts';
-import { tomi } from './tomi.ts';
 import type { BrawlerDef } from './types.ts';
+import { yam } from './yam.ts';
 import { yotkay } from './yotkay.ts';
 import { yuval } from './yuval.ts';
 
@@ -42,7 +42,7 @@ export const BRAWLERS: BrawlerDef[] = [
   shaglil,
   nine,
   ili,
-  tomi,
+  yam,
   rotem,
 ];
 

@@ -54,6 +54,32 @@ export function buildHat(hat: NonNullable<Look['hat']>, bulk: number, put: Put):
       put(shell(R * 1.12, (_x, y) => y - 0.72), color, { turn: [-24, 0, 0], size: [1.04, 1.02, 1.02] });
       put(shell(R * 1.13, (_x, y) => Math.min(y - 0.7, 0.78 - y)), accent, { turn: [-24, 0, 0], size: [1.04, 1.02, 1.02] });
       return;
+    case 'knitted cap': {
+      // Knitted in rows, with a pattern that runs around it.
+      const [low, tall] = [0.43, 1.3];
+      dome(1.13, low, 0, tall);
+      /** Points on the cap: `y` from 0 (middle of the head) to 1 (the top). */
+      const on = (a: number, y: number, out = 0): Triple => {
+        const wide = Math.sqrt(1 - y * y) * R * 1.13 + out;
+        return [Math.sin(a) * wide * 1.04, y * R * 1.13 * tall, Math.cos(a) * wide * 1.02];
+      };
+      const rows = (y: number, thick: number, tint: string, line: number) =>
+        put(sweep(Array.from({ length: 25 }, (_, i) => on((i / 24) * Math.PI * 2, y, 0.001)), Array(25).fill(thick), 0.8), tint, { shine: 0, shade: 0.1, line });
+      rows(low + 0.012, 0.0165, color, 0.8);
+      for (const y of [0.52, 0.785, 0.88, 0.95]) rows(y, 0.0045, darker(color, 0.12).getStyle(), 0);
+      // Dashes, corners and dots between two lines.
+      for (let i = 0; i < 14; i++) {
+        const a = ((i + 0.5) / 14) * Math.PI * 2;
+        const strokes: [number, number][][] = [
+          [[-0.1, 0.57], [-0.1, 0.72], [0.08, 0.72]],
+          [[-0.09, 0.72], [0.09, 0.57]],
+          [[-0.1, 0.57], [0.08, 0.57], [0.08, 0.72]],
+        ];
+        const path = strokes[i % 3].map(([dx, y]) => on(a + dx, y, 0.002));
+        put(sweep(path, path.map(() => 0.0115), 0.5), accent, { shine: 0, shade: 0, line: 0 });
+      }
+      return;
+    }
     case 'chef':
       put(turned([[-0.09, R * 1.11], [-0.05, R * 1.12], [0.06, R * 1.12], [0.1, R * 1.08]]), color, { at: [0, R * 0.62, 0] });
       put(ball(0.26), color, { at: [0, R * 1.42, 0], size: [1.12, 0.66, 1.12], shade: 0.1 });

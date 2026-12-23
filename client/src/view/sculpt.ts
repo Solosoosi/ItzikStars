@@ -170,26 +170,6 @@ export function turned(profile: [number, number][], slice?: { from: number; leng
   return new LatheGeometry(points, corners(widest), slice?.from, slice?.length);
 }
 
-/** An arm or leg: hangs down from its joint and gets thicker or thinner. Both ends are round. */
-export function limb(top: number, bottom: number, length: number, muscle = 0): BufferGeometry {
-  const profile: Vector2[] = [];
-  const round = Math.max(2, Math.round(3 * fine));
-  const straight = Math.max(muscle ? 3 : 1, Math.round((muscle ? 4 : 2) * fine));
-  for (let i = 0; i <= round; i++) {
-    const a = -Math.PI / 2 + (i / round) * (Math.PI / 2);
-    profile.push(new Vector2(Math.max(0.0001, Math.cos(a) * bottom), -length + Math.sin(a) * bottom));
-  }
-  for (let i = 1; i < straight; i++) {
-    const t = i / straight;
-    profile.push(new Vector2(bottom + (top - bottom) * t + Math.sin(t * Math.PI) * muscle, -length * (1 - t)));
-  }
-  for (let i = 0; i <= round; i++) {
-    const a = (i / round) * (Math.PI / 2);
-    profile.push(new Vector2(Math.max(0.0001, Math.cos(a) * top), Math.sin(a) * top));
-  }
-  return new LatheGeometry(profile, corners(Math.max(top, bottom)));
-}
-
 /** A lock of hair, a strap, a tail: a soft tube along a path that can get thicker, thinner and flatter. */
 export function sweep(path: Triple[], radii: number[], flat = 1): BufferGeometry {
   const curve = new CatmullRomCurve3(path.map((p) => new Vector3(...p)), false, 'centripetal');
@@ -235,25 +215,6 @@ export const lump = (width: number, height: number, depth: number, power = 3, de
     p.set((p.x * out * width) / 2, (p.y * out * height) / 2, (p.z * out * depth) / 2);
   });
 };
-
-/** Gives a round thing from the potter's wheel flat sides, like a box with round corners. Keeps where pictures go. */
-export function boxy(shape: BufferGeometry, power = 2.9): BufferGeometry {
-  const position = shape.getAttribute('position');
-  const normal = shape.getAttribute('normal');
-  for (let i = 0; i < position.count; i++) {
-    const [x, z] = [position.getX(i), position.getZ(i)];
-    const far = Math.hypot(x, z);
-    if (far < 1e-5) continue;
-    const [u, v] = [Math.abs(x / far), Math.abs(z / far)];
-    const out = (u ** power + v ** power) ** (-1 / power);
-    position.setXYZ(i, x * out, position.getY(i), z * out);
-    // The light has to know about the flat sides too.
-    const [a, b] = [Math.sign(x) * u ** (power - 1), Math.sign(z) * v ** (power - 1)];
-    const flat = Math.hypot(normal.getX(i), normal.getZ(i)) / Math.hypot(a, b);
-    normal.setXYZ(i, a * flat, normal.getY(i), b * flat);
-  }
-  return shape;
-}
 
 /** How many steps a shape gets that would look right with `wanted` of them. */
 export const steps = (wanted: number, least = 3): number => Math.max(least, Math.round(wanted * Math.min(fine, 1.5)));

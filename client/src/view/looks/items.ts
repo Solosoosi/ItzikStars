@@ -3,7 +3,7 @@
 
 import type { BufferGeometry, ColorRepresentation } from 'three';
 import type { ItemStyle } from '../../../../shared/brawlers/types.ts';
-import { ball, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
+import { ball, bend, block, cone, darker, lighter, pill, type Placement, ring, Sculpture, sweep, tube } from '../sculpt.ts';
 import { Bone, type Body } from './parts.ts';
 
 /** How the arms behave: aiming with both hands, fists up, or holding something with one or both hands. */
@@ -136,6 +136,24 @@ export function buildItem(body: Body): void {
       put(ball(0.076, 14), '#9fe4ff', { at: [0, 0.17, 0.07], size: [1, 0.7, 1], shine: 1 });
       put(tube(0.011, 0.011, 0.2, 8), accent, { at: [0.025, 0.26, 0.08], turn: [8, 0, -14] });
       break;
+    case 'sandwich': {
+      // A soft roll, cut open, with a bite taken out of one end.
+      const roll: Placement = { at: [0, 0.115, 0.075], turn: [-12, 0, 0] };
+      put(bend(ball(0.12, 18), (p) => p.set(p.x * 0.86, p.y * 1.25, p.z * (p.z > 0 ? 0.62 : 0.3))), color, { ...roll, at: [0, 0.115, 0.1], shine: 0.35 });
+      put(bend(ball(0.12, 18), (p) => p.set(p.x * 0.84, p.y * 1.22, p.z * (p.z < 0 ? 0.5 : 0.25))), darker(color, 0.06), { ...roll, at: [0, 0.112, 0.045], shine: 0.3 });
+      put(bend(tube(0.118, 0.118, 0.02, 26), (p) => p.set(p.x * 0.94 + Math.sin(p.z * 70) * 0.006, p.y, p.z * 1.3 + Math.cos(p.x * 60) * 0.006)), '#6cbf3f', { ...roll, at: [0, 0.114, 0.082], turn: [78, 0, 0], shine: 0.2 });
+      put(tube(0.106, 0.106, 0.018, 20), '#e8452f', { ...roll, at: [0, 0.112, 0.066], turn: [78, 0, 0], size: [0.9, 1, 1.28], shine: 0.4 });
+      for (const [x, y] of [[-0.04, 0.17], [0.03, 0.2], [0.05, 0.14], [-0.01, 0.13], [-0.05, 0.1]]) put(ball(0.008, 6), '#fff3d6', { at: [x, y, 0.172 - Math.abs(y - 0.13) * 0.3], size: [1, 1.5, 0.6], line: 0 });
+      break;
+    }
+    case 'paddle':
+      // A table tennis bat, red on one side and black on the other, and a ball in front of it.
+      put(tube(0.021, 0.024, 0.15, 10), '#d9a866', { at: [0, 0.02, 0.03], shine: 0.2 });
+      put(tube(0.13, 0.13, 0.016, 26), '#d9a866', { at: [0, 0.2, 0.03], turn: along, size: [1, 1, 1.08], shine: 0.2 });
+      put(tube(0.126, 0.126, 0.014, 26), color, { at: [0, 0.204, 0.044], turn: along, size: [1, 1, 1.06], shine: 0.15 });
+      put(tube(0.126, 0.126, 0.014, 26), accent, { at: [0, 0.204, 0.016], turn: along, size: [1, 1, 1.06], shine: 0.15 });
+      put(block(0.17, 0.03, 0.05, 0.012), '#d9a866', { at: [0, 0.088, 0.03], shine: 0.2 });
+      break;
     case 'pitchfork':
       put(tube(0.02, 0.022, 0.86, 8), '#a8713a', { at: [0, 0.16, 0.05], shine: 0.1 });
       put(block(0.2, 0.03, 0.03, 0.01), color, { at: [0, 0.6, 0.05] });
@@ -146,7 +164,8 @@ export function buildItem(body: Body): void {
       return;
   }
 
-  body.model.add(Bone.HandR, held.build(), null);
+  // Food is held up to the mouth.
+  body.model.add(Bone.HandR, held.build(), null, item.style === 'sandwich' ? { at: [0, 0.07, 0.02], turn: [-52, 0, 0] } : {});
 }
 
 /** A shopping cart that is pushed in front, full of food. */
@@ -295,6 +314,20 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(tube(0.75, 0.55, 1.6, 14), color, { turn: [90, 0, 0] });
       put(tube(0.79, 0.7, 0.5, 14), '#ffffff', { turn: [90, 0, 0], at: [0, 0, 0.1] });
       put(ball(0.74, 12), '#9fe4ff', { at: [0, 0, 0.85], size: [1, 1, 0.7], shine: 1 });
+      break;
+    case 'sandwich':
+      put(ball(0.95, 14), color, { at: [0, 0.26, 0], size: [0.8, 0.5, 1.15] });
+      put(ball(0.95, 14), darker(color, 0.08), { at: [0, -0.26, 0], size: [0.78, 0.42, 1.12] });
+      put(tube(0.82, 0.82, 0.14, 16), '#6cbf3f', { size: [1, 1, 1.38] });
+      put(tube(0.74, 0.74, 0.14, 14), '#e8452f', { at: [0, -0.12, 0], size: [1, 1, 1.38] });
+      for (const [x, z] of [[-0.3, 0.4], [0.25, 0.5], [0.3, -0.1], [-0.15, -0.25], [0.1, -0.65]]) put(ball(0.09, 6), '#fff3d6', { at: [x, 0.71 - (x * x + z * z) * 0.2, z], size: [1, 0.6, 1.5], line: 0 });
+      break;
+    case 'drop':
+      // A ball of water with splashes behind it.
+      put(ball(0.95, 16), color, { at: [0, 0, 0.25], size: [1, 0.95, 1.05], shine: 1 });
+      put(cone(0.72, 1.5, 16), color, { at: [0, 0, -0.85], turn: [-90, 0, 0], shine: 1 });
+      put(ball(0.3, 10), '#ffffff', { at: [-0.35, 0.68, 0.55], size: [1.3, 0.5, 0.8], shine: 0, shade: 0, line: 0 });
+      for (const [x, z, size] of [[0.85, -0.75, 0.24], [-0.8, -1.05, 0.2], [0.35, -1.7, 0.17]]) put(ball(size, 8), lighter(color, 0.3), { at: [x, 0.1, z], shine: 1 });
       break;
     default:
       put(ball(1, 12), color, { size: [0.82, 0.82, 1.45] });

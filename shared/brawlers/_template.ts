@@ -7,7 +7,7 @@
 //
 // Swap `attack` and `super` for any other kind. Look at these for examples:
 //   shoot   halias (fan), rotem (burst), shaglil (sniper), yuval (wave), yotkay (bouncing)
-//   throw   avinoam, tomi, regevinho
+//   throw   avinoam, yam, regevinho
 //   punch   omrezi, avner
 //   dash    odex (run), omrezi (jump)
 //   buff    ili, nitzan

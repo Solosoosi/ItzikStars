@@ -45,7 +45,9 @@ export type ProjectileShape =
   | 'carrot'
   | 'melon'
   | 'heart'
-  | 'cup';
+  | 'cup'
+  | 'sandwich'
+  | 'drop';
 
 export interface ProjectileLook {
   shape: ProjectileShape;
@@ -210,6 +212,7 @@ export type HairStyle =
   | 'wavy'
   | 'curly'
   | 'curly top'
+  | 'short curls'
   | 'mop'
   | 'mullet'
   | 'buzz'
@@ -222,13 +225,15 @@ export type HairStyle =
   | 'mohawk'
   | 'bald on top';
 export type BeardStyle = 'stubble' | 'mustache' | 'goatee' | 'full' | 'long';
-export type GlassesStyle = 'round' | 'square' | 'sunglasses' | 'shades' | 'goggles';
+export type GlassesStyle = 'round' | 'square' | 'sunglasses' | 'shades' | 'pixels' | 'goggles';
 export type HatStyle =
   | 'cap'
   | 'backwards cap'
   | 'beanie'
   | 'bucket'
   | 'kippah'
+  /** A knitted cap that covers the whole top of the head. `accent` is its pattern. */
+  | 'knitted cap'
   | 'chef'
   | 'crown'
   | 'headband'
@@ -239,7 +244,7 @@ export type HatStyle =
   | 'party';
 export type ShirtStyle = 'tshirt' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
 /** A small drawing on the shirt. */
-export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble';
+export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble' | 'poster';
 export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'skirt';
 export type ItemStyle =
   | 'none'
@@ -263,6 +268,8 @@ export type ItemStyle =
   | 'dumbbell'
   | 'crate'
   | 'cup'
+  | 'sandwich'
+  | 'paddle'
   | 'pitchfork';
 export type FaceStyle =
   | 'happy'
@@ -296,17 +303,14 @@ export type ExtraStyle =
   | 'boots'
   /** Bandages around the lower arms. */
   | 'wraps'
-  /** Puffs out of the ears. */
-  | 'steam'
-  /** Little stars that circle around the head. */
-  | 'stars';
-
-/** How somebody stands and walks. */
-export type Stance = 'normal' | 'flex' | 'stomp' | 'wobble';
+  /** Long curls that hang down in front of the ears. */
+  | 'sidelocks'
+  /** A garland of flowers around the neck. */
+  | 'flowers';
 
 /**
  * How somebody is built. A brawler has to be easy to tell apart even as a black shadow, so
- * be bold here. 1 is normal, 0.5 is half and 2 is double, except for the last ones.
+ * be bold here. 1 is normal, 0.5 is half and 2 is double, except for the last two.
  */
 export interface BodyShape {
   head?: number;
@@ -324,8 +328,6 @@ export interface BodyShape {
   shoulders?: number;
   /** 0 is flat, 1 is round. */
   belly?: number;
-  /** The head sits on a spring this long, in tiles. */
-  spring?: number;
 }
 
 /** What makes a face somebody's own. 0 is normal, -1 and 1 are as far as it should go. */
@@ -366,7 +368,6 @@ export interface Look {
   width?: number;
   head?: HeadShape;
   body?: BodyShape;
-  stance?: Stance;
   /** `tips` is a lighter color for the ends of the hair. */
   hair?: { style: HairStyle; color: Color; tips?: Color };
   beard?: { style: BeardStyle; color?: Color };
@@ -384,15 +385,13 @@ export interface Look {
     print?: PrintStyle;
     /** Too big: 0.5 hangs over the pants, 1 goes down to the knees. */
     baggy?: number;
-    /** The sleeves are torn off. */
-    torn?: boolean;
   };
   /** `stripes` is a second color for thin lines. */
   pants: { style: PantsStyle; color: Color; stripes?: Color };
   shoes?: Color;
   item?: { style: ItemStyle; color?: Color; accent?: Color };
   extras?: ExtraStyle[];
-  /** Color for the scarf, cape, backpack, strap, wraps or beads. */
+  /** Color for the scarf, cape, backpack, strap, wraps, beads or flowers. */
   extrasColor?: Color;
 }
 

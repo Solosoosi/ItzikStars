@@ -79,7 +79,7 @@ export class FighterView {
     this.particles = options.particles;
     this.effects = options.effects;
     this.dust = options.dust;
-    this.character = new Character(options.def, { shadow: true, outline: 0.02, detail: FAR });
+    this.character = new Character(options.def, { shadow: true, outline: 0.02, detail: FAR * 0.85 });
     this.character.lean(-LEAN * options.side);
     this.character.root.scale.setScalar(SIZE);
     this.character.root.visible = false;

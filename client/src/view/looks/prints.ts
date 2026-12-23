@@ -67,6 +67,12 @@ export function drawPrint(pen: CanvasRenderingContext2D, print: PrintStyle): voi
       line(6, [156, 130], [208, 126]);
       line(4, [160, 142], [206, 140]);
       return;
+    case 'poster':
+      // Big bars like the letters on a poster, with small lines between them.
+      for (const [x, w] of [[58, 30], [94, 22], [122, 34], [162, 34]]) pen.fillRect(x, 26, w, 50);
+      for (let y = 88; y < 146; y += 9) pen.fillRect(62, y, 118 + ((y * 7) % 23), 3.5);
+      for (const [x, w] of [[54, 24], [84, 40], [130, 26], [162, 38]]) pen.fillRect(x, 154, w, 50);
+      return;
     case 'dancers':
       // Three dancing stick people between two stripes, like a cave painting.
       pen.fillRect(34, 22, 188, 20);

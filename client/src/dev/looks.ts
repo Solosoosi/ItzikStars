@@ -64,7 +64,7 @@ const PARTS: Part[] = [
     view: 'head',
     shots: all<HairStyle>({
       short: HAIR, messy: HAIR, fringe: '#3b2417', bowl: HAIR, crop: '#1f1715', shaggy: '#a87c3e', curtain: '#241a16', wavy: '#8a5a2c',
-      curly: '#3b2417', 'curly top': HAIR, mop: '#3b2417', mullet: HAIR, buzz: HAIR, spiky: '#e8b53a', afro: '#2b1a12', side: HAIR,
+      curly: '#3b2417', 'curly top': HAIR, 'short curls': '#241a16', mop: '#3b2417', mullet: HAIR, buzz: HAIR, spiky: '#e8b53a', afro: '#2b1a12', side: HAIR,
       long: '#8a4a25', ponytail: '#e8b53a', bun: '#3b2417', mohawk: '#e5484d', 'bald on top': HAIR,
     }).map(([style, color]) => ({ name: style, look: { ...plain, hair: { style, color } } })),
   },
@@ -83,7 +83,7 @@ const PARTS: Part[] = [
     title: 'Glasses',
     code: 'look.glasses',
     view: 'head',
-    shots: all<GlassesStyle>({ round: '#222222', square: '#222222', sunglasses: '#222222', shades: '#16161c', goggles: '#ff8a3d' }).map(([style, color]) => ({
+    shots: all<GlassesStyle>({ round: '#222222', square: '#222222', sunglasses: '#222222', shades: '#16161c', pixels: '#16161c', goggles: '#ff8a3d' }).map(([style, color]) => ({
       name: style,
       look: { ...plain, glasses: { style, color } },
     })),
@@ -94,7 +94,7 @@ const PARTS: Part[] = [
     code: 'look.hat',
     view: 'head',
     shots: all<HatStyle>({
-      cap: '#e5484d', 'backwards cap': '#e5484d', beanie: '#2fa36b', bucket: '#f2d16b', kippah: '#3a4bb8', chef: '#ffffff',
+      cap: '#e5484d', 'backwards cap': '#e5484d', beanie: '#2fa36b', bucket: '#f2d16b', kippah: '#3a4bb8', 'knitted cap': '#f4f1ea', chef: '#ffffff',
       crown: '#ffc93c', headband: '#e5484d', headphones: '#2b2b38', helmet: '#ffc93c', cowboy: '#a8713a', captain: '#ffffff', party: '#ff5fa2',
     }).map(([style, color]) => ({ name: style, look: { ...plain, hat: { style, color } } })),
   },
@@ -126,7 +126,7 @@ const PARTS: Part[] = [
     title: 'Drawings on shirts',
     code: 'look.shirt.print',
     view: 'person',
-    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8' }).map(([print, color]) => ({
+    shots: all<PrintStyle>({ hand: '#ffffff', tractor: '#8fc4dd', dancers: '#8a1f4b', badge: '#1d2c48', scribble: '#ccd0d8', poster: '#ffffff' }).map(([print, color]) => ({
       name: print,
       look: { ...plain, item: DOWN, shirt: { style: 'tshirt', color, accent: print === 'dancers' || print === 'badge' ? '#ffffff' : '#1d1a24', print } },
     })),
@@ -149,7 +149,7 @@ const PARTS: Part[] = [
     shots: all<Exclude<ItemStyle, 'none'>>({
       blaster: '#ff8a3d', shotgun: '#8a5a33', sniper: '#2fa36b', gloves: '#e5484d', bat: '#c98f4e', bottle: '#2fa36b', pan: '#3b4152', guitar: '#c8502b',
       microphone: '#2b2b38', speaker: '#2b2b38', wrench: '#9aa6b8', phone: '#2b2b38', gamepad: '#ffffff', football: '#ffffff', book: '#e5484d',
-      cart: '#9aa6b8', megaphone: '#e5484d', dumbbell: '#2b2b38', crate: '#c98f4e', cup: '#e5484d', pitchfork: '#9aa6b8',
+      cart: '#9aa6b8', megaphone: '#e5484d', dumbbell: '#2b2b38', crate: '#c98f4e', cup: '#e5484d', sandwich: '#e0a860', paddle: '#e5484d', pitchfork: '#9aa6b8',
     }).map(([style, color]) => ({ name: style, look: { ...plain, item: { style, color } } })),
   },
   {
@@ -159,11 +159,11 @@ const PARTS: Part[] = [
     view: 'person',
     shots: all<ExtraStyle>({
       backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', beads: '#1d1a24', belt: '#ffc93c', strap: '#1f1f27', watch: '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c',
-      braces: '#ffc93c', barefoot: '#ffc93c', boots: '#ffc93c', wraps: '#ffc93c', steam: '#ffc93c', stars: '#ffc93c',
+      braces: '#ffc93c', barefoot: '#ffc93c', boots: '#ffc93c', wraps: '#ffc93c', sidelocks: '#ffc93c', flowers: '#ff5f9e',
     }).map(([extra, extrasColor]) => ({
       name: extra,
       look: { ...plain, item: DOWN, extras: [extra], extrasColor, ...(extra === 'braces' && { face: 'grin' }) },
-      view: ['backpack', 'cape', 'belt', 'beads', 'strap', 'watch', 'barefoot'].includes(extra) ? 'person' : 'head',
+      view: ['backpack', 'cape', 'belt', 'beads', 'strap', 'watch', 'barefoot', 'flowers'].includes(extra) ? 'person' : 'head',
     })),
   },
   {
@@ -174,7 +174,7 @@ const PARTS: Part[] = [
     shots: all<ProjectileShape>({
       bullet: '#ffd23f', laser: '#ff4d6d', ball: '#2f7bff', football: '#ffffff', star: '#ffd23f', wave: '#b06bff', note: '#7a42ea',
       bottle: '#2fa36b', bomb: '#2b2b38', rocket: '#e5484d', card: '#ffffff', pizza: '#ffb347', book: '#e5484d',
-      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d',
+      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8',
     }).map(([thing, color]) => ({ name: thing, thing, color })),
   },
 ];

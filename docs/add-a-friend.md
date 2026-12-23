@@ -46,7 +46,10 @@ You can do all of this on github.com. You don't have to install anything.
    ```ts
    import { dani } from './dani.ts';
 
-   export const BRAWLERS: BrawlerDef[] = [boomer, zippy, bruno, pepper, scout, luna, gizmo, dani];
+   export const BRAWLERS: BrawlerDef[] = [
+     // ...everybody who is already there...
+     dani,
+   ];
    ```
 
 7. Press **Commit changes** again.
@@ -59,12 +62,12 @@ Every attack and every super has a `kind`. You can use any kind for both.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
-| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `boomer.ts`, `scout.ts`, `luna.ts`, `gizmo.ts` |
-| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `pepper.ts` |
-| `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `bruno.ts` |
-| `dash` | Runs or jumps into enemies | The one who is always late | `zippy.ts`, `bruno.ts` |
-| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `luna.ts` |
-| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `gizmo.ts` |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `halias.ts` (fan), `rotem.ts` (burst), `shaglil.ts` (sniper), `yotkay.ts` (bounces) |
+| `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `yam.ts`, `avinoam.ts`, `regevinho.ts` |
+| `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` |
+| `dash` | Runs or jumps into enemies | The one who is always late | `odex.ts` (runs), `omrezi.ts` (jumps) |
+| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `ili.ts`, `nitzan.ts` |
+| `summon` | Puts down a robot or a pet that fights along | The dog, a drone, a little brother | `nir.ts` |
 
 Add `effects` to make it special:
 
@@ -92,6 +95,20 @@ effects: {
 | `charge` of the super | 9000 | 6000 | 4500 |
 
 A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends.
+
+## A face that looks like your friend
+
+Look at a photo and ask: what would you draw first? Big ears, a long chin, thick eyebrows? Write it down in `head`. 0 is normal, 1 is a lot and -1 is very little. Leave out what is normal.
+
+```ts
+head: { long: 0.5, jaw: 0.3, chin: 0.4, nose: 0.6, ears: 0.8, eyes: 0.3, brows: 0.7, lips: 0.4 },
+eyes: '#6f93ab',                                             // the color of the eyes
+hair: { style: 'curly', color: '#4a2d1b', tips: '#a5683a' }, // `tips` are the ends of the hair
+```
+
+There is more: `wide`, `cheeks`, `noseWide`, `apart`, `browHigh`, `mouth`. The body has numbers as well, and there 1 is normal: `body: { legs: 1.1, arms: 1.2, hands: 1.1 }`. Tall or short, thin or big: `height: 1.15` is tall, `0.85` is short. `width: 1.3` is big, `0.85` is thin.
+
+Photos stay on your phone. Don't put them in this project: everybody can see it.
 
 ## All looks
 
@@ -127,6 +144,10 @@ Copy the name under the picture. Colors are written like `'#ff8800'`: search for
 
 ![Shirts](looks/shirt.jpg)
 
+A drawing on the shirt, in the `accent` color: `print: 'hand'`. Too big: `baggy: 0.5`.
+
+![Drawings on shirts](looks/print.jpg)
+
 ### Pants
 `pants: { style: 'shorts', color: '#ffffff' }`
 
@@ -146,8 +167,6 @@ Copy the name under the picture. Colors are written like `'#ff8800'`: search for
 `look: { shape: 'pizza', color: '#ffb347' }` inside the attack
 
 ![Things that fly](looks/shots.jpg)
-
-Tall or short, thin or big: `height: 1.15` is tall, `0.85` is short. `width: 1.3` is big, `0.85` is thin.
 
 ## See it before everybody else does
 

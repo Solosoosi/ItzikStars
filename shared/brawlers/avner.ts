@@ -38,7 +38,6 @@ export const avner: BrawlerDef = {
     skin: '#f0c5a6',
     height: 0.76,
     width: 0.86,
-    stance: 'stomp',
     body: { head: 1.24, legs: 1.02, thighs: 0.9, arms: 0.84, reach: 1.08, hands: 1.02 },
     head: {
       wide: 0.12,

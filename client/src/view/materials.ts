@@ -118,7 +118,7 @@ export function outlineMaterial(thickness: number, behind = 0): OutlineMaterial 
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', 'uniform vec3 uInk;\nvoid main() {')
-      .replace('#include <opaque_fragment>', 'outgoingLight = mix(uInk, outgoingLight * 0.24, 0.72);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(uInk * 0.55, outgoingLight * 0.2, 0.45);\n#include <opaque_fragment>');
   };
   material.customProgramCacheKey = () => 'outline';
   return material;

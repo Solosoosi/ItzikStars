@@ -1,64 +1,191 @@
-// Hair. A haircut is a list of numbers: from where the hair grows, where it ends, how long,
-// curly and wild it is. `grow` turns that into a few dozen locks that lie on the head.
+// Hair. A haircut is a smooth mass on the head and a few big locks on top of it, each of them
+// carved like clay: thick in the middle, a crisp edge, a curved point. Curls are short, fat hooks.
 
-import { type BufferGeometry, Color, type ColorRepresentation, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, type ColorRepresentation, Vector3 } from 'three';
 import type { HairStyle } from '../../../../shared/brawlers/types.ts';
-import { ball, bend, darker, ease, flip, lighter, mix, paint, type Placement, type Rib, ribbon, ring, sheet, shell, steps, sweep, type Triple } from '../sculpt.ts';
+import { ball, bend, close, darker, ease, lighter, mix, paint, type Placement, ring, shell, steps, sweep, type Triple } from '../sculpt.ts';
 import { Bone, type Body, HEAD } from './parts.ts';
 import type { Skull } from './skull.ts';
 
 const R = HEAD;
-const GLOSS = 0.34;
+const GLOSS = 0.3;
 const { abs, atan2, cos, max, min, PI, sin } = Math;
 
 type Put = (shape: Parameters<Body['model']['add']>[1], color: ColorRepresentation | null, place?: Placement, bone?: number) => void;
+/** Heights around the head: over the forehead, at the temples, over the ears, in the neck. */
+type Edge = [front: number, temple: number, ear: number, neck: number];
 
-interface Cut {
-  /** The spot that the hair falls away from. To the side it makes a parting. */
-  from: Triple;
-  /** Height where the hair ends: over the forehead, at the temples, over the ears, in the neck. */
-  ends: [front: number, temple: number, ear: number, neck: number];
-  /** Where the hair on the skin ends, when that is lower. For short sides. */
-  skin?: [front: number, temple: number, ear: number, neck: number];
-  /** How far the hair stands off the head. */
-  high: number;
-  /** How different the locks are from each other. */
-  wild: number;
-  /** How far the ends stand up. */
-  flick?: number;
-  /** Extra length hanging down in the neck. */
-  tail?: number;
-  /** How blunt the ends are: 0 is pointed, 1 is cut straight. */
+/** One big lock: the way it lies on the head, from the root to the point. */
+interface Lock {
+  /** Degrees around the head (0 is the front, 90 the ear), degrees up, and how far off the head. */
+  way: [around: number, up: number, off: number][];
+  /** Half of its width, in head sizes. */
+  wide: number;
+  /** How thick it is, compared to its width. */
+  thick?: number;
+  /** 0 ends in a point, 1 is cut straight. */
   blunt?: number;
-  /** How many big blades go around. */
-  strands: number;
-  /** How much the strands wind like a snake. */
-  wave?: number;
-  /** All blades lean to the same side, so there is no gap over the forehead. */
-  swept?: boolean;
-  /** Real curls instead of strands, and how big they are. */
-  curls?: number;
-  /** How much of the forehead the front height is for. A small number opens the hair like a curtain. */
-  open?: number;
+  /** The same lock on the other side as well. */
+  both?: boolean;
+  /** Lighter or darker than the others. */
+  light?: number;
 }
 
+interface Cut {
+  /** Where the smooth mass ends. The locks hide its edge. */
+  ends: Edge;
+  /** Where the hair on the skin ends, when that is lower. For short sides. */
+  skin?: Edge;
+  /** How thick the mass is on top, at the sides and in the back. */
+  mass: [top: number, side: number, back: number];
+  locks?: Lock[];
+  /** Curls all over instead of locks, and how big they are. */
+  curls?: number;
+  /** Extra length hanging down in the neck. */
+  tail?: number;
+}
+
+/** Locks that hang next to each other, like a fringe. */
+const row = (arounds: number[], lock: (around: number, n: number) => Lock): Lock[] => arounds.map(lock);
+
 const CUTS: Partial<Record<HairStyle, Cut>> = {
-  short: { from: [-0.25, 0.94, -0.2], ends: [0.45, 0.32, 0.16, -0.14], high: 0.12, wild: 0.6, flick: 0.1, strands: 9 },
-  messy: { from: [0.12, 0.93, -0.36], ends: [0.3, 0.16, 0.04, -0.34], high: 0.23, wild: 1.1, flick: 0.13, strands: 9 },
-  fringe: { from: [0.2, 0.9, -0.4], ends: [0.31, 0.2, 0.06, -0.3], high: 0.27, wild: 0.7, flick: 0.04, strands: 10, swept: true },
-  bowl: { from: [0, 0.94, -0.34], ends: [0.36, 0.22, 0.0, -0.36], high: 0.22, wild: 0.5, flick: 0, blunt: 0.55, strands: 19, swept: true },
-  crop: { from: [0, 0.95, -0.3], ends: [0.47, 0.42, 0.36, 0.1], skin: [0.52, 0.32, -0.02, -0.4], high: 0.12, wild: 0.3, flick: 0, blunt: 0.7, strands: 17, swept: true },
-  shaggy: { from: [0.3, 0.92, -0.26], ends: [0.36, 0.08, -0.18, -0.62], high: 0.19, wild: 1, flick: 0.12, tail: 0.1, strands: 9 },
-  curtain: { from: [-0.1, 0.92, 0.36], ends: [0.7, 0.06, -0.04, -0.34], high: 0.16, wild: 0.75, flick: 0.05, open: 0.03, strands: 9 },
-  wavy: { from: [0.3, 0.88, -0.32], ends: [0.36, 0.28, 0.2, -0.06], skin: [0.5, 0.28, -0.02, -0.4], high: 0.34, wild: 1, flick: 0.14, strands: 9, wave: 0.5 },
-  curly: { from: [0.1, 0.95, -0.24], ends: [0.42, 0.24, 0.02, -0.3], high: 0.27, wild: 0.9, flick: 0.16, strands: 10, curls: 1.0 },
-  'curly top': { from: [0.1, 0.95, -0.2], ends: [0.46, 0.38, 0.34, 0.12], skin: [0.52, 0.34, -0.04, -0.44], high: 0.27, wild: 0.9, flick: 0.16, strands: 10, curls: 1.0 },
-  mop: { from: [0.06, 0.97, -0.2], ends: [0.38, 0.06, -0.3, -0.66], high: 0.44, wild: 1, flick: 0.2, strands: 12, curls: 1.3 },
-  mullet: { from: [0.1, 0.95, -0.2], ends: [0.5, 0.26, -0.1, -0.58], high: 0.29, wild: 1, flick: 0.18, tail: 0.15, strands: 11, curls: 1.0 },
+  // Thick, straight and heavy, cut in one line over the eyes.
+  bowl: {
+    ends: [0.5, 0.3, 0.08, -0.26],
+    mass: [0.24, 0.24, 0.24],
+    locks: [
+      ...row([180, 148, -150], (a) => ({ way: [[a, 60, 0.2], [a, 30, 0.28], [a, 4, 0.25], [a, -20, 0.12]], wide: 0.4, thick: 0.4, blunt: 0.7 })),
+      { way: [[60, 78, 0.2], [100, 48, 0.28], [108, 14, 0.27], [106, -14, 0.14]], wide: 0.36, thick: 0.4, blunt: 0.6, both: true },
+      { way: [[30, 80, 0.2], [66, 52, 0.28], [76, 20, 0.27], [77, -4, 0.15]], wide: 0.31, thick: 0.42, blunt: 0.6, both: true, light: 0.05 },
+      ...row([-50, -30, 48, 28], (a, n) => ({ way: [[a * 0.5, 84, 0.2], [a * 0.9, 56, 0.31], [a, 36, 0.28], [a * 1.02, 15, 0.14]], wide: 0.25, thick: 0.42, blunt: 0.6, light: n % 2 ? 0.05 : -0.04 })),
+      { way: [[20, 88, 0.2], [-6, 60, 0.34], [-10, 38, 0.31], [-11, 17, 0.16]], wide: 0.25, thick: 0.42, blunt: 0.55 },
+      { way: [[-60, 86, 0.2], [6, 62, 0.35], [10, 38, 0.33], [11, 19, 0.17]], wide: 0.24, thick: 0.42, blunt: 0.5, light: 0.06 },
+    ],
+  },
+  // Short, pushed to the front.
+  crop: {
+    ends: [0.6, 0.5, 0.42, 0.22],
+    skin: [0.55, 0.34, -0.02, -0.4],
+    mass: [0.17, 0.07, 0.07],
+    locks: [
+      ...row([-58, -36, 58, 36], (a) => ({ way: [[a * 1.2, 76, 0.1], [a * 1.05, 54, 0.2], [a, 34, 0.08]], wide: 0.21, thick: 0.45, blunt: 0.35 })),
+      ...row([-14, 13], (a, n) => ({ way: [[a * 2, 80, 0.12], [a * 1.3, 56, 0.24], [a, 32, 0.09]], wide: 0.2, thick: 0.45, blunt: 0.35, light: n * 0.06 })),
+      ...row([-90, 90], (a) => ({ way: [[a, 72, 0.12], [a * 0.95, 48, 0.16], [a * 0.9, 27, 0.05]], wide: 0.25, thick: 0.4, blunt: 0.4 })),
+      { way: [[150, 72, 0.14], [30, 84, 0.24], [18, 62, 0.23]], wide: 0.2, thick: 0.45, both: true, light: 0.05 },
+      { way: [[180, 40, 0.1], [180, 80, 0.22], [0, 72, 0.25]], wide: 0.22, thick: 0.45, light: -0.03 },
+    ],
+  },
+  // Short, thick, in all directions.
+  short: {
+    ends: [0.56, 0.4, 0.2, -0.08],
+    skin: [0.52, 0.34, 0, -0.36],
+    mass: [0.2, 0.12, 0.13],
+    locks: [
+      { way: [[70, 66, 0.12], [80, 36, 0.2], [70, 10, 0.05]], wide: 0.24, both: true },
+      { way: [[110, 60, 0.12], [114, 30, 0.2], [104, 2, 0.05]], wide: 0.27, both: true, light: -0.05 },
+      ...row([180, 145, -145], (a) => ({ way: [[a, 58, 0.12], [a, 24, 0.2], [a * 0.97, -12, 0.05]], wide: 0.32 })),
+      { way: [[-70, 70, 0.14], [-50, 52, 0.26], [-34, 30, 0.1]], wide: 0.23 },
+      { way: [[60, 72, 0.14], [50, 54, 0.26], [48, 30, 0.08]], wide: 0.24 },
+      { way: [[-60, 82, 0.14], [-24, 60, 0.31], [-4, 33, 0.13]], wide: 0.23, light: 0.05 },
+      { way: [[40, 84, 0.14], [22, 62, 0.33], [24, 36, 0.16]], wide: 0.23, light: 0.08 },
+      { way: [[150, 60, 0.12], [140, 80, 0.3], [20, 80, 0.42]], wide: 0.22, light: 0.05 },
+      { way: [[-140, 56, 0.12], [-130, 76, 0.28], [-60, 78, 0.44]], wide: 0.24 },
+      { way: [[-10, 70, 0.14], [-60, 74, 0.32], [-100, 64, 0.42]], wide: 0.2, light: 0.1 },
+    ],
+  },
+  // Not combed for a week.
+  messy: {
+    ends: [0.5, 0.3, 0.08, -0.26],
+    mass: [0.27, 0.2, 0.2],
+    locks: [
+      { way: [[80, 60, 0.16], [92, 26, 0.3], [84, -8, 0.12], [70, -18, 0.1]], wide: 0.27, both: true },
+      { way: [[120, 58, 0.16], [126, 22, 0.32], [118, -16, 0.2], [104, -24, 0.24]], wide: 0.3, both: true, light: -0.05 },
+      ...row([180, 150, -150], (a) => ({ way: [[a, 56, 0.16], [a, 20, 0.32], [a * 0.96, -18, 0.16], [a * 0.92, -28, 0.2]], wide: 0.33 })),
+      { way: [[60, 70, 0.18], [66, 44, 0.34], [58, 18, 0.16], [48, 10, 0.12]], wide: 0.25, both: true, light: 0.03 },
+      { way: [[-80, 78, 0.18], [-42, 56, 0.38], [-30, 32, 0.24], [-12, 20, 0.12]], wide: 0.25 },
+      { way: [[80, 80, 0.18], [36, 58, 0.38], [28, 32, 0.24], [34, 16, 0.12]], wide: 0.25, light: 0.05 },
+      { way: [[150, 78, 0.18], [8, 66, 0.44], [2, 40, 0.32], [10, 21, 0.14]], wide: 0.25, light: 0.08 },
+      { way: [[-170, 50, 0.16], [-170, 76, 0.36], [-60, 80, 0.45], [-44, 62, 0.46]], wide: 0.28 },
+      { way: [[150, 46, 0.16], [140, 70, 0.36], [84, 74, 0.46], [68, 58, 0.48]], wide: 0.28, light: 0.05 },
+      { way: [[-60, 66, 0.2], [-100, 68, 0.38], [-120, 50, 0.44], [-124, 36, 0.46]], wide: 0.27, light: 0.04 },
+      { way: [[20, 74, 0.2], [100, 80, 0.42], [150, 62, 0.48], [156, 46, 0.5]], wide: 0.28, light: 0.09 },
+    ],
+  },
+  // One heavy wave of hair that falls over the forehead.
+  fringe: {
+    ends: [0.52, 0.32, 0.12, -0.24],
+    skin: [0.5, 0.3, -0.04, -0.4],
+    mass: [0.3, 0.2, 0.2],
+    locks: [
+      { way: [[84, 60, 0.16], [94, 28, 0.28], [86, 0, 0.1]], wide: 0.28, both: true },
+      { way: [[122, 58, 0.16], [126, 22, 0.3], [116, -12, 0.1]], wide: 0.31, both: true, light: -0.05 },
+      ...row([180, 150, -150], (a) => ({ way: [[a, 58, 0.16], [a, 20, 0.3], [a * 0.97, -18, 0.08]], wide: 0.33 })),
+      { way: [[60, 66, 0.2], [66, 40, 0.3], [62, 18, 0.12]], wide: 0.24 },
+      { way: [[70, 78, 0.22], [44, 58, 0.38], [42, 36, 0.28], [52, 17, 0.12]], wide: 0.26, light: -0.03 },
+      { way: [[90, 84, 0.24], [18, 64, 0.46], [18, 40, 0.38], [30, 19, 0.16]], wide: 0.29, light: 0.03 },
+      { way: [[120, 84, 0.26], [-14, 66, 0.5], [-12, 40, 0.42], [6, 18, 0.18]], wide: 0.3, light: 0.06 },
+      { way: [[150, 78, 0.26], [-48, 68, 0.48], [-46, 40, 0.4], [-24, 17, 0.18], [-12, 14, 0.14]], wide: 0.29, light: 0.02 },
+      { way: [[-170, 66, 0.22], [-84, 62, 0.42], [-74, 34, 0.34], [-54, 14, 0.14]], wide: 0.28, light: -0.03 },
+      { way: [[176, 40, 0.18], [170, 72, 0.4], [70, 84, 0.52]], wide: 0.3, light: 0.04 },
+    ],
+  },
+  // Long on the sides and in the neck, everything flips out.
+  shaggy: {
+    ends: [0.5, 0.24, -0.06, -0.44],
+    mass: [0.24, 0.2, 0.2],
+    tail: 0.12,
+    locks: [
+      { way: [[84, 60, 0.14], [96, 22, 0.28], [92, -18, 0.18], [84, -38, 0.26]], wide: 0.27, both: true },
+      { way: [[122, 58, 0.14], [128, 16, 0.3], [124, -28, 0.22], [116, -46, 0.36]], wide: 0.3, both: true, light: -0.05 },
+      ...row([180, 152, -152], (a) => ({ way: [[a, 56, 0.14], [a, 14, 0.3], [a * 0.98, -30, 0.24], [a * 0.95, -48, 0.4]], wide: 0.33 })),
+      { way: [[60, 72, 0.18], [66, 42, 0.34], [68, 8, 0.2], [58, -12, 0.12]], wide: 0.25, both: true, light: 0.05 },
+      { way: [[-60, 80, 0.2], [-44, 58, 0.38], [-44, 32, 0.28], [-58, 13, 0.16]], wide: 0.25 },
+      { way: [[-20, 84, 0.2], [-16, 62, 0.42], [-12, 38, 0.32], [-30, 18, 0.16]], wide: 0.25, light: 0.06 },
+      { way: [[40, 84, 0.2], [14, 62, 0.42], [16, 38, 0.32], [6, 18, 0.14]], wide: 0.25, light: 0.03 },
+      { way: [[70, 78, 0.2], [42, 58, 0.38], [42, 32, 0.28], [34, 14, 0.14]], wide: 0.25, light: 0.09 },
+      { way: [[180, 44, 0.16], [178, 74, 0.36], [60, 84, 0.46], [50, 70, 0.5]], wide: 0.27, light: 0.05 },
+      { way: [[-140, 50, 0.16], [-130, 74, 0.34], [-70, 70, 0.46]], wide: 0.25, light: 0.02 },
+    ],
+  },
+  // Parted in the middle, open like a curtain.
+  curtain: {
+    ends: [0.66, 0.3, 0.04, -0.3],
+    mass: [0.2, 0.18, 0.18],
+    locks: [
+      { way: [[122, 58, 0.14], [128, 18, 0.28], [122, -22, 0.12]], wide: 0.31, both: true, light: -0.05 },
+      ...row([180, 152, -152], (a) => ({ way: [[a, 58, 0.14], [a, 18, 0.28], [a * 0.98, -24, 0.1]], wide: 0.33 })),
+      { way: [[60, 70, 0.16], [88, 34, 0.28], [90, 2, 0.18], [80, -14, 0.08]], wide: 0.28, both: true, light: -0.02 },
+      { way: [[4, 66, 0.16], [40, 56, 0.34], [64, 26, 0.26], [64, -4, 0.12], [58, -14, 0.1]], wide: 0.27, both: true, light: 0.04 },
+      { way: [[-4, 60, 0.12], [-22, 48, 0.24], [-42, 24, 0.17], [-44, 6, 0.08]], wide: 0.17, light: 0.1 },
+      { way: [[6, 60, 0.12], [26, 46, 0.24], [46, 22, 0.17], [46, 0, 0.08]], wide: 0.18, light: 0.1 },
+      { way: [[178, 56, 0.14], [150, 84, 0.26], [10, 76, 0.24]], wide: 0.24, both: true },
+    ],
+  },
+  // Short sides, and a big soft wave on top.
+  wavy: {
+    ends: [0.58, 0.46, 0.4, 0.14],
+    skin: [0.52, 0.32, -0.04, -0.42],
+    mass: [0.32, 0.1, 0.12],
+    locks: [
+      ...row([180, 145, -145], (a) => ({ way: [[a, 66, 0.2], [a, 40, 0.28], [a * 0.97, 10, 0.06]], wide: 0.31 })),
+      { way: [[100, 70, 0.2], [100, 46, 0.26], [92, 20, 0.06]], wide: 0.29, both: true, light: -0.04 },
+      { way: [[66, 34, 0.08], [58, 50, 0.3], [84, 62, 0.42], [110, 52, 0.42]], wide: 0.22, light: 0.02 },
+      { way: [[52, 32, 0.08], [30, 50, 0.36], [50, 70, 0.54], [90, 72, 0.6], [104, 62, 0.54]], wide: 0.25, light: 0.05 },
+      { way: [[30, 32, 0.08], [2, 48, 0.4], [6, 70, 0.6], [80, 84, 0.68], [104, 74, 0.62]], wide: 0.26, light: 0.08 },
+      { way: [[2, 33, 0.08], [-26, 46, 0.38], [-36, 66, 0.6], [-70, 82, 0.7], [160, 80, 0.62]], wide: 0.26, light: 0.04 },
+      { way: [[-28, 33, 0.08], [-52, 46, 0.32], [-66, 64, 0.5], [-110, 74, 0.58], [-150, 66, 0.5]], wide: 0.25 },
+      { way: [[-52, 34, 0.08], [-76, 46, 0.24], [-100, 58, 0.4], [-132, 58, 0.44]], wide: 0.21, light: 0.04 },
+    ],
+  },
+  curly: { ends: [0.48, 0.3, 0.1, -0.24], mass: [0.26, 0.18, 0.2], curls: 1 },
+  'curly top': { ends: [0.52, 0.44, 0.4, 0.16], skin: [0.52, 0.34, -0.04, -0.44], mass: [0.3, 0.12, 0.14], curls: 1 },
+  'short curls': { ends: [0.52, 0.42, 0.3, 0.02], skin: [0.5, 0.32, -0.04, -0.42], mass: [0.2, 0.09, 0.1], curls: 0.76 },
+  mop: { ends: [0.42, 0.14, -0.2, -0.56], mass: [0.42, 0.34, 0.36], curls: 1.2 },
+  mullet: { ends: [0.52, 0.32, -0.02, -0.5], mass: [0.28, 0.18, 0.22], curls: 1, tail: 0.15 },
 };
 
 /** How far some hair sticks out, so headphones and headbands go around it. */
-export const bulkOf = (style: HairStyle): number => ({ afro: 1.72, buzz: 1.03, long: 1.12 } as Partial<Record<HairStyle, number>>)[style] ?? 1.06 + (CUTS[style]?.high ?? 0.05) * 0.62;
+export const bulkOf = (style: HairStyle): number => ({ afro: 1.72, buzz: 1.03, long: 1.12 } as Partial<Record<HairStyle, number>>)[style] ?? 1.08 + (CUTS[style]?.mass[1] ?? 0);
 
 /** Always the same surprises, so a brawler looks the same on every phone. */
 function dice(seed: number): () => number {
@@ -70,7 +197,7 @@ function dice(seed: number): () => number {
 }
 
 /** The height of an edge around the head: over the forehead, the temples, the ears and the neck. */
-function edgeAt([front, temple, ear, neck]: [number, number, number, number], x: number, z: number, open = 0.2): number {
+function edgeAt([front, temple, ear, neck]: Edge, x: number, z: number, open = 0.2): number {
   const around = abs(atan2(x, z)) / PI;
   if (around < open) return front;
   if (around < 0.36) return front + (temple - front) * ease(open, 0.36, around);
@@ -79,170 +206,186 @@ function edgeAt([front, temple, ear, neck]: [number, number, number, number], x:
 }
 
 /** The hair lying flat on the skin, under the locks. */
-function cap(skull: Skull, edge: [number, number, number, number], thick: number, color: ColorRepresentation, put: Put, below = 9): void {
+function cap(skull: Skull, edge: Edge, thick: number, color: ColorRepresentation, put: Put, below = 9): void {
   const direction = new Vector3();
   const shape = shell(1, (x, y, z) => min(y - edgeAt(edge, x, z), below - y), 34);
   put(bend(shape, (p) => p.copy(skull.bare(direction.copy(p).normalize(), thick))), color, { shine: 0.2, shade: 0.24, line: 0.6 });
 }
 
-/**
- * Hair is one carved piece: a few big blades that start at the crown. Every blade lies over the
- * next one with a crisp edge that catches the light, and ends in a point. Curls wind like a snake.
- */
-function carve(cut: Cut, strands: number, skull: Skull, color: ColorRepresentation, tips: ColorRepresentation, under: number | null, put: Put): void {
-  const roll = dice(11);
-  const from = new Vector3(...cut.from).normalize();
-  const forward = new Vector3(0, 0, 1).addScaledVector(from, -from.z).normalize();
-  const right = new Vector3().crossVectors(from, forward).normalize();
-  const walk = (a: number, d: number, to = new Vector3()) => to.copy(from).multiplyScalar(cos(d)).addScaledVector(forward, sin(d) * cos(a)).addScaledVector(right, sin(d) * sin(a));
-  const d = new Vector3();
-  const { blunt = 0, wave = 0, wild } = cut;
-  const [root, main, tip] = [darker(color, 0.2), new Color(color), new Color(tips)];
-  const [groove, shine] = [darker(mix(color, '#2a0f38', 0.2), 0.42), lighter(mix(tips, color, 0.25), 0.2)];
-  // The long hair below, and a shorter layer that gives it height.
-  const layers = under === null ? [[1, 0.4], [0.84, 0.85]] : [[1, 0.5]];
+const towards = (around: number, up: number): Vector3 => {
+  const [a, e] = [(around * PI) / 180, (up * PI) / 180];
+  return new Vector3(sin(a) * cos(e), sin(e), cos(a) * cos(e));
+};
 
-  for (const [layer, [long, high]] of layers.entries()) {
-    const count = Math.max(5, strands - layer * 3);
-    // Blades are not all as wide as each other.
-    const widths = Array.from({ length: count }, () => 1 + (roll() - 0.5) * 0.8 * min(1, wild));
-    const whole = widths.reduce((sum, w) => sum + w, 0);
-    const own = widths.map(() => ({ long: roll() - 0.5, high: roll() - 0.5, turn: (roll() - 0.5) * 0.36 * wild, light: roll() - 0.5, phase: roll() * PI * 2, curl: 0.8 + roll() * 0.4 }));
-    const across = steps(7, 4);
-    const down = steps(wave ? 18 : 12, wave ? 9 : 6);
-    const shift = (roll() - 0.5) * 0.5 + PI / count;
-    interface Lane { way: number; first: number; last: number; body: number; edge: number; side: number; strand: (typeof own)[number] }
-    const lanes: Lane[] = [];
-    let begin = 0;
-    for (const [i, width] of widths.entries()) {
-      const middle = shift + ((begin + width / 2) / whole) * PI * 2;
-      // Seen from the front, the blades open to both sides.
-      const lean = cut.swept || sin(middle) >= 0 ? 1 : -1;
-      for (let n = 0; n <= across; n++) {
-        const u = n / across;
-        const way = shift + ((begin + width * u) / whole) * PI * 2;
-        /** From the edge that is hidden (0) to the edge that lies on top (1). */
-        const k = lean > 0 ? u : 1 - u;
-        let end = 0.2;
-        while (end < 2.7) {
-          walk(way, end, d);
-          if (d.y < edgeAt(cut.ends, d.x, d.z, cut.open)) break;
-          end += 0.025;
-        }
-        // The point is closer to the upper edge.
-        const off = k < 0.68 ? (0.68 - k) / 0.68 : (k - 0.68) / 0.32;
-        const point = (1 - blunt) * (0.3 * off ** 1.4) + blunt * 0.045 * off ** 4;
-        const last = end * long * (1 + own[i].long * 0.24 * wild) * (1.05 - point);
-        let first = 0;
-        if (under !== null) while (first < last - 0.06 && walk(way, first, d).y > under - 0.03) first += 0.03;
-        lanes.push({ way, first, last, body: 0.16 + 0.84 * sin(min(1, k / 0.8) * PI * 0.5) - 0.1 * ease(0.86, 1, k), edge: k, side: lean, strand: own[i] });
-      }
-      begin += width;
+/** A smooth way through some values, like a bent wire. */
+function through<T>(all: T[], t: number, blend: (a: T, b: T, c: T, d: T, f: number) => T): T {
+  const far = t * (all.length - 1);
+  const i = min(all.length - 2, Math.floor(far));
+  return blend(all[max(0, i - 1)], all[i], all[i + 1], all[min(all.length - 1, i + 2)], far - i);
+}
+const bent = (a: number, b: number, c: number, d: number, f: number): number =>
+  0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f * f * f);
+
+interface Tints {
+  deep: Color;
+  main: Color;
+  tip: Color;
+  edge: Color;
+}
+
+/**
+ * The shape of a lock along a way in space. Seen from above it is a leaf with a curved point, and
+ * across it is a dome with a sharp edge. A dark rim below draws a line around it.
+ */
+function carve(spots: { at: Vector3; out: Vector3 }[], wide: number, thick: number, blunt: number, tints: Tints, light: number, root = 0.62, round = false): BufferGeometry {
+  const across = steps(6, 3);
+  const [along, side, up, spot] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  const points: number[] = [];
+  const colors: number[] = [];
+  const faces: number[] = [];
+  const last = spots.length - 1;
+  // The dome and the rim do not share points, so the edge between them stays sharp.
+  const fine = close();
+  const [dome, rim] = [across + 1, fine ? 6 : 2];
+  const around = dome + rim;
+  const push = (rib: { at: Vector3 }, x: number, y: number, tint: Color) => {
+    spot.copy(rib.at).addScaledVector(side, x).addScaledVector(up, y);
+    points.push(spot.x, spot.y, spot.z);
+    colors.push(tint.r, tint.g, tint.b);
+  };
+  spots.forEach((rib, i) => {
+    const t = i / last;
+    along.copy(spots[min(last, i + 1)].at).sub(spots[max(0, i - 1)].at).normalize();
+    side.crossVectors(along, rib.out).normalize();
+    up.crossVectors(side, along).normalize();
+    const end = max(0, (t - 0.42) / 0.58);
+    const leaf = (root + (1 - root) * ease(0, 0.42, t)) * ((1 - blunt) * (1 - end ** 1.7) + blunt * (1 - 0.35 * end ** 3)) + 0.012;
+    const high = thick * (0.5 + 0.5 * ease(0, 0.35, t)) * (1 - end ** 2.6 * (0.9 - blunt * 0.25));
+    // Round at both ends, like a sausage.
+    const taper = round ? Math.sqrt(min(1, max(0.02, 1 - max(0, 1 - t / 0.16) ** 2)) * min(1, max(0.004, 1 - max(0, (t - 0.76) / 0.24) ** 2))) : 1;
+    const [w, h] = [wide * leaf * taper, high * taper];
+    const tint = tints.main.clone().lerp(tints.deep, 0.62 * (1 - ease(0.0, 0.4, t))).lerp(tints.tip, 0.8 * ease(0.4, 1, t)).multiplyScalar(1 + light);
+    for (let n = 0; n <= across; n++) {
+      const s = (n / across) * 2 - 1;
+      // The top of the dome is a little to one side.
+      const lean = s + 0.16 * (1 - s * s);
+      const round = max(0, 1 - abs(lean) ** 2.3) ** 0.72;
+      push(rib, s * w, round * h, tint.clone().lerp(tints.edge, 0.55 * ease(0.82, 1, abs(s)) * ease(0.1, 0.4, t)));
     }
-    const columns = lanes.length;
-    const shape = sheet(columns, down, (u, v) => {
-      const lane = lanes[Math.round(u * columns) % columns];
-      const { strand } = lane;
-      // The last row goes back under the hair, so it has a thick edge.
-      const fold = v > 0.999;
-      const t = fold ? 0.96 : (v * down) / (down - 1);
-      const winding = wave * ease(0.12, 0.5, t);
-      const angle = strand.phase + t * PI * 2 * 1.55 * strand.curl;
-      walk(lane.way + strand.turn * t * t + lane.side * 0.12 * t * t + sin(angle) * winding * 0.17, lane.first + (lane.last - lane.first) * t, d);
-      const back = ease(0.1, -0.6, d.z);
-      const arch = sin(PI * min(1, t * 0.68 + 0.26)) ** 0.6;
-      // Curls bulge out and dive in again.
-      const bulge = 1 + cos(angle) * winding * 0.34;
-      const rise = cut.high * (0.5 + high * 0.9) * arch * (0.55 + 0.45 * lane.body) * (1 + strand.high * 0.45) * bulge;
-      const flick = (cut.flick ?? 0) * t ** 3 * lane.body * (1 + strand.high) * 1.3;
-      const at = skull.bare(d, fold ? 0.01 : 0.03 + layer * 0.03 + 0.075 * lane.body * ease(0.02, 0.3, t) + rise + flick);
-      const tail = (cut.tail ?? 0) * back * t * t * (layer === 0 ? 2 : 0.8);
-      return at.add(new Vector3(0, -1, -0.1).multiplyScalar(tail * R));
-    }, true);
-    outward(shape);
-    paint(shape, (_, i) => {
-      const { edge, strand } = lanes[i % columns];
-      const row = Math.floor(i / columns);
-      const t = min(1, row / (down - 1));
-      const tint = root.clone().lerp(main, ease(0.0, 0.45, t)).lerp(tip, ease(0.5, 1.05, t) * 0.85);
-      tint.multiplyScalar(1 + strand.light * 0.14);
-      if (wave) tint.lerp(groove, max(0, -cos(strand.phase + t * PI * 2 * 1.55 * strand.curl)) * 0.24 * wave * ease(0.15, 0.4, t));
-      // Dark where a blade comes out from under its neighbour, light along the upper edge.
-      tint.lerp(groove, (1 - ease(0, 0.42, edge)) * 0.85);
-      if (edge > 0.99 || (t >= 0.999 && edge > 0.2)) tint.lerp(shine, 0.6 * ease(0.1, 0.5, t));
-      return row === down ? tint.lerp(groove, 0.8) : tint;
-    });
-    put(shape, null, { shine: GLOSS });
+    // The dark rim.
+    if (fine) push(rib, w, 0, tints.deep);
+    push(rib, w + 0.007, -0.1 * h, tints.deep);
+    if (fine) push(rib, w * 0.7, -0.4 * h - 0.004, tints.deep);
+    if (fine) push(rib, -w * 0.7, -0.4 * h - 0.004, tints.deep);
+    push(rib, -w - 0.007, -0.1 * h, tints.deep);
+    if (fine) push(rib, -w, 0, tints.deep);
+    if (i === last) return;
+    for (let n = 0; n < around - 1; n++) {
+      if (n === dome - 1) continue;
+      const [a, b] = [i * around + n, i * around + n + 1];
+      faces.push(a, b, a + around, b, b + around, a + around);
+    }
+  });
+  const end = last * around;
+  for (let n = 1; n < around - 1; n++) faces.push(0, n + 1, n, end, end + n, end + n + 1);
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+  shape.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  shape.setIndex(faces);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** The smooth mass that gives the hair its size. */
+function massOf(cut: Cut, skull: Skull, tints: Tints, under: number | null, tone: number, put: Put): (d: Vector3) => number {
+  const [top, side, back] = cut.mass;
+  // Under curls it ends earlier, so they hide its edge.
+  const less = cut.curls ? 0.08 : 0;
+  const edge = cut.ends.map((y) => y + less) as Edge;
+  const d = new Vector3();
+  const off = (q: Vector3): number => {
+    const around = abs(atan2(q.x, q.z)) / PI;
+    const low = around < 0.5 ? side : side + (back - side) * ease(0.5, 0.85, around);
+    return low + (top - low) * ease(0.35, 0.95, q.y);
+  };
+  const shape = bend(shell(1, (x, y, z) => min(y - edgeAt(edge, x, z), (under ?? 9) - 0.02 - y), 40), (q) => {
+    d.copy(q).normalize();
+    // It gets thin at the edge, so there is no step on the skin.
+    q.copy(skull.bare(d, 0.03 + off(d) * 0.86 * (0.25 + 0.75 * ease(0, 0.3, d.y - edgeAt(edge, d.x, d.z)))));
+  });
+  const main = tints.main.clone().lerp(tints.deep, tone);
+  put(paint(shape, (q) => main.clone().lerp(tints.deep, 0.75 * (1 - ease(0, 0.4, q.y / R - edgeAt(edge, q.x, q.z))))), null, { shine: GLOSS * 0.7 });
+  return off;
+}
+
+function locks(cut: Cut, skull: Skull, tints: Tints, under: number | null, put: Put): void {
+  for (const lock of cut.locks ?? []) {
+    for (const side of lock.both ? [1, -1] : [1]) {
+      const ways = lock.way.map(([around, up, off]) => ({ d: towards(around * side, up), off }));
+      const at = (t: number): { at: Vector3; out: Vector3 } => {
+        const d = new Vector3(...(['x', 'y', 'z'] as const).map((k) => through(ways.map((w) => w.d[k]), t, bent)));
+        d.normalize();
+        const spot = skull.bare(d, through(ways.map((w) => w.off), t, bent));
+        spot.y -= (cut.tail ?? 0) * R * ease(0.1, -0.6, d.z) * t * t * 2;
+        return { at: spot, out: d };
+      };
+      // A hat covers the beginning.
+      let from = 0;
+      if (under !== null) while (from < 0.95 && at(from).at.y > under * R - 0.02) from += 0.05;
+      if (from > 0.88) continue;
+      const count = steps(4 + lock.way.length * 3, 6);
+      const spots = Array.from({ length: count + 1 }, (_, i) => at(from + (1 - from) * (i / count)));
+      const wide = lock.wide * R;
+      put(carve(spots, wide, wide * (lock.thick ?? 0.5), lock.blunt ?? 0, tints, lock.light ?? 0, from ? 0.95 : undefined), null, { shine: GLOSS });
+    }
   }
 }
 
-/** Curls like snail shells: each one winds inwards and stands off the head. */
-function curls(cut: Cut, size: number, skull: Skull, color: ColorRepresentation, tips: ColorRepresentation, under: number | null, put: Put): void {
+/** Fat little hooks that wind inwards and stand off the head, big and small. */
+function curls(cut: Cut, size: number, skull: Skull, tints: Tints, under: number | null, off: (d: Vector3) => number, put: Put): void {
   const roll = dice(5);
-  const [deep, main, tip] = [darker(mix(color, '#2a0f38', 0.16), 0.34), new Color(color), new Color(tips)];
   const [side, down, d] = [new Vector3(), new Vector3(), new Vector3()];
-  /** Hair is thickest on top and above the forehead. */
-  const bulk = (y: number): number => cut.high * (0.35 + 0.75 * ease(-0.3, 0.75, y));
-  // The dark mass under the curls.
-  const [front, temple, ear, neck] = cut.ends;
-  const edge: [number, number, number, number] = [front + 0.16, temple + 0.14, ear + 0.08, neck + 0.06];
-  const mass = shell(1, (x, y, z) => min(y - edgeAt(edge, x, z), (under ?? 9) - 0.02 - y), 34);
-  put(bend(mass, (q) => q.copy(skull.bare(d.copy(q).normalize(), 0.04 + bulk(d.y) * 0.62))), deep, { shine: 0.1, shade: 0.1 });
-
-  const all = Math.round((98 * (1 + cut.high * 0.85) ** 2) / (size * size));
-  const spots: Vector3[] = [];
+  const all = Math.round((74 * (1 + cut.mass[0]) ** 2) / (size * size));
+  const count = steps(11, 6);
   for (let i = 0; i < all; i++) {
     const y = 1 - (i + 0.5) * (2 / all);
     const a = i * 2.39996 + 0.4;
     const flat = Math.sqrt(1 - y * y);
-    const spot = new Vector3(sin(a) * flat, y, cos(a) * flat).add(new Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5).multiplyScalar(0.13)).normalize();
-    if (spot.y > edgeAt(cut.ends, spot.x, spot.z) + 0.09 && (under === null || spot.y < under - 0.1)) spots.push(spot);
-  }
-  for (const spot of spots) {
+    const spot = new Vector3(sin(a) * flat, y, cos(a) * flat).add(new Vector3(roll() - 0.5, roll() - 0.5, roll() - 0.5).multiplyScalar(0.16)).normalize();
+    const [turn, start, luck, light, high] = [roll() < 0.5 ? -1 : 1, roll(), roll(), roll() - 0.5, roll()];
+    if (spot.y < edgeAt(cut.ends, spot.x, spot.z) - 0.02 || (under !== null && spot.y > under - 0.1)) continue;
     down.set(0, -1, 0).addScaledVector(spot, spot.y);
     if (down.lengthSq() < 0.05) down.set(0, 0, 1).addScaledVector(spot, -spot.z);
     down.normalize();
     side.crossVectors(spot, down).normalize();
-    const [turnsLeft, start, luck] = [roll() < 0.5 ? -1 : 1, roll() * PI * 2, roll()];
-    const wide = size * (0.185 + luck * 0.05);
-    const thick = size * R * (0.074 + luck * 0.014);
-    const lift = 0.05 + bulk(spot.y) * (0.72 + roll() * 0.4);
+    const big = size * (1 + luck * 0.45);
     const tail = (cut.tail ?? 0) * ease(0.1, -0.5, spot.z) * ease(0.35, -0.4, spot.y);
-    const light = (roll() - 0.5) * 0.12;
-    const count = steps(15, 9);
-    const ribs: Rib[] = [];
-    for (let n = 0; n <= count; n++) {
+    // It starts above, swings out to one side and hooks back in below.
+    const begin = -PI * (0.5 + 0.35 * (start - 0.5)) - turn * 0.5;
+    const spots = Array.from({ length: count + 1 }, (_, n) => {
       const t = n / count;
-      const angle = start + turnsLeft * t * PI * 2 * 1.45;
-      const far = wide * (1 - 0.8 * t ** 0.85);
-      d.copy(spot).addScaledVector(side, cos(angle) * far).addScaledVector(down, sin(angle) * far).normalize();
-      const at = skull.bare(d, lift - 0.05 + 0.13 * size * t);
+      const angle = begin + turn * t * PI * 2 * 0.8;
+      const far = big * 0.15 * (1.05 - 0.75 * t);
+      d.copy(spot).addScaledVector(side, cos(angle) * far).addScaledVector(down, sin(angle) * far + big * 0.05 * t).normalize();
+      const at = skull.bare(d, off(spot) * (0.8 + high * 0.25) + big * (0.02 + 0.15 * sin(PI * min(1, t * 1.15)) + 0.03 * t));
       at.y -= tail * R * 1.6;
-      const body = min(1, 0.35 + t * 3) * (1 - 0.5 * ease(0.55, 1, t));
-      const tint = main.clone().lerp(deep, 0.5 * (1 - ease(0, 0.35, t))).lerp(tip, ease(0.25, 0.9, t) * 0.75).multiplyScalar(1 + light);
-      ribs.push({ at, out: d.clone(), wide: thick * body, thick: thick * body * 0.95, color: tint });
-    }
-    put(ribbon(ribs, 7), null, { shine: GLOSS });
+      return { at, out: spot.clone().addScaledVector(down, 0.15).normalize() };
+    });
+    put(carve(spots, big * R * 0.138, big * R * 0.14, 0.75, tints, light * 0.2, 0.9, true), null, { shine: GLOSS });
   }
-}
-
-/** Makes sure that the good side of a closed sheet is outside. */
-function outward(shape: BufferGeometry): void {
-  const [position, normal] = [shape.getAttribute('position'), shape.getAttribute('normal')];
-  let sum = 0;
-  for (let i = 0; i < position.count; i++) sum += position.getX(i) * normal.getX(i) + position.getY(i) * normal.getY(i) + position.getZ(i) * normal.getZ(i);
-  if (sum >= 0) return;
-  flip(shape);
-  shape.computeVertexNormals();
 }
 
 /** `under` is the height of a hat's rim, or null without a hat. */
 export function buildHair(style: HairStyle, skull: Skull, color: ColorRepresentation, tips: ColorRepresentation | undefined, under: number | null, put: Put): void {
   const cut = CUTS[style];
   if (cut) {
+    const main = new Color(color);
+    const tip = main.clone().lerp(new Color(tips ?? lighter(color, 0.2)), 0.9);
+    const tints: Tints = { deep: darker(mix(color, '#2a0f38', 0.2), 0.45), main, tip, edge: lighter(mix(color, tip, 0.6), 0.22) };
     if (cut.skin) cap(skull, cut.skin, 0.022, mix(color, '#b98a6a', 0.24), put);
-    if (cut.curls) curls(cut, cut.curls, skull, color, tips ?? lighter(color, 0.24), under, put);
-    else carve(cut, cut.strands, skull, color, tips ?? lighter(color, 0.2), under, put);
+    const off = massOf(cut, skull, tints, under, cut.curls ? 0.42 : 0.15, put);
+    if (cut.curls) curls(cut, cut.curls, skull, tints, under, off, put);
+    else locks(cut, skull, tints, under, put);
     return;
   }
 
