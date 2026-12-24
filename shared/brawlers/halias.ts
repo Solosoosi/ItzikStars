@@ -7,7 +7,7 @@ export const halias: BrawlerDef = {
   title: 'Master of farts, king of fun',
   role: 'Fighter',
   color: '#8bc34a',
-  hp: 6050,
+  hp: 6300,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -42,10 +42,11 @@ export const halias: BrawlerDef = {
   super: {
     kind: 'buff',
     name: 'Silent but Invisible',
-    description: 'Lets one go and is gone in the cloud. Nobody sees him, until he attacks or gets close.',
+    description: 'Gone in the cloud, and quicker too. Nobody sees him, until he attacks or gets close.',
     charge: 6500,
     cooldown: 0.5,
     hides: { seconds: 6 },
+    speed: { percent: 30, seconds: 6 },
     color: '#9fcf4a',
   },
   stars: [
@@ -105,6 +106,6 @@ export const halias: BrawlerDef = {
     name: 'חליאס',
     title: 'מאסטר הפלוצים ומלך הכיף',
     attack: { name: 'נזלת ופלוצים', description: 'פעם נזלת דביקה משני הנחיריים, ופעם פלוץ מסריח שעובר דרך כולם. וחוזר חלילה.' },
-    super: { name: 'שקט ובלתי נראה', description: 'משחרר ענן ונעלם בתוכו ל־6 שניות. רואים אותו רק כשהוא תוקף, נפגע או ממש קרוב.' },
+    super: { name: 'שקט ובלתי נראה', description: 'נעלם בתוך ענן ל־6 שניות ורץ מהר יותר. רואים אותו רק כשהוא תוקף, נפגע או ממש קרוב.' },
   },
 };
