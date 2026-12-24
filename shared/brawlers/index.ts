@@ -10,6 +10,7 @@ import { dolev } from './dolev.ts';
 import { goni } from './goni.ts';
 import { halias } from './halias.ts';
 import { heiblum } from './heiblum.ts';
+import { hillel } from './hillel.ts';
 import { iftach } from './iftach.ts';
 import { ili } from './ili.ts';
 import { nine } from './nine.ts';
@@ -53,6 +54,7 @@ export const BRAWLERS: BrawlerDef[] = [
   dolev,
   tomi,
   alon,
+  hillel,
   rotem,
 ];
 

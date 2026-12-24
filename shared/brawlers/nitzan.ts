@@ -38,6 +38,17 @@ export const nitzan: BrawlerDef = {
     effects: { knockback: 5 },
     color: '#4f9bff',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'King! Prince!',
+    description: 'Cheers for the whole team. Everybody close by hits harder and faster.',
+    shout: 'King! Prince!',
+    radius: 5,
+    pump: { damage: 20, rate: 20, seconds: 4 },
+    shield: { percent: 15, seconds: 4 },
+    sends: 'hearts',
+    color: '#ff7eb6',
+  },
   stars: [
     {
       name: 'New Batteries',
@@ -98,5 +109,6 @@ export const nitzan: BrawlerDef = {
     title: 'השמאלני הקפלניסט',
     attack: { name: 'גלי דמוקרטיה', description: 'מחזיקים את הכפתור והמגפון לא מפסיק: המון גלים קטנים, אחד אחרי השני.', shout: 'דֶ-מוֹ-קְרַטְ-יָה!' },
     super: { name: 'טינופת ימנית', description: 'צועק במגפון, וכל מי שמסביב עף רחוק אחורה וחוטף נזק.', shout: 'טינופת ימנית!' },
+    gadget: { name: 'מלך! נסיך!', description: 'מפרגן לכל הקבוצה. מי שקרוב מכה חזק ומהר יותר.', shout: 'מלך! נסיך!' },
   },
 };

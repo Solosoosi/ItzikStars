@@ -177,12 +177,12 @@ export class Showcase {
     });
   }
 
-  /** Shows off the attacks, and every third time the super. */
+  /** Shows off the attacks, the supers and the gadget. */
   private perform(): void {
     if (!this.character) return;
     const { def } = this.character;
-    const turn = this.turns++ % 3;
-    this.character.act(turn === 2 ? def.super : turn === 1 ? (def.secondAttack ?? def.attack) : def.attack);
+    const show = [def.attack, def.secondAttack ?? def.attack, def.super, def.gadget, ...(def.otherSupers ?? [])].filter((ability) => ability !== undefined);
+    this.character.act(show[this.turns++ % show.length]);
     this.nextShow = 6;
   }
 

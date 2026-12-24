@@ -112,10 +112,15 @@ export const forgetModel = (id: string): void => {
 /** How far a drawing on the shirt is off the body. */
 const patchOut = ({ style, baggy = 0 }: BrawlerDef['look']['shirt']): number => (style === 'hoodie' || style === 'sweater' ? 0.031 : 0.021) + baggy * 0.022;
 
-type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace' | 'toot' | 'sneeze' | 'flail' | 'rage' | 'flip' | 'drill' | 'yell' | 'slap' | 'pelt' | 'boot' | 'rummage' | 'heave';
+type Move = 'recoil' | 'punch' | 'throw' | 'swing' | 'raise' | 'dash' | 'kick' | 'flex' | 'drink' | 'type' | 'embrace' | 'toot' | 'sneeze' | 'flail' | 'rage' | 'flip' | 'drill' | 'yell' | 'slap' | 'pelt' | 'boot' | 'rummage' | 'heave' | 'spin' | 'grab' | 'pushups' | 'duck' | 'bless';
 
 const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'dash') return ability.flip ? 'flip' : ability.drill ? 'drill' : ability.jump ? 'raise' : ability.kick ? 'kick' : ability.hugs ? 'embrace' : 'dash';
+  if (ability.kind === 'punch' && ability.holds) return 'swing';
+  if (ability.kind === 'punch' && ability.style) return ({ confetti: 'raise', lightning: 'raise', glow: 'bless', grab: 'grab', spin: 'spin' } as const)[ability.style];
+  if (ability.kind === 'summon' && ability.ducks) return 'duck';
+  if (ability.kind === 'buff' && ability.pushups) return 'pushups';
+  if (ability.kind === 'buff' && ability.reloads) return 'flex';
   if (ability.kind === 'punch') return ability.yell ? 'yell' : ability.wild ? 'flail' : grip === 'fists' ? 'punch' : 'swing';
   if (ability.kind === 'throw') return 'throw';
   // Without a gun, lasers come out of the muscles.
@@ -438,7 +443,7 @@ export class Character {
     const item = this.def.look.item?.style;
     const shape = ability.kind === 'shoot' ? ability.look.shape : null;
     this.move = shape === 'cloud' && item === 'paddle' ? 'swing' : shape === 'wave' && item === 'megaphone' ? 'yell' : shape && this.def.look.extras?.includes('pouch') ? 'rummage' : moveFor(ability, this.grip);
-    this.big = ability === this.def.super;
+    this.big = ability === this.def.super || !!this.def.otherSupers?.includes(ability);
     this.moveAge = 0;
     const seconds =
       ability.kind === 'shoot'
@@ -448,9 +453,11 @@ export class Character {
           : ability.kind === 'dash'
             ? ability.range / ability.speed
             : ability.kind === 'buff'
-              ? (ability.hack?.typing ?? 0)
-              : 0;
-    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35, yell: 0.5, slap: 0.42, pelt: 0.3, boot: 0.36, rummage: 0.42, heave: 0.4 }[this.move];
+              ? (ability.hack?.typing ?? (ability.pushups ? (ability.cooldown ?? 0) : 0))
+              : ability.kind === 'summon'
+                ? (ability.ducks ?? 0)
+                : 0;
+    const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35, yell: 0.5, slap: 0.42, pelt: 0.3, boot: 0.36, rummage: 0.42, heave: 0.4, spin: 0.5, grab: 0.5, pushups: 0.6, duck: 0.4, bless: 0.8 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
     this.inflating = ability.kind === 'throw' && !!ability.inflates;
     this.moveLength = max(shortest, seconds) + this.shaking;
@@ -1035,6 +1042,64 @@ export class Character {
         const twist = (0.12 - fling * 0.4) * out;
         chest.rotation.y -= twist;
         chest.rotation.x += 0.1 * out;
+        return 0;
+      }
+      case 'spin': {
+        // Arms out, and around and around on one foot.
+        const go = snap(MathUtils.clamp(age / 0.1, 0, 1)) * out;
+        this.twirl = age * 21 * go;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(go, side * (h + 0.34), c * 0.92, 0.02, -0.1, 0, side * -0.3);
+        chest.rotation.x -= 0.06 * go;
+        hips.position.y += 0.03 * go;
+        return 0;
+      }
+      case 'grab': {
+        // Both arms far out, and then everything is pulled to the chest.
+        const reach = snap(MathUtils.clamp(age / 0.12, 0, 1)) * out;
+        const close = ease(age - 0.14, 0.14);
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(reach, side * (h + 0.28 - close * 0.3), c * (0.95 - close * 0.2), 0.34 + deep - close * 0.2, -0.3 - close * 0.6, side * (-0.5 + close * 0.9));
+        chest.rotation.x += (0.3 - close * 0.45) * reach;
+        hips.position.z += (0.06 - close * 0.12) * reach;
+        return 0;
+      }
+      case 'pushups': {
+        // Flat over the floor, up and down as often as it goes.
+        const down = snap(MathUtils.clamp(age / 0.16, 0, 1)) * out;
+        const press = (0.5 - 0.5 * Math.cos(age * 19)) * down;
+        const { bones } = this;
+        this.tumble = (PI / 2) * down;
+        for (const [leg, shin, side] of [[Bone.LegR, Bone.ShinR, -1], [Bone.LegL, Bone.ShinL, 1]] as const) {
+          bones[leg].rotation.set(MathUtils.lerp(bones[leg].rotation.x, 0, down), 0, side * 0.08 * down);
+          bones[shin].rotation.x = MathUtils.lerp(bones[shin].rotation.x, 0.05, down);
+        }
+        hips.rotation.set(0, 0, 0);
+        chest.rotation.set(-0.08 * down, 0, 0);
+        bones[Bone.Head].rotation.set(-0.5 * down, 0, 0);
+        hips.position.z += (0.2 + press * 0.17) * down;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(down, side * (h + 0.07), c * 0.82, 0.42 + deep - press * 0.17, -0.2, side * 0.2);
+        return 0;
+      }
+      case 'duck': {
+        // Small as a mouse, with the arms over the head.
+        const low = snap(MathUtils.clamp(age / 0.1, 0, 1)) * out;
+        const { bones } = this;
+        hips.position.y -= 0.17 * low;
+        chest.rotation.x += 0.42 * low;
+        bones[Bone.Head].rotation.x += 0.25 * low;
+        for (const [leg, shin] of [[Bone.LegR, Bone.ShinR], [Bone.LegL, Bone.ShinL]] as const) {
+          bones[leg].rotation.x = MathUtils.lerp(bones[leg].rotation.x, -1.15, low);
+          bones[shin].rotation.x = MathUtils.lerp(bones[shin].rotation.x, 1.9, low);
+        }
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(low, side * 0.13, c * 1.42, 0.16, -1.9, side * 0.6);
+        return 0;
+      }
+      case 'bless': {
+        // Stands still, opens both arms slowly and looks up. The light does the rest.
+        const open = ease(age, 0.3) * out;
+        for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.blend(open, side * (h + 0.22), c * (0.6 + open * 0.22), 0.12, -0.5, side * -0.5, side * -0.5);
+        this.bones[Bone.Head].rotation.x -= 0.24 * open;
+        chest.rotation.x -= 0.1 * open;
+        hips.position.y += (0.05 + sin(age * 7) * 0.012) * open;
         return 0;
       }
       case 'flex': {

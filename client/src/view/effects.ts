@@ -429,13 +429,13 @@ export class Effects {
   }
 
   /** A small light that rises around somebody very strong. */
-  spark(x: number, y: number): void {
+  spark(x: number, y: number, floor = 0): void {
     const turn = Math.random() * Math.PI * 2;
     this.particles.emit({
       shape: Shape.Twinkle,
       x: x + Math.cos(turn) * 0.45,
       y: y + Math.sin(turn) * 0.32,
-      z: between(0.1, 0.5),
+      z: floor + between(0.1, 0.5),
       size: between(0.12, 0.2),
       grow: 0.02,
       color: any(['#c06bff', '#ffd23f', '#ffffff']),
@@ -516,6 +516,105 @@ export class Effects {
   /** Small grey puffs that come out of somebody who stood in smoke. */
   cough(x: number, y: number): void {
     this.particles.emit({ shape: Shape.Puff, x: x + between(-0.3, 0.3), y: y + between(-0.15, 0.15), z: between(0.4, 0.95), size: between(0.09, 0.15), grow: 0.26, color: any(['#a7adb7', '#c3c8cf', '#8b919c']), alpha: 0.75, life: between(0.4, 0.7), dz: between(0.7, 1.3), dx: between(-0.3, 0.3) });
+  }
+
+  /** A party that hurts: paper in every color, up to the edge of a circle. */
+  party(x: number, y: number, radius: number): void {
+    for (const [i, color] of ['#ff5da2', '#ffd23f', '#3fd0ff'].entries()) this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.09, x, y, z: 0.06, size: 0.3, grow: radius * (1 - i * 0.14), color, life: 0.36, delay: i * 0.05 });
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.06, x, y, z: 0.05, size: 0.4, grow: radius, color: '#ff9ccb', alpha: 0.8, life: 0.4 });
+    this.particles.emit({ shape: Shape.Burst, param: 14, x, y, z: 0.8, size: 0.5, grow: 1.7, color: '#ffffff', life: 0.16 });
+    for (let i = 0; i < 54; i++) {
+      const turn = Math.random() * Math.PI * 2;
+      const pace = radius * between(1.2, 3.4);
+      this.particles.emit({ shape: Shape.Chip, x, y, z: 0.7, size: between(0.07, 0.14), color: any(PARTY), life: between(0.6, 1.2), dx: Math.cos(turn) * pace, dy: Math.sin(turn) * pace, dz: between(2, 6), gravity: 9, drag: 1.6, spin: between(-12, 12) });
+    }
+  }
+
+  /** A dark sky over a circle, and lightning in the middle of it. `side` is 1 or -1, for the camera. */
+  storm(x: number, y: number, radius: number, side: number): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: 0.05, size: radius * 0.8, grow: radius, color: '#6fc8ff', alpha: 0.9, life: 0.5 });
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.05, x, y, z: 0.06, size: 0.4, grow: radius, color: '#ffffff', life: 0.3 });
+    // Small, high up and quickly gone, so it does not hide anybody.
+    for (let i = 0; i < 5; i++) {
+      this.particles.emit({ shape: Shape.Fume, param: i / 5, x: x + (i - 2) * 0.42, y, z: 3 + (i % 2) * 0.2, size: 0.4, grow: 0.55, color: '#66758f', alpha: 0.7, life: 0.4 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const turn = ((i + Math.random()) / 4) * Math.PI * 2;
+      const reach = radius * between(0.45, 0.95);
+      this.bolt(x + Math.cos(turn) * reach, y + Math.sin(turn) * reach, side, i * 0.07);
+    }
+  }
+
+  /** Lightning strikes here. */
+  bolt(x: number, y: number, side: number, delay = 0): void {
+    let [at, z] = [between(-0.5, 0.5), 3.4];
+    const steps = 6;
+    for (let i = 1; i <= steps; i++) {
+      const [to, below] = [i === steps ? 0 : between(-0.38, 0.38), 3.4 * (1 - i / steps) + 0.05];
+      const [dx, dz] = [to - at, below - z];
+      const length = Math.hypot(dx, dz);
+      for (const [color, size, alpha] of [['#58b8ff', 0.15, 0.7], ['#ffffff', 0.07, 1]] as const) {
+        this.particles.emit({ shape: Shape.Puff, x: x + side * (at + dx / 2), y, z: z + dz / 2, size, stretch: length / 2 / size + 0.6, turn: Math.atan2(dz, dx), color, alpha, life: 0.24, delay });
+      }
+      [at, z] = [to, below];
+    }
+    this.particles.emit({ shape: Shape.Burst, param: 9, x, y, z: 0.35, size: 0.3, grow: 0.95, color: '#bfe8ff', life: 0.18, delay, turn: Math.random() * 6 });
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.15, x, y, z: 0.05, size: 0.2, grow: 0.9, color: '#ffffff', life: 0.25, delay });
+    for (let i = 0; i < 5; i++) {
+      const turn = Math.random() * Math.PI * 2;
+      this.particles.emit({ shape: Shape.Twinkle, x, y, z: 0.3, size: between(0.1, 0.18), color: any(['#ffffff', '#ffe45c', '#7fd4ff']), life: between(0.25, 0.45), delay, dx: Math.cos(turn) * between(1.5, 3.5), dy: Math.sin(turn) * between(1.5, 3.5), dz: between(1, 3), gravity: 8 });
+    }
+  }
+
+  /** Golden light runs over the floor, and everything in it gets slow. */
+  shine(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: 0.05, size: 0.3, grow: radius, color, alpha: 0.9, life: 0.9 });
+    this.particles.emit({ shape: Shape.Glow, flat: true, x, y, z: 0.045, size: 0.6, grow: radius * 1.25, color: '#fff2b0', alpha: 0.8, life: 0.8 });
+    this.particles.emit({ shape: Shape.Glow, x, y, z: 0.9, size: 2, grow: 1.2, color, life: 0.6 });
+    for (let i = 0; i < 14; i++) {
+      const turn = (i / 14) * Math.PI * 2;
+      this.particles.emit({ shape: Shape.Slice, flat: true, param: 0.12, turn, x, y, z: 0.055, size: radius * 0.4, grow: radius * between(0.8, 1), color: i % 2 ? '#ffffff' : color, alpha: 0.6, life: 0.7 });
+    }
+    for (let i = 0; i < 22; i++) {
+      const turn = Math.random() * Math.PI * 2;
+      const reach = Math.sqrt(Math.random()) * radius * 0.95;
+      this.particles.emit({ shape: Shape.Twinkle, x: x + Math.cos(turn) * reach, y: y + Math.sin(turn) * reach, z: between(0.1, 0.5), size: between(0.1, 0.2), color: any([color, '#ffffff']), life: between(0.6, 1.1), delay: Math.random() * 0.3, dz: between(0.5, 1.2) });
+    }
+  }
+
+  /** Everything around is pulled to the middle. */
+  pull(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: 0.05, size: radius, grow: radius, color, alpha: 0.55, life: 0.3 });
+    for (let i = 0; i < 3; i++) this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.08, x, y, z: 0.06 + i * 0.2, size: radius, grow: 0.3, color: i % 2 ? '#ffffff' : color, life: 0.36, delay: i * 0.06 });
+    for (let i = 0; i < 16; i++) {
+      const turn = (i / 16) * Math.PI * 2 + between(-0.1, 0.1);
+      const [cx, cy] = [Math.cos(turn), Math.sin(turn)];
+      const pace = -radius * between(2, 2.8);
+      this.particles.emit({ shape: Shape.Trail, flat: true, x: x + cx * radius * 0.95, y: y + cy * radius * 0.95, z: 0.4, size: 0.08, stretch: 5, turn: turn + Math.PI, color: any(['#ffffff', color]), life: between(0.24, 0.34), dx: cx * pace, dy: cy * pace });
+    }
+  }
+
+  /** Two arms that go around like the blades of a propeller. */
+  whirl(x: number, y: number, radius: number, color: ColorRepresentation, turn: number): void {
+    for (const half of [0, Math.PI]) this.particles.emit({ shape: Shape.Slice, flat: true, param: 1.5, x, y, z: 0.5, size: radius * 0.92, grow: radius, color, alpha: 0.75, life: 0.2, turn: turn + half, spin: 15 });
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.05, x, y, z: 0.07, size: radius * 0.75, grow: radius, color: '#ffffff', alpha: 0.9, life: 0.24 });
+    this.smoke(3, x, y, radius * 0.55, '#fff3df', 0.16, 0.35);
+  }
+
+  /** Time runs backwards from one place to another: a line of zeros and ones. */
+  undo(fromX: number, fromY: number, x: number, y: number): void {
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      this.digit(fromX + (x - fromX) * t + between(-0.15, 0.15), fromY + (y - fromY) * t + between(-0.15, 0.15), between(0.3, 1.1), { delay: t * 0.12, life: 0.55, dz: between(0.2, 0.8) });
+    }
+    this.wave(x, y, 1.2, CODE);
+  }
+
+  /** A pile of snow flies up. */
+  snowfall(x: number, y: number, radius: number): void {
+    this.splat(x, y, radius, '#eaf6ff');
+    this.smoke(14, x, y, radius * 0.9, '#ffffff', 0.32, 0.7);
+    for (let i = 0; i < 16; i++) this.flake(x + between(-radius, radius) * 0.6, y + between(-radius, radius) * 0.5);
   }
 
   confetti(x: number, y: number, count = 46): void {

@@ -51,6 +51,17 @@ export const nir: BrawlerDef = {
     weapon: { damage: 290, every: 0.75, range: 4.5, speed: 11, size: 0.23, look: { shape: 'jelly', color: '#f0b340' } },
     color: '#e0a526',
   },
+  gadget: {
+    kind: 'punch',
+    name: 'Lightning',
+    description: 'Lightning strikes everybody close by, and they freeze for a moment.',
+    damage: 700,
+    range: 4,
+    angle: 360,
+    style: 'lightning',
+    effects: { stun: 0.5 },
+    color: '#7fd4ff',
+  },
   stars: [
     {
       name: 'One More Eindornik',
@@ -108,5 +119,6 @@ export const nir: BrawlerDef = {
     title: 'מלך העינדורניקים',
     attack: { name: 'חלדייץ', description: "ג'לי בשר דביק שקופץ דרך כל האויבים בדרך, וכל פעם משפריץ יותר רחוק." },
     super: { name: 'שני עינדורניקים!', description: "שניים בוקעים מהאדמה, רצים אחרי יריבים וזורקים עליהם ג'לי." },
+    gadget: { name: 'ברק', description: 'ברק פוגע בכל מי שקרוב, והם קופאים לרגע.' },
   },
 };

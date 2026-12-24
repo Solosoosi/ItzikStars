@@ -487,6 +487,52 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
         put(tube(0.24, 0.24, 0.16, 12), '#c3cad6', { at: [0, 0, side * 1.1], turn: [90, 0, 0], shine: 1 });
       }
       break;
+    case 'bowling ball':
+      put(ball(1, 22), color, { shine: 1 });
+      // A lighter swirl shows that it rolls.
+      put(ring(0.93, 0.1, 200, 26), lighter(color, 0.35), { turn: [30, 40, 0], shine: 1, line: 0 });
+      put(ring(0.95, 0.07, 150, 22), lighter(color, 0.55), { turn: [80, -30, 60], shine: 1, line: 0 });
+      for (const [x, z] of [[-0.19, 0.12], [0.19, 0.12], [0, -0.24]]) put(ball(0.13, 10), '#1b1430', { at: [x, 0.94, z], size: [1, 0.5, 1], line: 0, shade: 0 });
+      break;
+    case 'boomerang': {
+      // Two arms around a corner, with the middle of it all at zero.
+      for (const side of [-1, 1]) {
+        put(block(1.16, 0.26, 0.42, 0.12), color, { at: [side * 0.5, 0, -0.06], turn: [0, side * 38, 0], shine: 0.7 });
+        put(block(0.2, 0.28, 0.44, 0.06), '#ffffff', { at: [side * 0.72, 0, -0.23], turn: [0, side * 38, 0], line: 0.4 });
+        put(ball(0.21, 12), '#ffffff', { at: [side * 0.94, 0, -0.41], size: [1, 0.62, 1] });
+      }
+      put(ball(0.26, 12), color, { at: [0, 0, 0.3], size: [1.15, 0.52, 0.9], shine: 0.7 });
+      break;
+    }
+    case 'cricket bat':
+      // Flat and wide, with a round handle.
+      put(block(0.86, 0.34, 2.5, 0.14), color, { at: [0, 0, 1.55], shine: 0.4 });
+      put(cone(0.42, 0.5, 4), color, { at: [0, 0, 0.16], turn: [-90, 45, 0], size: [1, 1, 0.42], line: 0.5 });
+      put(block(0.62, 0.04, 0.9, 0.02), '#e5484d', { at: [0, 0.18, 1.85], line: 0 });
+      put(block(0.62, 0.04, 0.12, 0.02), '#ffffff', { at: [0, 0.185, 1.3], line: 0 });
+      put(tube(0.17, 0.17, 1.1, 12), '#2b2b38', { at: [0, 0, -0.45], turn: [90, 0, 0] });
+      for (const z of [-0.8, -0.55, -0.3, -0.05]) put(ring(0.17, 0.04, 360, 12), '#5b6272', { at: [0, 0, z], line: 0 });
+      break;
+    case 'sausage': {
+      // Fresh from the grill, bent like a smile.
+      const curve = (p: Vector3) => p.set(p.x, p.y + p.z * p.z * 0.09 - 0.1, p.z);
+      put(bend(pill(0.62, 1.9, 16).rotateX(Math.PI / 2), curve), color, { shine: 0.9 });
+      for (const z of [-0.85, -0.3, 0.25, 0.8]) put(ring(0.625, 0.07, 150, 16), darker(color, 0.5), { at: [0, z * z * 0.09 - 0.1, z], turn: [0, 0, 15], line: 0, shine: 0.3 });
+      for (const side of [-1, 1]) {
+        put(cone(0.2, 0.3, 10), darker(color, 0.25), { at: [0, 0.16, side * 1.66], turn: [side * -90, 0, 0], line: 0.5 });
+      }
+      put(ball(0.2, 8), lighter(color, 0.45), { at: [-0.22, 0.5, 0.4], size: [0.6, 0.4, 2.2], line: 0, shade: 0 });
+      break;
+    }
+    case 'totem':
+      // It lies in the air and points ahead, like everything that flies. The middle is thin, for a fast hand.
+      for (const [z, radius, tall, tint] of [[-0.95, 0.82, 0.46, 0], [-0.52, 0.66, 0.42, 0.18], [0, 0.42, 0.72, 0], [0.52, 0.66, 0.42, 0.18], [0.95, 0.82, 0.46, 0]] as const) {
+        put(tube(radius, radius, tall, 20), lighter(color, tint), { at: [0, 0, z], turn: [90, 0, 0], shine: 0.6 });
+      }
+      for (const [z, tint] of [[-0.95, '#e5484d'], [0.95, '#2f9bff']] as const) put(tube(0.845, 0.845, 0.14, 20), tint, { at: [0, 0, z], turn: [90, 0, 0], line: 0 });
+      for (const side of [-1, 1]) put(ball(0.13, 10), '#1b1430', { at: [side * 0.24, 0.62, 0.5], size: [1, 0.6, 1.3], line: 0, shade: 0 });
+      put(ring(0.2, 0.05, 160, 12), '#1b1430', { at: [0, 0.6, 0.46], turn: [90, 0, 190], line: 0 });
+      break;
     case 'snot':
       // A wet ball with bumps, and strings that it pulls behind it.
       put(ball(0.86, 18), color, { at: [0, 0, 0.2], size: [1.05, 0.9, 1], shine: 1 });

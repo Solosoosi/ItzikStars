@@ -34,6 +34,16 @@ export const avinoam: BrawlerDef = {
     pool: { radius: 2.6, seconds: 8, damage: 285, slow: { percent: 30, seconds: 0.5 }, color: '#c9d77e' },
     look: { shape: 'milk', color: '#dbe39a' },
   },
+  gadget: {
+    kind: 'buff',
+    name: 'His Playlist',
+    description: 'Turns the music up. Everybody close by runs faster and gets some health.',
+    radius: 4,
+    heal: 900,
+    speed: { percent: 25, seconds: 4 },
+    sends: 'music',
+    color: '#ffb347',
+  },
   stars: [
     {
       name: 'Barefoot in Grass',
@@ -90,5 +100,6 @@ export const avinoam: BrawlerDef = {
     title: 'היחפן המגעיל',
     attack: { name: 'כפכף מעופף', description: 'זורק כפכף מעל קירות. הריח נשאר איפה שהוא נוחת.' },
     super: { name: 'חלב משבוע שעבר', description: 'מנער קרטון חלב ששכחו בחוץ וזורק. הסירחון נשאר שם המון זמן.' },
+    gadget: { name: 'הפלייליסט שלו', description: 'מגביר את המוזיקה. כל הקבוצה שקרובה רצה מהר יותר ומקבלת קצת חיים.' },
   },
 };

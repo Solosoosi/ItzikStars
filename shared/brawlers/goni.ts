@@ -51,6 +51,15 @@ export const goni: BrawlerDef = {
     },
     color: '#b9a7ff',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'Push-ups',
+    description: 'Hits harder for 6 seconds. Every time he trains, he gets even stronger.',
+    cooldown: 0.9,
+    pump: { damage: 20, rate: 0, seconds: 6, grows: true },
+    pushups: true,
+    color: '#ff9d5c',
+  },
   stars: [
     {
       name: 'Buy 3, Get 1',
@@ -112,5 +121,6 @@ export const goni: BrawlerDef = {
     title: 'הילד סנטר',
     attack: { name: 'בגדים יד שנייה', description: "חולצה, ג'ינס וגרב עפים רחוק זה מזה ונפגשים בנקודה אחת. כדאי לכוון גם את המרחק!" },
     super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. ילדי סנטר יוצאים ממנו בלי הפסקה, עד שמישהו שובר אותו.' },
+    gadget: { name: 'שכיבות סמיכה', description: 'מכה חזק יותר ל־6 שניות. בכל פעם שהוא מתאמן הוא נהיה עוד יותר חזק.' },
   },
 };

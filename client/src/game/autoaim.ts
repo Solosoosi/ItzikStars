@@ -65,7 +65,9 @@ export function autoAim(
     return { angle: near ? headingTo(me.x, me.y, near.x, near.y) : me.facing, distance: 2 };
   }
   // Something that helps the team goes right in front of you.
-  if (ability.kind === 'summon' && !ability.weapon) return { angle: me.facing, distance: 1.7 };
+  if (ability.kind === 'summon' && !ability.weapon) return { angle: me.facing, distance: ability.decoy ? 1 : 1.7 };
+  // Only a way to get somewhere: as far as it goes, where you are going.
+  if (ability.kind === 'dash' && ability.damage === 0) return { angle: me.facing, distance: ability.range };
   if (ability.kind === 'dash' && ability.drops) {
     const near = targets.filter((o) => !o.minor && distance(me.x, me.y, o.x, o.y) < reach);
     return { angle: near.length > 0 ? wayOut(me, near, ability, grid) : me.facing, distance: reach };

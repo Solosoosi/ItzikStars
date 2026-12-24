@@ -7,7 +7,7 @@ export const alon: BrawlerDef = {
   title: 'Always up in the air',
   role: 'Thrower',
   color: '#f0568f',
-  hp: 5000,
+  hp: 5200,
   speed: 'normal',
   reload: 2,
   attack: {
@@ -43,6 +43,17 @@ export const alon: BrawlerDef = {
     inflates: true,
     effects: { knockback: 2 },
     look: { shape: 'balloon', color: '#ff3f5e' },
+  },
+  gadget: {
+    kind: 'summon',
+    name: 'Balloon Twin',
+    description: 'A balloon that looks just like him. Whoever pops it gets hurt.',
+    range: 3,
+    hp: 2000,
+    seconds: 6,
+    decoy: true,
+    bursts: { damage: 1100, radius: 2 },
+    color: '#ff5d5d',
   },
   stars: [
     {
@@ -102,5 +113,6 @@ export const alon: BrawlerDef = {
     title: 'תמיד באוויר',
     attack: { name: 'מקלות ענן', description: 'זורק שלושה מקלות קטנים מעל קירות. כל אחד מתפוצץ לענן בצבע אחר.' },
     super: { name: 'בלון בום', description: 'מנפח בלון ענק, זורק אותו, והוא מתפוצץ על כולם.', shout: 'קחו בלון!' },
+    gadget: { name: 'תאום מבלון', description: 'בלון שנראה בדיוק כמוהו. מי שמפוצץ אותו חוטף.' },
   },
 };

@@ -1,7 +1,7 @@
 // The window on the training ground where you change into somebody else.
 
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
-import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
 import type { App } from '../app.ts';
 import { abilityWords, brawlerName, t, upgradeWords } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
@@ -29,10 +29,11 @@ export function practiceWindow(app: App, now: BrawlerDef, worn: 0 | 1): HTMLElem
   );
   const fill = () => {
     for (const [i, card] of faces.entries()) card.setAttribute('aria-pressed', String(BRAWLERS[i] === shown));
-    const words = (ability: BrawlerDef['attack'] | BrawlerDef['super']) => abilityWords(shown, ability).description;
+    const words = (ability: Ability) => abilityWords(shown, ability).description;
     about.replaceChildren(
       el('p', { class: 'try-power' }, icon('target'), el('span', { text: words(shown.attack), attrs: { dir: 'auto' } })),
       el('p', { class: 'try-power big-one' }, icon('bolt'), el('span', { text: words(shown.super), attrs: { dir: 'auto' } })),
+      shown.gadget ? el('p', { class: 'try-power green-one' }, icon('gadget'), el('span', { text: words(shown.gadget), attrs: { dir: 'auto' } })) : '',
       el(
         'div',
         { class: 'try-stars', attrs: { role: 'group', 'aria-label': t('Star power') } },

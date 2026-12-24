@@ -57,6 +57,7 @@ function facts(def: BrawlerDef): HTMLElement[] {
     ),
     move(def, def.attack, 'target', 'attack-info'),
     move(def, def.super, 'bolt', 'super-info'),
+    ...(def.gadget ? [move(def, def.gadget, 'gadget', 'gadget-info')] : []),
   ];
 }
 

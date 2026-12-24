@@ -58,6 +58,11 @@ export class FighterView {
   dx = 0;
   dy = 0;
   cheering = false;
+  /** The last jump they started, also the one of the gadget. */
+  leaping: DashAbility | null = null;
+  /** The height of what is under the feet: 0, or the top of a wall for somebody who climbs. */
+  floor = 0;
+  private standing = 0;
 
   private readonly particles: Particles;
   private readonly effects: Effects;
@@ -68,8 +73,9 @@ export class FighterView {
   /** From 0 to 1 while falling over, or -1. */
   private fallen = -1;
   private hop: { age: number; seconds: number; height: number; flip: boolean } | null = null;
-  /** Seconds left to shake something, with the face to the camera. */
+  /** Seconds left to shake something, with the face to the camera. Push-ups are seen from the side. */
   private posing = 0;
+  private profile = false;
   /** Seconds left to sit. */
   private seated = 0;
   private time = Math.random() * 10;
@@ -84,9 +90,9 @@ export class FighterView {
   private drove = false;
   /** Tiles that the ball at their feet rolled. */
   rolled = 0;
-  /** Seconds left of flickering, right after a hack. */
   /** Stood in a bush in the last picture. */
   among = false;
+  /** Seconds left of flickering, right after a hack. */
   private glitch = 0;
   private readonly swayX = new Spring(460, 26);
   private readonly swayY = new Spring(460, 26);
@@ -123,7 +129,7 @@ export class FighterView {
 
   /** Top of the head above the ground, in tiles. */
   get height(): number {
-    return this.character.height * SIZE * this.size;
+    return this.character.height * SIZE * this.size + this.standing;
   }
 
   get color(): string {
@@ -187,7 +193,8 @@ export class FighterView {
 
   /** Very angry, thanks to the super. */
   private get raging(): boolean {
-    return this.has(Flag.Pumped) && this.def.super.kind === 'buff' && !!this.def.super.rage;
+    // Somebody else can make them stronger, too. That is no reason to get angry.
+    return this.has(Flag.Pumped) && this.has(Flag.Hasted) && this.def.super.kind === 'buff' && !!this.def.super.rage;
   }
 
   /** The body gives way a little: from a hit, or from its own shot. Only what you see moves. */
@@ -203,7 +210,8 @@ export class FighterView {
 
   act(ability: Ability): void {
     this.drilling = ability.kind === 'dash' && ability.drill ? ability.range / ability.speed + 0.1 : 0;
-    this.posing = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
+    this.profile = ability.kind === 'buff' && !!ability.pushups;
+    this.posing = ability.kind === 'throw' ? (ability.shake ?? 0) : this.profile ? (ability.cooldown ?? 0) : 0;
     this.character.act(ability);
   }
 
@@ -276,7 +284,10 @@ export class FighterView {
     this.glitch -= dt;
     // Jumps to the side and back, like a bad picture.
     const jump = this.glitch > 0 ? Math.sign(Math.sin(this.time * 55)) * 0.07 * Math.min(1, this.glitch * 3) : 0;
-    character.root.position.set(this.x + jump + this.swayX.update(0, dt), 0, this.y + this.swayY.update(0, dt));
+    this.standing += (this.floor - this.standing) * (1 - Math.exp(-dt * 16));
+    if (this.standing < 0.01) this.standing = 0;
+    const floor = this.standing;
+    character.root.position.set(this.x + jump + this.swayX.update(0, dt), floor, this.y + this.swayY.update(0, dt));
     character.fade = this.fade;
     character.update(dt, {
       speed: this.hop || (this.has(Flag.Riding) && !this.dribbling) ? 0 : speed,
@@ -287,7 +298,7 @@ export class FighterView {
       flip: this.hop?.flip ? Math.min(1, this.hop.age / this.hop.seconds) : 0,
       hugging: this.has(Flag.Hugging),
       // A dance is for the audience, and so is the shaking before a big throw.
-      heading: this.has(Flag.Dancing) || this.posing > 0 ? this.front : this.heading,
+      heading: this.has(Flag.Dancing) || this.posing > 0 ? this.front - (this.profile ? Math.PI / 2 : 0) : this.heading,
       lift,
       seated: this.seated > 0,
       dizzy: this.has(Flag.Stunned),
@@ -306,18 +317,18 @@ export class FighterView {
     const { x, y, fade } = this;
     if (this.has(Flag.SuperReady)) {
       const pulse = Math.sin(this.time * 6);
-      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.025, size: 1.25 * this.size + pulse * 0.08, color: '#ffc01e', alpha: 0.9 * fade });
-      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: 0.03, size: 0.76 * this.size + pulse * 0.03, color: '#ffd23f', alpha: fade });
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.025, size: 1.25 * this.size + pulse * 0.08, color: '#ffc01e', alpha: 0.9 * fade });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: floor + 0.03, size: 0.76 * this.size + pulse * 0.03, color: '#ffd23f', alpha: fade });
     }
-    particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.42 * this.size, color: '#1b1430', alpha: 0.26 * fade });
-    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.52 * this.size, color: this.color, alpha: 0.95 * fade });
+    particles.draw({ shape: Shape.Puff, flat: true, x, y, z: floor + 0.03, size: 0.42 * this.size, color: '#1b1430', alpha: 0.26 * fade });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: floor + 0.035, size: 0.52 * this.size, color: this.color, alpha: 0.95 * fade });
 
     const aura = this.def.stars[this.player.star].perk?.aura;
     if (aura) {
       // Whoever may get hurt has to see how far it reaches. Admirers only see a little glow.
       const pulse = Math.sin(this.time * 3);
       const size = aura.damage ? aura.radius : 0.95;
-      particles.draw({ shape: Shape.Area, flat: true, param: 0.04, x, y, z: 0.027, size: size + pulse * 0.04, color: aura.color, alpha: (aura.damage ? 0.75 : 0.9) * fade });
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.04, x, y, z: floor + 0.027, size: size + pulse * 0.04, color: aura.color, alpha: (aura.damage ? 0.75 : 0.9) * fade });
       if (this.time > this.nextWhiff) {
         this.nextWhiff = this.time + (aura.damage ? 0.12 : 0.3);
         if (aura.damage) this.effects.whiff(x, y, aura.radius, aura.color);
@@ -325,13 +336,13 @@ export class FighterView {
       }
     }
     if (this.has(Flag.Immune)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 * this.size + lift, size: 1.02 * this.size, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: 1.02 * this.size, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {
-      particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 * this.size + lift, size: 1.04 * this.size, color: '#ffc93c', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: 1.04 * this.size, color: '#ffc93c', alpha: 0.95 * fade });
     }
     if (unseen) {
       // Only their own team sees this, and whoever is very close.
-      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.08, x, y, z: 0.032, size: 0.82 * this.size + Math.sin(this.time * 5) * 0.04, color: '#d9ff9a', alpha: 0.9 });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.08, x, y, z: floor + 0.032, size: 0.82 * this.size + Math.sin(this.time * 5) * 0.04, color: '#d9ff9a', alpha: 0.9 });
       if (this.time > this.nextSpark) {
         this.nextSpark = this.time + 0.16;
         this.effects.glimmer(x, y);
@@ -339,7 +350,7 @@ export class FighterView {
     }
     if (this.raging) {
       const pulse = Math.sin(this.time * 14);
-      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.027, size: 1.15 + pulse * 0.12, color: '#ff3a20', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.027, size: 1.15 + pulse * 0.12, color: '#ff3a20', alpha: 0.95 * fade });
       if (this.time > this.nextSpark) {
         this.nextSpark = this.time + 0.075;
         this.puffs++;
@@ -348,10 +359,10 @@ export class FighterView {
     } else if (this.has(Flag.Pumped)) {
       // Sparks fly up around them for as long as it lasts.
       const pulse = Math.sin(this.time * 10);
-      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: 0.027, size: 1.1 + pulse * 0.1, color: '#c06bff', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.027, size: 1.1 + pulse * 0.1, color: '#c06bff', alpha: 0.95 * fade });
       if (this.time > this.nextSpark) {
         this.nextSpark = this.time + 0.09;
-        this.effects.spark(x, y);
+        this.effects.spark(x, y, floor);
       }
     }
     this.drilling -= dt;
@@ -359,14 +370,14 @@ export class FighterView {
     if (this.stage) {
       // A dance floor that changes its color on every beat.
       const color = DISCO[Math.floor(this.time * 2) % DISCO.length];
-      particles.draw({ shape: Shape.Area, flat: true, param: 0.03, x, y, z: 0.028, size: this.stage, color, alpha: 0.5 * fade });
-      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.05, x, y, z: 0.031, size: this.stage, color: '#ffffff', alpha: 0.8 * fade });
+      particles.draw({ shape: Shape.Area, flat: true, param: 0.03, x, y, z: floor + 0.028, size: this.stage, color, alpha: 0.5 * fade });
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.05, x, y, z: floor + 0.031, size: this.stage, color: '#ffffff', alpha: 0.8 * fade });
     }
     if (this.has(Flag.Hacked)) {
       // Zeros and ones go around and around.
       for (let i = 0; i < 6; i++) {
         const turn = this.time * 3.2 + (i / 6) * Math.PI * 2;
-        particles.draw({ shape: Shape.Digit, param: i % 2, x: x + Math.cos(turn) * 0.52 * this.size, y: y + Math.sin(turn) * 0.34 * this.size, z: 0.62 * this.size, size: 0.13, color: '#4dff9a', alpha: fade });
+        particles.draw({ shape: Shape.Digit, param: i % 2, x: x + Math.cos(turn) * 0.52 * this.size, y: y + Math.sin(turn) * 0.34 * this.size, z: floor + 0.62 * this.size, size: 0.13, color: '#4dff9a', alpha: fade });
       }
     }
     if (this.has(Flag.Stunned)) {
@@ -393,7 +404,7 @@ export class FighterView {
       const length = 0.55 + Math.sin(this.time * 31) * 0.1;
       for (const [off, z] of [[0.2, 0.1], [-0.2, 0.1], [0.27, 0.8], [-0.27, 0.8]]) {
         const [cx, cy] = [x - Math.cos(turn) * (length + 0.12) - Math.sin(turn) * off, y - Math.sin(turn) * (length + 0.12) + Math.cos(turn) * off];
-        particles.draw({ shape: Shape.Trail, flat: true, x: cx, y: cy, z: z * this.size, size: 0.09, stretch: length / 0.09, turn, color: '#ffffff', alpha: 0.75 * fade });
+        particles.draw({ shape: Shape.Trail, flat: true, x: cx, y: cy, z: floor + z * this.size, size: 0.09, stretch: length / 0.09, turn, color: '#ffffff', alpha: 0.75 * fade });
       }
     }
     if (this.boarding) {

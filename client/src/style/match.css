@@ -930,6 +930,66 @@
 
 .super.held .base { background: rgb(255 201 60 / 0.22); border: 2px solid var(--sun); }
 .super.held .knob { width: 46%; height: 46%; }
+
+/* Which one of their supers comes next. */
+.super .which:empty,
+.super.varies .knob .icon { display: none; }
+.super .which { font-size: 1.15em; line-height: 1; }
+
+/* The green one: a gadget works a few times in every match. The number says how often. */
+.gadget {
+  --size: clamp(48px, 13.5vmin, 66px);
+  right: calc(var(--stick) + 36px + var(--right));
+  bottom: calc(18px + clamp(58px, 17vmin, 82px) + var(--bottom));
+  width: var(--size);
+  height: var(--size);
+  opacity: 0.9;
+}
+
+.gadget .base {
+  border: 0;
+  box-shadow: 0 0 0 3px rgb(27 20 48 / 0.55);
+  background: radial-gradient(closest-side, #1d6f3a 76%, transparent 78%), conic-gradient(#d8ff9e var(--wait, 0%), rgb(27 20 48 / 0.6) 0);
+}
+
+.gadget .knob {
+  width: 70%;
+  height: 70%;
+  background: radial-gradient(circle at 50% 28%, #8fc79a, #3a7a50 74%);
+  color: rgb(27 20 48 / 0.75);
+  font-size: calc(var(--size) * 0.44);
+}
+
+.gadget.ready { opacity: 1; }
+.gadget.ready .knob { width: 82%; height: 82%; background: radial-gradient(circle at 50% 28%, #b9f7a5, #2fb457 74%); color: var(--ink); }
+.gadget.empty { opacity: 0.5; }
+.gadget.empty .knob { background: #7b7199; }
+
+.gadget b {
+  position: absolute;
+  right: -4%;
+  bottom: -4%;
+  min-width: 1.55em;
+  padding: 0 0.3em;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: 900 max(11px, calc(var(--size) * 0.24)) / 1.35 var(--display);
+  text-align: center;
+}
+
+.gadget.held {
+  z-index: 2;
+  width: var(--stick);
+  height: var(--stick);
+  margin: 0 calc((var(--size) - var(--stick)) / 2) calc((var(--size) - var(--stick)) / 2) 0;
+}
+
+.gadget.held .base { background: rgb(74 222 128 / 0.22); border: 2px solid #7dff8e; box-shadow: none; }
+.gadget.held .knob { width: 40%; height: 40%; }
+.gadget.held b { display: none; }
+.gadget .ripple { width: 100%; height: 100%; border-color: #7dff8e; }
 .stick.cancel { opacity: 0.4; }
 
 /* Zeros and ones that fall over the screen when somebody hacks you. */
@@ -958,8 +1018,9 @@
 @keyframes code-fall { from { transform: translateY(-105%); } to { transform: translateY(105vh); } }
 @keyframes code-light { 0% { opacity: 0; } 15%, 60% { opacity: 1; } 100% { opacity: 0; } }
 
-/* Somebody hacked you: a cross over the super. */
-.hacked .super .knob {
+/* Somebody hacked you: a cross over the super and the gadget. */
+.hacked .super .knob,
+.hacked .gadget .knob {
   background: #24452f;
   color: #4dff9a;
 }
@@ -967,7 +1028,8 @@
 .hacked .super,
 .hacked .super.ready:not(.held) { opacity: 1; animation: none; }
 
-.hacked .super .knob::after {
+.hacked .super .knob::after,
+.hacked .gadget .knob::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -975,11 +1037,17 @@
   background: linear-gradient(45deg, transparent 45%, #ff4d5e 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #ff4d5e 45% 55%, transparent 55%);
 }
 
-/* On a computer there are no sticks, only the super as a gauge. */
+/* On a computer there are no sticks, only the super and the gadget as gauges. */
 .controls:not(.touch) .super {
   display: grid;
   right: calc(18px + var(--right));
   bottom: calc(18px + var(--bottom));
+}
+
+.controls:not(.touch) .gadget {
+  display: grid;
+  right: calc(26px + var(--right));
+  bottom: calc(32px + clamp(58px, 17vmin, 82px) + var(--bottom));
 }
 
 .keys {
@@ -1033,4 +1101,5 @@
   .walk,
   .attack { bottom: calc(26px + var(--bottom)); }
   .super { right: calc(var(--stick) + 16px + var(--right)); bottom: calc(20px + var(--bottom)); }
+  .gadget { right: calc(var(--stick) + 22px + var(--right)); bottom: calc(30px + clamp(58px, 17vmin, 82px) + var(--bottom)); }
 }

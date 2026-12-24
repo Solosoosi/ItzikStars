@@ -17,6 +17,7 @@ What they always say:
 What they hold:            (guitar, pan, phone, football...)
 Attack:                    (what do they shoot, throw or hit with?)
 Super:                     (their crazy special power)
+Gadget:                    (something small from their life, for the green button)
 Two star powers:           (small extras that fit them. You choose one of them in the game)
 Strong and slow, or weak and fast?
 ```
@@ -40,7 +41,7 @@ You can do all of this on github.com. You don't have to install anything.
 
    At the bottom of the file, `hebrew` has the same words for players who use the game in Hebrew. Leave out what you don't need.
 
-4. Pick a look from the pictures below, and change the attack, the super and the two star powers.
+4. Pick a look from the pictures below, and change the attack, the super, the gadget and the two star powers.
 5. Press **Commit changes**.
 6. Now put your friend on the list. Open [`shared/brawlers/index.ts`](../shared/brawlers/index.ts), press the pencil, and add two things:
 
@@ -57,9 +58,9 @@ You can do all of this on github.com. You don't have to install anything.
 
 GitHub now checks your brawler. Open the **Actions** tab to watch. A green check mark means that everything is fine: the website and the app get the new brawler by themselves in a few minutes. A red cross means that something is wrong. Click it, and it says what to fix, for example *"the name is too long"*. Until then everybody keeps playing the old version.
 
-## Attacks and supers
+## Attacks, supers and gadgets
 
-Every attack and every super has a `kind`. You can use any kind for both.
+Every attack, every super and every gadget has a `kind`. You can use any kind for all of them.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
@@ -111,11 +112,34 @@ A `summon` with `wall: true, count: 5` builds a wall right across the way you ai
 
 A `summon` with `house: { hp: 3000, most: 7, every: 1.5, sign: 'Home' }` puts down a house, and every 1.5 seconds a helper comes out, until somebody breaks the house. `most` is how many there are at the same time. With `count: 3` it stops after three.
 
+For somebody random, like `hillel.ts`: with `random: true` nobody knows if `attack` or `secondAttack` comes next, and with `otherSupers: [ … ]` the super is a different one every time. Give each of them a `badge: '🗿'`, and the button shows what comes.
+
 A private joke between two friends: `grudge: { against: 'heiblum', percent: 200 }`, next to `super`, hurts only that one brawler three times as much.
 
 And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. With 6, every attack is about half as strong and comes back twice as fast. With a lot of them, `stream: true` in the attack keeps it coming for as long as the button is held.
 
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.
+
+## Gadgets
+
+`gadget` is the green button. It works three times in a match and does not fill the super. Take something small from the life of the friend: what they always do, say or eat. All kinds from above work, and these were made for gadgets:
+
+```ts
+{ kind: 'dash', teleport: true, range: 4.5, … }              // gone here, back there. Also through walls
+{ kind: 'dash', jump: true, flip: true, damage: 0, … }       // a somersault over any wall
+{ kind: 'buff', climbs: { seconds: 3 }, … }                  // walks on top of walls
+{ kind: 'buff', rewinds: { seconds: 2.5 }, … }               // back to where they were, with the health from then
+{ kind: 'buff', reloads: true, … }                           // all attacks are back at once
+{ kind: 'buff', heal: 1900, drinks: { shape: 'sandwich', … } } // eats or drinks something
+{ kind: 'buff', heal: 900, radius: 4, sends: 'music', … }    // music, hearts or melons for the whole team
+{ kind: 'buff', pushups: true, pump: { damage: 20, rate: 0, seconds: 6, grows: true }, … } // stronger every time
+{ kind: 'punch', style: 'confetti', … }                      // also: 'lightning', 'glow', 'grab', 'spin'
+{ kind: 'punch', holds: { shape: 'cricket bat', … }, … }     // swings something, only this time
+{ kind: 'summon', decoy: true, bursts: { damage: 1100, radius: 1.7 }, … } // a twin that goes off with a bang
+{ kind: 'summon', wall: true, count: 3, ducks: 1, … }        // a little wall, and nobody can hurt them for a second
+```
+
+A gadget should help for a moment and not win the fight. These numbers feel right: about 1000 damage, 700 with a slow or a push, 1300 when it is hard to hit with, 1900 health for one, 900 to 1300 for the whole team.
 
 ## Star powers
 

@@ -1,6 +1,6 @@
 import type { Part } from './fighter.ts';
 
-/** Which part of a brawler something belongs to: one of their abilities, or 2 for the super's helper. */
+/** Which part of a brawler something belongs to: one of their abilities (see `Part`), or 2 for the super's helper. */
 export type Source = Part | 2;
 
 /**
@@ -26,12 +26,12 @@ export type GameEvent =
   | { t: 'boom'; by: number; src: Source; x: number; y: number; r: number }
   /** A fighter jumps and lands after `n` steps. `pad`: a jump pad threw them. */
   | { t: 'jump'; id: number; tx: number; ty: number; n: number; pad?: 1 }
-  /** A fighter went into a teleporter at one place and came out at the other. */
-  | { t: 'port'; id: number; x: number; y: number; tx: number; ty: number }
+  /** A fighter went into a teleporter at one place and came out at the other. `own`: no teleporter, but their gadget. */
+  | { t: 'port'; id: number; x: number; y: number; tx: number; ty: number; own?: 1 }
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
   | { t: 'buff'; id: number; slot: Part }
-  /** Nobody in the other teams can use a super for a while. */
+  /** Nobody in the other teams can use a super or a gadget for a while. */
   | { t: 'hack'; id: number }
   /** `struck`: something really hit them. Without it, it is fire, poison, a puddle or the storm. */
   | { t: 'hit'; id: number; n: number; by: number; struck?: 1 }

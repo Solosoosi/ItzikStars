@@ -2,10 +2,10 @@
 // they start and stop. The way in between is worked out right here.
 
 import type { Group } from 'three';
-import type { Ability, BrawlerDef, Bullet, DashAbility, Pool, ProjectileLook, SuperAbility, Thrown } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, BuffAbility, Bullet, DashAbility, Pool, ProjectileLook, Thrown } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { distanceToSegment, toRad } from '../../../shared/math.ts';
-import { abilityOf } from '../../../shared/sim/fighter.ts';
+import { abilitiesOf, abilityOf } from '../../../shared/sim/fighter.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce, glide, paceOf, sizeOf, skipsDone, splashOf, touchOf } from '../../../shared/sim/world.ts';
@@ -35,6 +35,8 @@ interface FlyingBullet {
   stuck: number;
   /** Seconds that a cloud still hangs in the air after it stopped. */
   stays: number;
+  /** Flies over the wall below it, because somebody on top of a wall shot it. */
+  high: boolean;
   /** Whose hand it flies back to, and whether it is on the way there. */
   home: Home;
   back: boolean;
@@ -103,16 +105,21 @@ const NO_ANSWER = 0.6;
 /** An answer can come this much later than usual, in seconds. */
 const LATE = 0.14;
 
+/** Seconds that something is swung. */
+const SWING = 0.4;
+
 /** Bullets leave at about the height of a hand, and then fly this high. Low, because then they are seen almost where they are. */
 export const HAND = 0.55;
 const LOW = 0.4;
-const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone']);
+const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone', 'sausage', 'totem']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly', 'snot']);
 /** These drip on the way. */
 const SLIMY = new Set(['snot']);
 /** These roll on the floor. */
-const ROLLING = new Set(['barrel']);
+const ROLLING = new Set(['barrel', 'bowling ball']);
+/** These lie flat in the air and turn like a wheel. */
+const WHIRLING = new Set(['boomerang']);
 /** These fly in a high bow, turn over once, and roll the rest of the way on their own wheels. */
 const TOSSED = new Set(['cart']);
 /** These always show their face. */
@@ -139,9 +146,15 @@ export function poolOf(def: BrawlerDef, src: Source): Pool | undefined {
   return ability.kind === 'throw' ? ability.pool : ability.kind === 'shoot' ? ability.sticks : undefined;
 }
 
-/** The jump in a brawler's super or attack. */
-export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
-  [def.super, def.attack].find((ability): ability is SuperAbility & DashAbility => ability.kind === 'dash' && !!ability.jump);
+/** Whether this is a jump. */
+export const isJump = (ability: Ability): ability is DashAbility & Ability => ability.kind === 'dash' && !!ability.jump;
+
+/** What flies to the others when somebody does something good for the team. */
+const PRESENTS: Record<NonNullable<BuffAbility['sends']>, ProjectileLook[]> = {
+  music: [{ shape: 'note', color: '#ff5da2' }, { shape: 'note', color: '#3fd0ff' }, { shape: 'note', color: '#ffd23f' }],
+  hearts: [{ shape: 'heart', color: '#ff4f7d' }],
+  melons: [{ shape: 'melon', color: '#4caf50' }],
+};
 
 /** How high something bouncy is above the floor. */
 const skipping = (b: FlyingBullet): number => {
@@ -169,7 +182,9 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' | 'swing' }[] = [];
+  /** Only to look at: what somebody sends to the others. */
+  private presents: { look: ProjectileLook; fromX: number; fromY: number; to: () => { x: number; y: number }; age: number; seconds: number }[] = [];
   private readonly models = new Map<string, Model>();
   /** Your own shots and throws that the room did not tell about yet. */
   private early: Early[] = [];
@@ -180,6 +195,8 @@ export class Flights {
   onSplash: (x: number, y: number, radius: number, color: string) => void = () => {};
   /** Something hit you on this screen. */
   onTouch: (x: number, y: number, size: number, color: string) => void = () => {};
+  /** Everybody who stands on top of a wall. It does not protect them. */
+  climbers: () => Body[] = () => [];
   /** 1, or -1 when the camera looks from the other end of the map. */
   side = 1;
 
@@ -192,11 +209,12 @@ export class Flights {
   /** Builds what these brawlers shoot now, because a new model in the middle of a fight stops the picture for a moment. */
   prepare(defs: Iterable<BrawlerDef>): void {
     for (const def of defs) {
-      for (const ability of [def.attack, def.super, ...(def.secondAttack ? [def.secondAttack] : [])]) {
+      for (const ability of abilitiesOf(def)) {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if (flies && 'look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
         if (flies && 'splits' in flies && flies.splits) this.batchFor(flies.splits.look);
-        if (ability.kind === 'shoot' && ability.holds) this.batchFor(ability.holds);
+        if ((ability.kind === 'shoot' || ability.kind === 'punch') && ability.holds) this.batchFor(ability.holds);
+        if (ability.kind === 'buff' && ability.sends) for (const look of PRESENTS[ability.sends]) this.batchFor(look);
         if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
         if (ability.kind === 'buff' && ability.hack) this.batchFor(ability.hack.look);
       }
@@ -248,6 +266,7 @@ export class Flights {
       age: 0,
       stuck: 0,
       stays: spec.cloud?.stays ?? 0,
+      high: blocksShots(this.grid.tileAt(event.x, event.y)),
       home,
       back: false,
       flown: 0,
@@ -310,10 +329,24 @@ export class Flights {
     if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0, ...(ability.inflates && { use: 'inflate', seconds: ability.shake }) });
     if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, use: 'drink' });
     if (ability.kind === 'buff' && ability.hack) this.held.push({ look: ability.hack.look, hands, heading, left: ability.hack.typing, shots: 0, use: 'type' });
+    if (ability.kind === 'punch' && ability.holds) this.held.push({ look: ability.holds, hands, heading, left: SWING, shots: 0, use: 'swing' });
     if (ability.kind === 'shoot' && ability.holds) {
       const delay = ability.burstDelay ?? 0.1;
       this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * delay + 0.25, shots: delay });
     }
+  }
+
+  /** Something for everybody of the team who is close, and a few more that only look nice. Nobody is hit by them. */
+  send(sends: NonNullable<BuffAbility['sends']>, from: { x: number; y: number }, radius: number, mates: (() => { x: number; y: number })[]): void {
+    const looks = PRESENTS[sends];
+    const ways = [...mates];
+    for (let i = 0; i < 8; i++) {
+      const turn = ((i + Math.random() * 0.6) / 8) * Math.PI * 2;
+      const reach = radius * (0.55 + Math.random() * 0.4);
+      const spot = { x: from.x + Math.cos(turn) * reach, y: from.y + Math.sin(turn) * reach };
+      ways.push(() => spot);
+    }
+    for (const [i, to] of ways.entries()) this.presents.push({ look: looks[i % looks.length], fromX: from.x, fromY: from.y, to, age: -0.02 * i, seconds: 0.5 + Math.random() * 0.15 });
   }
 
   /** How many bullets are in the air. */
@@ -376,6 +409,19 @@ export class Flights {
     }
     this.earlyLobs = this.earlyLobs.filter(({ lob }) => lob.age < NO_ANSWER && this.stepLob(lob, dt));
     this.lobs = this.lobs.filter((l) => this.stepLob(l, dt));
+    this.presents = this.presents.filter((p) => {
+      p.age += dt;
+      if (p.age < 0) return true;
+      const t = p.age / p.seconds;
+      const to = p.to();
+      const [x, y] = [p.fromX + (to.x - p.fromX) * t, p.fromY + (to.y - p.fromY) * t];
+      if (t >= 1) {
+        this.particles.emit({ shape: Shape.Twinkle, x, y, z: 0.5, size: 0.3, grow: 0.05, color: p.look.color, life: 0.3 });
+        return false;
+      }
+      this.batchFor(p.look).put({ x, y, z: 0.7 + Math.sin(t * Math.PI) * 1.1, size: 0.23 * Math.min(1, t * 6, (1 - t) * 8), heading: (-this.side * Math.PI) / 2 + Math.sin(p.age * 9) * 0.4, roll: -0.65 });
+      return true;
+    });
     this.held = this.held.filter((held) => {
       held.left -= dt;
       const spot = held.left > 0 ? held.hands() : null;
@@ -400,6 +446,12 @@ export class Flights {
         const size = 0.09 + (0.5 * (Math.floor(breath) + Math.min(1, Math.max(0, (breath % 1) - 0.38) / 0.5))) / PUFFS;
         const [dx, dy] = [Math.cos(spot.heading) * size * 1.15, Math.sin(spot.heading) * size * 1.15];
         this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + size * 0.5, size, heading: spot.heading, roll: -0.4 + Math.sin(held.left * 30) * 0.03 });
+      }
+      else if (spot && held.use === 'swing') {
+        // From one side to the other, with a bit of a start.
+        const t = Math.min(1, (SWING - held.left) / (SWING * 0.7));
+        const turn = held.heading + 1.9 - Math.max(0, (t - 0.25) / 0.75) ** 0.7 * 3.8;
+        this.batchFor(held.look).put({ x: spot.x + Math.cos(turn) * 0.3, y: spot.y + Math.sin(turn) * 0.3, z: spot.z + 0.02, size: 0.34, heading: turn });
       }
       // Standing up, with the top above the hands.
       else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
@@ -478,7 +530,9 @@ export class Flights {
       const fromY = b.y;
       const touched = skipsDone(b);
       glide(b, hop);
-      if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(b.spec.breaksWalls && isBreakable(t)))) {
+      if (!blocksShots(this.grid.tileAt(b.x, b.y))) b.high = false;
+      else if (!b.high) b.high = this.climbers().some((o) => distanceToSegment(o.x, o.y, b.x, b.y, b.x + b.dx * b.left, b.y + b.dy * b.left) < o.radius + sizeOf(b.spec, b.left));
+      if (!b.high && this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(b.spec.breaksWalls && isBreakable(t)))) {
         if (b.bounces <= 0) {
           b.x = fromX;
           b.y = fromY;
@@ -532,7 +586,7 @@ export class Flights {
     // It grows out of the muzzle instead of popping up.
     const scale = (size / wide) * Math.min(1, 0.45 + b.age * 9);
     // Something long touches with its tip, and the rest comes after it.
-    const behind = SPINNING.has(shape) ? 0 : Math.max(0, nose * scale - size);
+    const behind = SPINNING.has(shape) || WHIRLING.has(shape) ? 0 : Math.max(0, nose * scale - size);
     const [x, y] = [b.x + b.offX - b.dx * behind, b.y + b.offY - b.dy * behind];
     const facing = FACING.has(shape);
     const rolls = ROLLING.has(shape);
@@ -544,7 +598,7 @@ export class Flights {
     const roll = facing ? -0.75 : down ? down * Math.PI * 2 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
     const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
     const z = down ? size + (1 - down) * 0.3 + Math.sin(down * Math.PI) * 0.45 : spec.skips ? size + skipping(b) : rolls ? size : low + (friend ? size * 0.5 : 0);
-    batch.put({ x, y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
+    batch.put({ x, y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : WHIRLING.has(shape) ? b.age * 17 : heading, roll, tilt });
     // A straight line behind something that flies in a curve looks wrong when it is long.
     const length = Math.min(b.age * spec.speed, b.bend ? 0.7 : 0.5 + spec.speed * 0.085);
     if (!spec.skips) this.particles.draw({

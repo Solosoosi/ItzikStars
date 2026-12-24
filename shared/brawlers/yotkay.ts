@@ -35,6 +35,17 @@ export const yotkay: BrawlerDef = {
     ride: { damage: 500, effects: { knockback: 1.8, stun: 0.4 }, smoke: '#d5d8dd' },
     color: '#ff9f1c',
   },
+  gadget: {
+    kind: 'dash',
+    name: 'Two-Legged Kick',
+    description: 'Flies feet first and kicks everybody on the way.',
+    damage: 900,
+    range: 5.5,
+    speed: 15,
+    kick: true,
+    effects: { knockback: 2 },
+    color: '#c3c8cf',
+  },
   stars: [
     {
       name: 'Hyperfocus',
@@ -97,5 +108,6 @@ export const yotkay: BrawlerDef = {
     title: 'רגע, מה עשיתי עכשיו?',
     attack: { name: 'עשן של מנגל', description: 'עשן אפור וסמיך שנשאר באוויר, ומוריד חיים שוב ושוב לכל מי שלא יוצא ממנו.' },
     super: { name: 'קורקינט', description: 'נוסע בקורקינט בתוך ענן עשן, ממש מהר, ודורס את כל מי שבדרך.', shout: 'עוד אחד נגנב!' },
+    gadget: { name: 'בעיטה עם שתי רגליים', description: 'עף עם הרגליים קדימה ובועט בכל מי שבדרך.' },
   },
 };

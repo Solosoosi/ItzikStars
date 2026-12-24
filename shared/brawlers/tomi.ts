@@ -46,6 +46,15 @@ export const tomi: BrawlerDef = {
     count: 5,
     color: '#c9694a',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'Watermelon',
+    description: 'Straight from the field. A little one for everybody close by, and it heals.',
+    radius: 4,
+    heal: 1300,
+    sends: 'melons',
+    color: '#5fcf5a',
+  },
   stars: [
     {
       name: 'Overtime',
@@ -102,5 +111,6 @@ export const tomi: BrawlerDef = {
     title: 'הקיבוצניק',
     attack: { name: 'מסמרים ואבנים', description: 'פעם מסמר ענק, ומי שחטף הולך לאט לרגע. ופעם אבן, שמורידה טיפה יותר.' },
     super: { name: 'לבנה על לבנה', description: 'בונה חומה. אף אחד לא עובר דרכה, ורק הקבוצה שלו יכולה לירות מעליה.' },
+    gadget: { name: 'אבטיח', description: 'ישר מהשדה. אבטיח קטן לכל מי שקרוב, וזה מרפא.' },
   },
 };

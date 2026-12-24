@@ -88,6 +88,15 @@ export type ProjectileShape =
   | 'cloud stick'
   /** A giant open hand. `color` is the skin. */
   | 'hand'
+  /** Heavy and shiny, with three holes for the fingers. It rolls on the floor. */
+  | 'bowling ball'
+  /** Bent and striped. It turns around itself all the way. */
+  | 'boomerang'
+  /** The flat one for cricket. Not for flying, but for `holds`. */
+  | 'cricket bat'
+  | 'sausage'
+  /** A piece of wood that is thick at the top and at the bottom, as in the card game with the fast hands. */
+  | 'totem'
   | 'snowball'
   /** Fire. With `cloud` it burns on for a moment where it ends. */
   | 'flame'
@@ -114,6 +123,8 @@ interface AbilityText {
   shout?: string;
   /** Only so many times out of 100. Leave out to yell every time. */
   shoutsOften?: number;
+  /** For those who never know what comes next: this is shown on the button. */
+  badge?: string;
 }
 
 export interface Bullet {
@@ -247,6 +258,10 @@ export interface PunchAbility extends AbilityText {
   wild?: number;
   /** No fist, but a scream so loud that it hurts. */
   yell?: boolean;
+  /** Not a swing of the arms, but a party, a thunderstorm, a glow, a pull with both arms, or a spin like a top. */
+  style?: 'confetti' | 'lightning' | 'glow' | 'grab' | 'spin';
+  /** Something to swing only this time. */
+  holds?: ProjectileLook;
   effects?: HitEffects;
   color: Color;
 }
@@ -278,6 +293,8 @@ export interface DashAbility extends AbilityText {
   drill?: boolean;
   /** Flies feet first and kicks with both legs instead of running. */
   kick?: boolean;
+  /** Is there at once, on the other side of any wall. */
+  teleport?: boolean;
   /** Holds on to the first enemy it reaches and hugs them hard. `damage` is for all squeezes together. */
   hugs?: { seconds: number; squeezes: number };
   /** Size of the hit around you when you land, in tiles. */
@@ -298,14 +315,24 @@ export interface BuffAbility extends AbilityText {
   shield?: { percent: number; seconds: number };
   /** Walk faster. `percent: 30` means 30% faster. */
   speed?: { percent: number; seconds: number };
-  /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. */
-  pump?: { damage: number; rate: number; seconds: number };
+  /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. With `grows` the second gadget does twice as much, and so on. */
+  pump?: { damage: number; rate: number; seconds: number; grows?: boolean };
   /** Gets red with anger for as long as `pump` lasts. */
   rage?: boolean;
   /** Types for `typing` seconds. After that no enemy can use a super for `seconds`. */
   hack?: { typing: number; seconds: number; stun?: { radius: number; seconds: number }; look: ProjectileLook };
-  /** What they drink while doing it. */
+  /** What they drink or eat while doing it. */
   drinks?: ProjectileLook;
+  /** All attacks are back at once. */
+  reloads?: boolean;
+  /** Walks on top of walls. Shots still reach them there, but fists do not. */
+  climbs?: { seconds: number };
+  /** Back to the place where they were so many seconds ago, with the health they had there if that was more. */
+  rewinds?: { seconds: number };
+  /** Down on the floor for a few push-ups first. */
+  pushups?: boolean;
+  /** What comes out of them for everybody close by. */
+  sends?: 'music' | 'hearts' | 'melons';
   /**
    * Rides a scooter or a snowboard, turns into a cargo ship, or runs with a football at the feet, as long
    * as `speed` lasts. With `damage` it runs over everybody in the way. `smoke` is the color of the
@@ -356,6 +383,12 @@ export interface SummonAbility extends AbilityText {
    * and shots of the other team stop at it, but your own team shoots over it. Every block has `hp` of its own.
    */
   wall?: boolean;
+  /** Ducks behind it, and nobody can hurt them for so many seconds, or until they attack. */
+  ducks?: number;
+  /** Looks exactly like whoever places it, name and all. */
+  decoy?: boolean;
+  /** Goes off with a bang when somebody breaks it, or when its time is over. */
+  bursts?: { damage: number; radius: number; effects?: HitEffects };
   color: Color;
 }
 
@@ -365,6 +398,12 @@ export type Ability = ShootAbility | ThrowAbility | PunchAbility | DashAbility |
 export type SuperAbility = Ability & {
   /** Damage you must deal with normal attacks to fill it. About 5-9 good hits, e.g. 7000. */
   charge: number;
+};
+
+/** The green button. Any ability, but only a few times in a match. It does not fill the super. */
+export type GadgetAbility = Ability & {
+  /** How many times in a match. Default 3. */
+  uses?: number;
 };
 
 // -------------------------------------------------- star powers and add-ons
@@ -716,6 +755,12 @@ export interface BrawlerDef {
   /** Takes turns with `attack`: first that one, then this one, and so on. */
   secondAttack?: Ability;
   super: SuperAbility;
+  /** The super is one of these or `super`, and nobody knows which one comes next. They share its `charge`. */
+  otherSupers?: Ability[];
+  /** `attack` and `secondAttack` do not take turns, but come as they like. */
+  random?: boolean;
+  /** Everybody has one. Something from the life of the friend. */
+  gadget?: GadgetAbility;
   /** A private joke: hurts only this one brawler (an `id`) so much more. `percent: 200` is three times as much. */
   grudge?: { against: string; percent: number };
   /** Players choose one of the two. Never swap them later: saved choices count on the order. */
@@ -732,5 +777,9 @@ export interface BrawlerDef {
     title?: string;
     attack?: { name: string; description: string; shout?: string };
     super?: { name: string; description: string; shout?: string };
+    gadget?: { name: string; description: string; shout?: string };
+    /** In the same order as `secondAttack` and `otherSupers`. */
+    secondAttack?: { name: string; description: string; shout?: string };
+    otherSupers?: { name: string; description: string; shout?: string }[];
   };
 }

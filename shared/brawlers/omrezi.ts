@@ -41,6 +41,18 @@ export const omrezi: BrawlerDef = {
     color: '#ff8fa0',
   },
   grudge: { against: 'heiblum', percent: 200 },
+  gadget: {
+    kind: 'punch',
+    name: 'Come Here!',
+    description: 'Grabs everybody around him and pulls them close.',
+    shout: 'Come here!',
+    damage: 400,
+    range: 3.5,
+    angle: 360,
+    style: 'grab',
+    effects: { knockback: -2, slow: { percent: 40, seconds: 1.2 } },
+    color: '#ff8a5c',
+  },
   stars: [
     {
       name: 'The Crowd Goes Wild',
@@ -110,5 +122,6 @@ export const omrezi: BrawlerDef = {
     title: 'המארלון הישראלי',
     attack: { name: 'ארבעה אגרופים', description: 'ארבעה אגרופים מהירים במי שהתקרב יותר מדי. כל אחד מחזיר לו קצת חיים.' },
     super: { name: 'שב בנוח', description: 'קופץ עם הגב קדימה מעל קירות, ופשוט מתיישב על האויבים.' },
+    gadget: { name: 'בוא הנה!', description: 'תופס את כל מי שמסביב ומושך אותם אליו.', shout: 'בוא הנה!' },
   },
 };

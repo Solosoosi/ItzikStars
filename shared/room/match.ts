@@ -195,6 +195,10 @@ export class Match {
         Math.max(0, self.hackedUntil - world.tick),
         Math.round(self.vx * 1000),
         Math.round(self.vy * 1000),
+        self.gadgets,
+        Math.max(0, self.gadgetAt - world.tick),
+        Math.max(0, self.climbUntil - world.tick),
+        self.upcoming,
       ],
     };
     if (world.events.length > 0) snapshot.e = world.events;
@@ -211,6 +215,7 @@ export class Match {
         s.maxHp,
         Math.round(s.facing),
         s.owner?.id ?? -1,
+        s.src,
       ]);
     }
     if (sent.pickups !== world.version.pickups) {
@@ -288,5 +293,6 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.motion?.kind === 'hug') flags |= Flag.Hugging;
   if (f.hackedUntil > tick) flags |= Flag.Hacked;
   if (f.next) flags |= Flag.Second;
+  if (f.climbUntil > tick) flags |= Flag.Climbing;
   return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power, Math.ceil(f.shield)];
 }

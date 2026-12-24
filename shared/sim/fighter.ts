@@ -1,15 +1,31 @@
 import type { Ability, BrawlerDef, DashAbility, HitEffects, Perk } from '../brawlers/types.ts';
-import { HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
+import { GADGET_USES, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
 import { type Kit, perksOf, withStar } from '../kit.ts';
 import type { Unit } from './world.ts';
 
-/** 0 is the normal attack, 1 is the super. */
-export type Slot = 0 | 1;
+/** 0 is the normal attack, 1 is the super, 4 is the gadget. */
+export type Slot = 0 | 1 | 4;
 
-/** An ability of a brawler: attack, super, or 3 for the attack that takes turns with the first one. */
-export type Part = Slot | 3;
+/** The super, or 6 and 7 for the other supers of somebody who never knows which one comes. */
+export type SuperPart = 1 | 6 | 7;
 
-export const abilityOf = (def: BrawlerDef, part: Part | 2): Ability => (part === 0 ? def.attack : part === 3 ? (def.secondAttack ?? def.attack) : def.super);
+/** An ability of a brawler: attack, one of the supers, gadget, or 3 for the attack that takes turns with the first one. */
+export type Part = Slot | SuperPart | 3;
+
+export const isSuper = (part: number): part is SuperPart => part === 1 || part === 6 || part === 7;
+
+export function abilityOf(def: BrawlerDef, part: Part | 2): Ability {
+  if (part === 0) return def.attack;
+  if (part === 3) return def.secondAttack ?? def.attack;
+  if (part === 4) return def.gadget ?? def.attack;
+  return (part >= 6 && def.otherSupers?.[part - 6]) || def.super;
+}
+
+/** Everything a brawler can do. */
+export const abilitiesOf = (def: BrawlerDef): Ability[] =>
+  [def.attack, def.secondAttack, def.super, ...(def.otherSupers ?? []), def.gadget].filter((ability) => ability !== undefined);
+
+export const gadgetUses = (def: BrawlerDef): number => (def.gadget ? (def.gadget.uses ?? GADGET_USES) : 0);
 
 export interface Fire {
   slot: Slot;
@@ -122,8 +138,18 @@ export interface Fighter {
   burn: { perHit: number; next: number; hits: number; by: Fighter | null; poison?: boolean; smoke?: boolean } | null;
   /** The attack that comes next, for those who have two. */
   next: 0 | 3;
-  /** No super until then. */
+  /** The super that comes next, for those who have more than one. */
+  upcoming: SuperPart;
+  /** No super and no gadget until then. */
   hackedUntil: number;
+  /** How many times the gadget still works in this match, how many times it did, and the step from which it works again. */
+  gadgets: number;
+  gadgetsUsed: number;
+  gadgetAt: number;
+  /** Walks on top of walls until then. */
+  climbUntil: number;
+  /** Where they were a moment ago, the oldest first. Only for those who can go back there. */
+  past: { x: number; y: number; hp: number }[];
   /** Shoots twice as many bullets until then. */
   doubleUntil: number;
   /** On a scooter or a snowboard. `hit` says when each enemy can be run over again. */
@@ -194,7 +220,13 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     pump: null,
     burn: null,
     next: 0,
+    upcoming: 1,
     hackedUntil: 0,
+    gadgets: gadgetUses(def),
+    gadgetsUsed: 0,
+    gadgetAt: 0,
+    climbUntil: 0,
+    past: [],
     doubleUntil: 0,
     ride: null,
     dance: null,
@@ -257,7 +289,10 @@ export const isStunned = (f: Fighter, tick: number): boolean => f.stunUntil > ti
 /** False while something else is moving or holding the fighter. */
 export const canWalk = (f: Fighter, tick: number): boolean => f.alive && !f.motion && !isStunned(f, tick);
 
-/** The super does not work right now. */
+/** On top of the walls instead of between them. */
+export const isClimbing = (f: Fighter, tick: number): boolean => f.climbUntil > tick;
+
+/** The super and the gadget do not work right now. */
 export const isHacked = (f: Fighter, tick: number): boolean => f.hackedUntil > tick;
 
 /** Nobody can hit a fighter who is in the air. */

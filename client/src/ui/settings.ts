@@ -17,14 +17,16 @@ const HELP: [string, Text][] = touch
       ['Left thumb', 'Walk'],
       ['Red stick', 'Tap to attack, or pull to aim and let go'],
       ['Yellow stick', 'Your super, when it is charged'],
+      ['Green button', 'Your gadget, 3 times in a match'],
     ]
   : [
       ['W A S D', 'Walk (arrow keys work too)'],
       ['Mouse', 'Aim, and click to attack'],
       ['Space', 'Attack the closest enemy'],
       ['E', 'Your super, when it is charged'],
+      ['F', 'Your gadget, 3 times in a match'],
     ];
-const KEYS = ['W A S D', 'E'];
+const KEYS = ['W A S D', 'E', 'F'];
 
 /** iPhones only give a website the whole screen when it was opened from the Home Screen. */
 const homeScreenHint = (): HTMLElement =>

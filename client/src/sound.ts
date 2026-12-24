@@ -175,6 +175,16 @@ const RECIPES = {
   chug: { hisses: [{ from: 900, to: 200, seconds: 0.12, volume: 0.6 }, { from: 700, to: 160, seconds: 0.14, volume: 0.5, delay: 0.13 }], beeps: [{ from: 82, to: 50, wave: 'triangle', seconds: 0.24, volume: 0.5 }], vary: 0.08 },
   /** In here, out there. */
   port: { beeps: [{ from: 280, to: 1700, wave: 'sine', seconds: 0.2, volume: 0.3 }, { from: 1900, to: 520, wave: 'triangle', seconds: 0.24, volume: 0.22, delay: 0.14 }], hisses: [{ from: 700, to: 5200, filter: 'bandpass', sharp: 2, seconds: 0.3, volume: 0.3 }] },
+  /** A flash right next to you, and the rumble after it. */
+  thunder: {
+    hisses: [{ from: 8000, to: 1200, filter: 'highpass', seconds: 0.09, volume: 0.9 }, { from: 3200, to: 180, seconds: 0.35, volume: 0.8, delay: 0.03 }, { from: 420, to: 70, seconds: 0.9, volume: 0.7, delay: 0.16 }],
+    beeps: [{ from: 95, to: 30, wave: 'sawtooth', seconds: 0.5, volume: 0.3, delay: 0.04 }],
+    vary: 0.1,
+  },
+  /** A tape that runs backwards. */
+  undo: { beeps: [...melody([24, 19, 16, 12, 7, 0], 0.045, 0.06, 'square', 0.1), { from: 260, to: 1300, wave: 'sine', seconds: 0.2, volume: 0.24, delay: 0.26 }], hisses: [{ from: 600, to: 4200, filter: 'bandpass', sharp: 1.6, seconds: 0.32, volume: 0.35 }] },
+  /** A heavy ball on a wooden floor, and pins at the end of it. */
+  bowling: { hisses: [{ from: 260, to: 420, seconds: 0.7, volume: 0.75 }], beeps: [{ from: 120, to: 60, wave: 'sine', seconds: 0.1, volume: 0.8 }, { from: 62, to: 74, wave: 'triangle', seconds: 0.7, volume: 0.35, delay: 0.05 }], vary: 0.06 },
   spring: { beeps: [{ from: 130, to: 620, wave: 'triangle', seconds: 0.16, volume: 0.5 }, { from: 420, to: 980, wave: 'sine', seconds: 0.22, volume: 0.22, delay: 0.08 }], vary: 0.08 },
   pop: { beeps: [{ from: 420, to: 1000, wave: 'sine', seconds: 0.08, volume: 0.36 }], vary: 0.2 },
 } satisfies Record<string, Recipe>;
@@ -193,6 +203,8 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'hand') return 'whoosh';
       if (shape === 'snowball' || shape === 'javelin' || shape === 'stone') return 'throw';
       if (shape === 'football') return 'kick';
+      if (shape === 'bowling ball') return 'bowling';
+      if (shape === 'sausage' || shape === 'boomerang' || shape === 'card') return 'throw';
       if (shape === 'nail') return 'hammer';
       if (shape === 'cart') return 'cart';
       if (shape === 'flame') return 'blaze';
@@ -202,10 +214,18 @@ export function soundOf(ability: Ability): SoundName {
     case 'throw':
       return 'throw';
     case 'punch':
+      if (ability.style === 'confetti') return 'bang';
+      if (ability.style === 'lightning') return 'thunder';
+      if (ability.style === 'glow') return 'power';
       return ability.yell ? 'scream' : 'whoosh';
     case 'dash':
+      if (ability.teleport) return 'port';
       return ability.jump ? 'jump' : 'dash';
     case 'buff':
+      if (ability.sends === 'music') return 'strum';
+      if (ability.rewinds) return 'undo';
+      if (ability.reloads) return 'ready';
+      if (ability.drinks?.shape === 'sandwich') return 'snack';
       return 'buff';
     case 'summon':
       return ability.wall ? 'build' : 'summon';

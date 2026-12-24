@@ -44,6 +44,13 @@ export const shaglil: BrawlerDef = {
     },
     color: '#ffcf3f',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'Wall Walker',
+    description: 'Walks on top of the walls for 3 seconds, and shoots from up there.',
+    climbs: { seconds: 3 },
+    color: '#b98a5a',
+  },
   stars: [
     {
       name: 'Six-Pack',
@@ -103,5 +110,6 @@ export const shaglil: BrawlerDef = {
     title: 'גנרל אדמירל מלך הטיפוס',
     attack: { name: 'החום הגדול', description: 'סלע חום וקשה. ככל שהוא עף רחוק יותר הוא גדל, וככה גם הנזק.' },
     super: { name: 'תופס גובה', description: 'קופץ רחוק מעל כל קיר, ומשאיר מאחוריו ארבעה סלעים שמתפוצצים.' },
+    gadget: { name: 'הולך על קירות', description: 'הולך על הקירות ל־3 שניות, ויורה משם למעלה.' },
   },
 };

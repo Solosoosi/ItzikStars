@@ -6,7 +6,7 @@ import { BODY_RADIUS, DT, POWER_DAMAGE, ticks, WALL_AWAY } from '../config.ts';
 import { distance, toDeg, toRad } from '../math.ts';
 import type { Fighter, Motion, Part } from './fighter.ts';
 import { blocksShots, type Grid } from './grid.ts';
-import type { World } from './world.ts';
+import { spotAt, type World } from './world.ts';
 
 /** Seconds from the start of a jump until it lands this many tiles away. */
 export const airTime = (jump: DashAbility, away: number): number =>
@@ -60,6 +60,15 @@ export function volleyOf(grid: Grid, from: { x: number; y: number }, ability: Sh
 
 /** A jump that hunts looks this far around the chosen spot, in tiles. */
 const HUNTING = 3;
+
+/** Where a teleport ends: the free place closest to the chosen spot. Also used by the player's own screen. */
+export function teleportSpot(grid: Grid, from: { x: number; y: number }, ability: DashAbility, angle: number, away: number): { x: number; y: number } {
+  const { x, y } = spotAt(grid, from, angle, Math.min(away, ability.range));
+  return grid.nearestFit(x, y, BODY_RADIUS);
+}
+
+/** Something that helps already is not replaced by something that helps less. */
+const better = <T extends { until: number }>(now: T | null, next: T, tick: number, worth: (help: T) => number): T => (now && now.until > tick && worth(now) > worth(next) ? now : next);
 
 function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Part, angle: number, away: number): void {
   const target = world.aimedSpot(f, angle, away, ability.range);
@@ -138,6 +147,11 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
 
     case 'dash': {
       const heading = toRad(angle);
+      if (ability.teleport) {
+        world.port(f, teleportSpot(world.grid, f, ability, angle, away));
+        if (ability.radius) world.explode(f, slot, f.x, f.y, ability.radius, ability.damage, ability.effects, ability.breaksWalls);
+        return;
+      }
       if (ability.jump) {
         const aimed = world.aimedSpot(f, angle, away, ability.range);
         const prey = ability.hunts ? world.closestSeen(f, aimed.x, aimed.y, HUNTING) : null;
@@ -177,6 +191,9 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
         // Using it is no attack: they are gone right away.
         f.revealedUntil = 0;
       }
+      if (ability.reloads) f.ammo = f.magazine;
+      if (ability.climbs) f.climbUntil = tick + ticks(ability.climbs.seconds);
+      if (ability.rewinds) world.rewind(f);
       const { hack } = ability;
       if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds, hack.stun));
       for (const mate of world.fighters) {
@@ -184,13 +201,14 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
         if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;
         if (ability.heal) world.heal(mate, ability.heal * (1 + f.power * POWER_DAMAGE), f);
         if (ability.shield) {
-          mate.guard = { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) };
+          mate.guard = better(mate.guard, { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) }, tick, (g) => g.share);
         }
         if (ability.pump) {
-          mate.pump = { damage: ability.pump.damage / 100, rate: ability.pump.rate / 100, until: tick + ticks(ability.pump.seconds) };
+          const { damage, rate, seconds, grows } = ability.pump;
+          mate.pump = better(mate.pump, { damage: (damage / 100) * (grows ? Math.max(1, f.gadgetsUsed) : 1), rate: rate / 100, until: tick + ticks(seconds) }, tick, (p) => p.damage + p.rate);
         }
         if (ability.speed) {
-          mate.haste = { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) };
+          mate.haste = better(mate.haste, { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) }, tick, (h) => h.share);
         }
       }
       return;
@@ -198,7 +216,8 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
 
     case 'summon': {
       const target = world.aimedSpot(f, angle, ability.wall ? Math.max(away, WALL_AWAY) : away, ability.range);
-      world.addHelper(f, ability, target.x, target.y);
+      world.addHelper(f, slot, ability, target.x, target.y);
+      if (ability.ducks) f.immuneUntil = world.tick + ticks(ability.ducks);
       return;
     }
   }

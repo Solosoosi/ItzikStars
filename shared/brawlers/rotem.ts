@@ -34,6 +34,13 @@ export const rotem: BrawlerDef = {
     hack: { typing: 1, seconds: 7.5, stun: { radius: 3.5, seconds: 1 }, look: { shape: 'laptop', color: '#9aa6b8' } },
     color: '#4dff9a',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'Ctrl + Z',
+    description: 'Takes back the last 2.5 seconds: the same place, and the same health.',
+    rewinds: { seconds: 2.5 },
+    color: '#4dff9a',
+  },
   stars: [
     {
       name: 'Extra Hot',
@@ -102,5 +109,6 @@ export const rotem: BrawlerDef = {
     title: "מלך הג'ינג'ים",
     attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים. מי שמפספס נתקע באדמה ושורף את מי שדורך עליו.' },
     super: { name: 'פריצה למערכת', description: 'מתכנת, ואז מי שקרוב קופא לשנייה, ואף יריב לא יכול להשתמש באולטי 7.5 שניות.' },
+    gadget: { name: 'Ctrl + Z', description: 'מבטל את 2.5 השניות האחרונות: חוזר לאותו מקום ולאותם חיים.' },
   },
 };

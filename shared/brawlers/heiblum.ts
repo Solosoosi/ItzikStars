@@ -30,6 +30,16 @@ export const heiblum: BrawlerDef = {
     charge: 6300,
     color: '#cfe8d5',
   },
+  gadget: {
+    kind: 'throw',
+    name: 'Head Over Walls',
+    description: 'Takes off his own head and throws it. This one never misses.',
+    damage: 1300,
+    range: 6.5,
+    radius: 1.5,
+    effects: { slow: { percent: 40, seconds: 1.5 } },
+    look: { shape: 'head', color: '#74593a' },
+  },
   stars: [
     {
       name: 'Noise Cancelling',
@@ -102,5 +112,6 @@ export const heiblum: BrawlerDef = {
     title: 'הראש לא מחובר לגוף',
     attack: { name: 'אוזניות', description: 'זורק עליכם אוזניות. זה כואב, אבל 4 מתוך 10 פשוט מפספסות.' },
     super: { name: 'כלום', description: 'לא עושה כלום. באמת, שום דבר.', shout: 'אה... מה רציתי לעשות?' },
+    gadget: { name: 'איפה הראש שלי?', description: 'מוריד את הראש וזורק אותו מעל קירות. הפעם הוא לא מפספס.' },
   },
 };

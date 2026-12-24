@@ -36,6 +36,19 @@ export const avner: BrawlerDef = {
     speed: { percent: 30, seconds: 6 },
     color: '#ff5a4d',
   },
+  gadget: {
+    kind: 'summon',
+    name: 'Sensei',
+    description: 'Builds a little wall and ducks behind it. For a second nobody can hurt him.',
+    range: 2,
+    hp: 1500,
+    seconds: 5,
+    count: 3,
+    wall: true,
+    ducks: 1,
+    cooldown: 0.5,
+    color: '#ffd23f',
+  },
   stars: [
     {
       name: 'Short Fuse',
@@ -109,5 +122,6 @@ export const avner: BrawlerDef = {
     title: 'נמוך ורגזן',
     attack: { name: 'שבשבת', description: 'עוצם עיניים ומרביץ לכל הכיוונים. טכניקה נוראית, אבל הרבה ממנה.' },
     super: { name: 'זועם', description: 'נהיה אדום מעצבים. מרביץ חזק יותר, מהר יותר ורץ מהר יותר ל-6 שניות.', shout: 'מי אמר נמוך?!' },
+    gadget: { name: 'סנסיי', description: 'בונה חומה קטנה ומתכופף מאחוריה. לשנייה אחת אי אפשר לפגוע בו.' },
   },
 };

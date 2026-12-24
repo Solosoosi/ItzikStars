@@ -45,9 +45,19 @@ export const mapName = (map: GameMap): string => (hebrew() && map.hebrew) || map
 export const brawlerName = (def: BrawlerDef): string => (hebrew() && def.hebrew?.name) || def.name;
 export const brawlerTitle = (def: BrawlerDef): string => (hebrew() && def.hebrew?.title) || def.title;
 
-/** Name and description of an attack or a super. */
+/** The Hebrew words of an attack, a super or a gadget. A second attack without its own words uses those of the first one. */
+function hebrewWords(def: BrawlerDef, ability: Ability): { name: string; description: string; shout?: string } | undefined {
+  const words = def.hebrew;
+  if (ability === def.super) return words?.super;
+  if (ability === def.gadget) return words?.gadget;
+  if (ability === def.secondAttack && words?.secondAttack) return words.secondAttack;
+  const other = def.otherSupers?.indexOf(ability) ?? -1;
+  return other >= 0 ? words?.otherSupers?.[other] : words?.attack;
+}
+
+/** Name and description of an attack, a super or a gadget. */
 export function abilityWords(def: BrawlerDef, ability: Ability): { name: string; description: string } {
-  const own = hebrew() ? def.hebrew?.[ability === def.super ? 'super' : 'attack'] : undefined;
+  const own = hebrew() ? hebrewWords(def, ability) : undefined;
   return { name: own?.name ?? ability.name, description: own?.description ?? ability.description };
 }
 
@@ -57,7 +67,7 @@ export const upgradeWords = (upgrade: { name: string; description: string; hebre
 
 /** What somebody yells while using an ability, if anything. */
 export const shoutOf = (def: BrawlerDef, ability: Ability): string | undefined =>
-  (hebrew() && def.hebrew?.[ability === def.super ? 'super' : 'attack']?.shout) || ability.shout;
+  (hebrew() && hebrewWords(def, ability)?.shout) || ability.shout;
 
 /** The name of a player. Computer players have a Hebrew name too. */
 export const playerName = (player: { name: string; bot?: boolean }): string =>

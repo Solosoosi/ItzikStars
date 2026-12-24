@@ -31,6 +31,14 @@ export const iftach: BrawlerDef = {
     ride: { damage: 1100, effects: { knockback: 1.9, stun: 0.3 }, as: 'cargo ship' },
     color: '#8fe3d8',
   },
+  gadget: {
+    kind: 'buff',
+    name: 'Prove It!',
+    description: 'For 3 seconds hardly anything hurts him.',
+    shout: 'Prove it!',
+    shield: { percent: 70, seconds: 3 },
+    color: '#ffc93c',
+  },
   stars: [
     {
       name: 'Full Steam Ahead',
@@ -90,5 +98,6 @@ export const iftach: BrawlerDef = {
     title: 'העגלה',
     attack: { name: 'עגלה עפה', description: 'זורק את כל עגלת הקניות. כשהיא מתרסקת, האוכל עף לצדדים.' },
     super: { name: 'ספינת משא', description: 'הופך לספינת משא ענקית. מי שעומד בדרך חוטף נזק ועף הצידה.' },
+    gadget: { name: 'תוכיח!', description: 'ל־3 שניות כמעט שום דבר לא מזיק לו.', shout: 'תוכיח!' },
   },
 };

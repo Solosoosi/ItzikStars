@@ -31,6 +31,19 @@ export const nine: BrawlerDef = {
     speed: { percent: 50, seconds: 10 },
     color: '#ff8f7a',
   },
+  gadget: {
+    kind: 'punch',
+    name: 'Spinning Top',
+    description: 'Arms out, and around and around. It hurts to stand close.',
+    damage: 260,
+    hits: 6,
+    hitDelay: 0.2,
+    range: 2,
+    angle: 360,
+    style: 'spin',
+    cooldown: 1.2,
+    color: '#dfe6f2',
+  },
   stars: [
     {
       name: 'One More Set',
@@ -100,5 +113,6 @@ export const nine: BrawlerDef = {
     title: 'הבאדיביילדר',
     attack: { name: 'משלוח כבד', description: 'זורק משקולת כבדה, והיא חוזרת לו ישר ליד. יש לו שתיים כאלה.' },
     super: { name: 'יום רגליים', description: 'רץ הרבה יותר מהר ל-10 שניות. הרגליים האלה לא פספסו אף אימון.' },
+    gadget: { name: 'סביבון', description: 'פותח ידיים ומסתובב ומסתובב. לא כדאי לעמוד קרוב.' },
   },
 };

@@ -36,6 +36,17 @@ export const tima: BrawlerDef = {
     effects: { knockback: 1.6 },
     color: '#ffcf3f',
   },
+  gadget: {
+    kind: 'punch',
+    name: 'Cricket Bat',
+    description: 'One big swing, and they fly far away.',
+    damage: 600,
+    range: 2.6,
+    angle: 140,
+    holds: { shape: 'cricket bat', color: '#e0b878' },
+    effects: { knockback: 3.5 },
+    color: '#ffe3a8',
+  },
   stars: [
     {
       name: 'Tank Armor',
@@ -108,5 +119,6 @@ export const tima: BrawlerDef = {
     title: 'הטנק',
     attack: { name: 'אגרוף טנק', description: 'אגרוף אחד כבד כמו טנק. עפים ממנו אחורה, והוא מקבל קצת חיים.' },
     super: { name: 'חיבוק דוב', description: 'רץ דרך קירות עם ידיים פתוחות, תופס מישהו ומחבק ממש חזק.', shout: 'בואו לחיבוק!' },
+    gadget: { name: 'מחבט קריקט', description: 'חבטה אחת גדולה, והם עפים רחוק.' },
   },
 };

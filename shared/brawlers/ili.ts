@@ -37,6 +37,16 @@ export const ili: BrawlerDef = {
     radius: 1.6,
     color: '#ffb14a',
   },
+  gadget: {
+    kind: 'dash',
+    name: 'Teleport',
+    description: 'Gone, and there again. Right through walls.',
+    damage: 0,
+    range: 4.5,
+    speed: 20,
+    teleport: true,
+    color: '#c77dff',
+  },
   stars: [
     {
       name: 'Sandwich Break',
@@ -104,5 +114,6 @@ export const ili: BrawlerDef = {
     title: 'תמיד עם כריך ביד',
     attack: { name: 'כיף ענק', description: 'יד ענקית. היריב הראשון חוטף נזק, וחברים בדרך מקבלים חיים.' },
     super: { name: 'קופץ קופץ קופץ', description: 'ארבע קפיצות ברצף מיריב ליריב. מכוונים עם הכפתור של ההליכה.' },
+    gadget: { name: 'טלפורט', description: 'נעלם פה ומופיע שם. גם דרך קירות.' },
   },
 };

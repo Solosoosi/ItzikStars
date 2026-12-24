@@ -30,6 +30,21 @@ export const yuval: BrawlerDef = {
     heals: { radius: 3, amount: 270 },
     color: '#7cc3e0',
   },
+  gadget: {
+    kind: 'shoot',
+    name: 'For Democracy',
+    description: 'Three shots from a pistol, and a very loud shout.',
+    shout: 'This is for democracy!',
+    cooldown: 0.9,
+    damage: 950,
+    bursts: 3,
+    burstDelay: 0.26,
+    range: 7.5,
+    speed: 16,
+    size: 0.24,
+    holds: { shape: 'pistol', color: '#4b5263' },
+    look: { shape: 'bullet', color: '#ffd23f' },
+  },
   stars: [
     {
       name: 'Totally Chill',
@@ -87,5 +102,6 @@ export const yuval: BrawlerDef = {
     title: "הצ'יל גאי",
     attack: { name: 'בירה שחורה', description: 'זורק בקבוק מלא קצף (בלי אלכוהול). מי שנרטב נהיה איטי לרגע.' },
     super: { name: "פינת צ'יל", description: 'צידנית מתחת לשמשייה. הקבוצה מתרפאת לידה, עד שמישהו שובר אותה.' },
+    gadget: { name: 'בשביל הדמוקרטיה', description: 'שלוש יריות מאקדח, וצעקה ממש חזקה.', shout: 'זה בשביל הדמוקרטיה!' },
   },
 };

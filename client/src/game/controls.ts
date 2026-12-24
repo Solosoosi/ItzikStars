@@ -3,7 +3,8 @@
 //   Phone      left thumb walks, right thumb drags to aim and lets go to attack.
 //              A quick tap aims by itself. Dragging back to the middle cancels.
 //   Computer   WASD or arrows walk, the mouse aims, left click attacks,
-//              right click or E is the super, Space attacks the closest enemy.
+//              right click or E is the super, F is the gadget, Space attacks
+//              the closest enemy.
 
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
@@ -39,6 +40,7 @@ interface Options {
   toGround(x: number, y: number): { x: number; y: number };
   me(): { x: number; y: number };
   superReady(): boolean;
+  gadgetReady(): boolean;
   /** Seconds between two attacks when holding the button keeps them coming, or 0. */
   stream(): number;
   onAttack(request: Request): void;
@@ -121,10 +123,14 @@ export class Controls {
   private readonly options: Options;
   private readonly walk = new Stick('walk');
   private readonly attack = new Stick('attack', icon('target'));
-  private readonly special = new Stick('super', icon('bolt'));
+  private readonly badge = el('span', { class: 'which' });
+  private readonly special = new Stick('super', icon('bolt'), this.badge);
+  private readonly uses = el('b');
+  private readonly gadget = new Stick('gadget', icon('gadget'));
   private readonly keys = new Set<string>();
   private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
-  private superKey = false;
+  /** The super or the gadget, while its key or mouse button is down. */
+  private aiming: 1 | 4 | null = null;
   /** For attacks that keep coming: when the button was pressed, when the next one goes, and how many a tap still gives. */
   private heldSince = 0;
   private nextOne = 0;
@@ -135,7 +141,8 @@ export class Controls {
   constructor(options: Options) {
     this.options = options;
     this.attack.node.append(el('div', { class: 'ring' }));
-    this.node.append(this.walk.node, this.attack.node, this.special.node);
+    this.gadget.node.append(this.uses);
+    this.node.append(this.walk.node, this.attack.node, this.special.node, this.gadget.node);
     this.node.classList.toggle('touch', this.touch);
 
     const { node } = this;
@@ -168,12 +175,12 @@ export class Controls {
 
   /** What is being aimed at right now, for the picture on the ground. */
   get aim(): (Aim & { sure: boolean }) | null {
-    for (const [slot, stick] of [[1, this.special], [0, this.attack]] as const) {
+    for (const [slot, stick] of [[4, this.gadget], [1, this.special], [0, this.attack]] as const) {
       const aim = this.stickAim(slot, stick);
       if (aim) return { ...aim, sure: true };
     }
     if (this.touch || !this.mouse.known) return null;
-    if (this.superKey && this.options.superReady()) return { ...this.mouseAim(1), sure: true };
+    if (this.aiming && this.ready(this.aiming)) return { ...this.mouseAim(this.aiming), sure: true };
     return { ...this.mouseAim(0), sure: this.mouse.down };
   }
 
@@ -197,12 +204,31 @@ export class Controls {
     node.classList.toggle('empty', ammo < 1);
   }
 
-  /** Something left your hands, or the super just got ready: the button shows that it heard you. */
-  answer(slot: Slot): void {
-    (slot === 1 ? this.special : this.attack).ripple();
+  /** For those who never know which super comes next: shows it on the button. */
+  setBadge(badge = ''): void {
+    if (this.badge.textContent !== badge) this.badge.textContent = badge;
+    this.special.node.classList.toggle('varies', badge !== '');
   }
 
-  /** Locks the super. */
+  /** Shows how often the gadget still works. `wait` runs from 1 to 0 until it does. */
+  setGadget(uses: number, wait: number): void {
+    const { node } = this.gadget;
+    const percent = Math.round((1 - wait) * 50) * 2;
+    const state = `${uses} ${percent}`;
+    if (node.dataset.state === state) return;
+    node.dataset.state = state;
+    this.uses.textContent = String(uses);
+    node.style.setProperty('--wait', `${percent}%`);
+    node.classList.toggle('ready', uses > 0 && wait <= 0);
+    node.classList.toggle('empty', uses < 1);
+  }
+
+  /** Something left your hands, or the super just got ready: the button shows that it heard you. */
+  answer(slot: Slot): void {
+    (slot === 1 ? this.special : slot === 4 ? this.gadget : this.attack).ripple();
+  }
+
+  /** Locks the super and the gadget. */
   setHacked(on: boolean): void {
     this.node.classList.toggle('hacked', on);
   }
@@ -232,15 +258,16 @@ export class Controls {
 
   /** Forgets an attack that is being aimed. Walking goes on. */
   dropAim(): void {
-    this.superKey = false;
-    for (const stick of [this.attack, this.special]) if (stick.pointer >= 0) stick.release();
+    this.aiming = null;
+    for (const stick of [this.attack, this.special, this.gadget]) if (stick.pointer >= 0) stick.release();
   }
 
   letGo(): void {
     this.keys.clear();
-    this.mouse.down = this.superKey = false;
+    this.mouse.down = false;
+    this.aiming = null;
     this.more = 0;
-    for (const stick of [this.walk, this.attack, this.special]) if (stick.pointer >= 0) stick.release();
+    for (const stick of [this.walk, this.attack, this.special, this.gadget]) if (stick.pointer >= 0) stick.release();
   }
 
   dispose(): void {
@@ -253,6 +280,10 @@ export class Controls {
   /** From a direction on the screen to a direction in the arena. */
   private heading(x: number, y: number): number {
     return wrapDeg(toDeg(Math.atan2(y * this.options.side, x * this.options.side)));
+  }
+
+  private ready(slot: 1 | 4): boolean {
+    return slot === 1 ? this.options.superReady() : this.options.gadgetReady();
   }
 
   private stickAim(slot: Slot, stick: Stick): Aim | null {
@@ -276,7 +307,7 @@ export class Controls {
         this.mouse.down = true;
         this.mouse.next = 0;
       }
-      if (e.button === 2) this.superKey = true;
+      if (e.button === 2) this.aiming = 1;
       return;
     }
     if (!this.touch) {
@@ -284,9 +315,13 @@ export class Controls {
       this.node.classList.add('touch');
     }
     this.node.setPointerCapture(e.pointerId);
-    const special = this.special.home;
-    if (this.special.pointer < 0 && Math.hypot(e.clientX - special.x, e.clientY - special.y) < this.special.node.offsetWidth / 2 + 9) {
-      if (this.options.superReady()) this.special.grab(e, false);
+    // The one whose middle is closest, because the two are next to each other.
+    const near = ([[1, this.special], [4, this.gadget]] as const)
+      .map(([slot, stick]) => ({ slot, stick, off: Math.hypot(e.clientX - stick.home.x, e.clientY - stick.home.y) - stick.node.offsetWidth / 2 }))
+      .filter(({ stick, off }) => stick.pointer < 0 && off < 9)
+      .sort((a, b) => a.off - b.off)[0];
+    if (near) {
+      if (this.ready(near.slot)) near.stick.grab(e, false);
       return;
     }
     if (e.clientX < innerWidth * 0.45) {
@@ -305,16 +340,16 @@ export class Controls {
       this.mouse.known = true;
       return;
     }
-    for (const stick of [this.walk, this.attack, this.special]) if (stick.pointer === e.pointerId) stick.pull(e);
+    for (const stick of [this.walk, this.attack, this.special, this.gadget]) if (stick.pointer === e.pointerId) stick.pull(e);
   }
 
   private up(e: PointerEvent, cancelled = false): void {
     if (e.pointerType === 'mouse') {
       if (e.button === 0) this.mouse.down = false;
-      if (e.button === 2) this.releaseSuper();
+      if (e.button === 2) this.releaseKey(1);
       return;
     }
-    for (const [slot, stick] of [[0, this.attack], [1, this.special]] as const) {
+    for (const [slot, stick] of [[0, this.attack], [1, this.special], [4, this.gadget]] as const) {
       if (stick.pointer !== e.pointerId) continue;
       const aim = this.stickAim(slot, stick);
       // Pulled out and brought back to the middle means "never mind".
@@ -326,19 +361,22 @@ export class Controls {
     if (this.walk.pointer === e.pointerId) this.walk.release();
   }
 
-  private releaseSuper(): void {
-    if (!this.superKey) return;
-    this.superKey = false;
-    if (this.options.superReady()) this.options.onAttack({ slot: 1, aim: this.mouse.known ? this.mouseAim(1) : null });
+  private releaseKey(slot: 1 | 4): void {
+    if (this.aiming !== slot) return;
+    this.aiming = null;
+    if (this.ready(slot)) this.options.onAttack({ slot, aim: this.mouse.known ? this.mouseAim(slot) : null });
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
     if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^(Key[WASDEQ]|Arrow.*|Space)$/.test(e.code)) e.preventDefault();
+    if (/^(Key[WASDEQF]|Arrow.*|Space)$/.test(e.code)) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'KeyE' || e.code === 'KeyQ') {
-      if (down) this.superKey = true;
-      else this.releaseSuper();
+      if (down) this.aiming = 1;
+      else this.releaseKey(1);
+    } else if (e.code === 'KeyF') {
+      if (down) this.aiming = 4;
+      else this.releaseKey(4);
     } else if (e.code === 'Space') {
       if (down) this.keys.add(e.code);
       else this.keys.delete(e.code);

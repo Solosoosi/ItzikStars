@@ -38,6 +38,13 @@ export const regevinho: BrawlerDef = {
     effects: { knockback: 1.4, burn: { damage: 660, seconds: 2, poison: true } },
     look: { shape: 'friend', friend: 'halias', color: '#9fcf4a' },
   },
+  gadget: {
+    kind: 'buff',
+    name: 'The Loader',
+    description: 'Loads himself up: all attacks are back at once.',
+    reloads: true,
+    color: '#ffb02e',
+  },
   stars: [
     {
       name: 'Express Delivery',
@@ -94,5 +101,6 @@ export const regevinho: BrawlerDef = {
     title: 'המעמיס',
     attack: { name: 'משגר אבנרים', description: 'יורה שני אבנרים קטנים. אחרי שהם פוגעים הם קופצים על היריב הבא. הם לא מרוצים.' },
     super: { name: 'תותח חליאס', description: 'יורה את חליאס בעצמו. הוא עובר דרך כולם ושובר קירות, והריח ממשיך לכאוב.' },
+    gadget: { name: 'המעמיס', description: 'מעמיס את עצמו: כל היריות חוזרות בבת אחת.' },
   },
 };

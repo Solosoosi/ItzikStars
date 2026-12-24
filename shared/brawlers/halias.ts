@@ -49,6 +49,15 @@ export const halias: BrawlerDef = {
     speed: { percent: 30, seconds: 6 },
     color: '#9fcf4a',
   },
+  gadget: {
+    kind: 'buff',
+    name: "Heiblum's Sandwich",
+    description: 'Eats it all by himself, and gets a lot of health back.',
+    heal: 1900,
+    cooldown: 0.7,
+    drinks: { shape: 'sandwich', color: '#e7b35c' },
+    color: '#ffd08a',
+  },
   stars: [
     {
       name: 'Third Nostril',
@@ -107,5 +116,6 @@ export const halias: BrawlerDef = {
     title: 'מאסטר הפלוצים ומלך הכיף',
     attack: { name: 'נזלת ופלוצים', description: 'פעם נזלת דביקה משני הנחיריים, ופעם פלוץ מסריח שעובר דרך כולם. וחוזר חלילה.' },
     super: { name: 'שקט ובלתי נראה', description: 'נעלם בתוך ענן ל־6 שניות ורץ מהר יותר. רואים אותו רק כשהוא תוקף, נפגע או ממש קרוב.' },
+    gadget: { name: 'הכריך של הייבלום', description: 'אוכל את כולו לבד, ומקבל הרבה חיים בחזרה.' },
   },
 };

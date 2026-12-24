@@ -43,6 +43,18 @@ export const asif: BrawlerDef = {
     dance: { seconds: 4.5, every: 0.5, damage: 510, radius: 2.5, effects: { knockback: 0.25 } },
     color: '#ffd84a',
   },
+  gadget: {
+    kind: 'shoot',
+    name: 'Boomerang',
+    description: 'Goes through everybody, and hits them again on the way back.',
+    damage: 850,
+    range: 7,
+    speed: 11,
+    size: 0.32,
+    pierce: true,
+    returns: true,
+    look: { shape: 'boomerang', color: '#ff8a2b' },
+  },
   stars: [
     {
       name: 'Bottomless Pouch',
@@ -103,5 +115,6 @@ export const asif: BrawlerDef = {
     title: 'האיכותי',
     attack: { name: "מה יש בפאוץ'?", description: "זורק מהר כל מה שיש בפאוץ'. נכנסים בו שישה דברים, ואף אחד לא יודע מה." },
     super: { name: 'נודר נדר', description: 'נודר נדר ומתחיל לרקוד. כל מי שקרוב חוטף בכל ביט.', shout: 'נודר נדר!' },
+    gadget: { name: 'בומרנג', description: 'עף דרך כולם, ופוגע שוב בדרך חזרה.' },
   },
 };

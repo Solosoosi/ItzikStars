@@ -32,6 +32,17 @@ export const amon: BrawlerDef = {
     drinks: { shape: 'water', color: '#c4e9ff' },
     color: '#c4a5ff',
   },
+  gadget: {
+    kind: 'punch',
+    name: 'Aura',
+    description: 'So much aura that everybody close by walks in slow motion.',
+    damage: 300,
+    range: 4,
+    angle: 360,
+    style: 'glow',
+    effects: { slow: { percent: 50, seconds: 2.5 } },
+    color: '#ffd84a',
+  },
   stars: [
     {
       name: 'Aura Farming',
@@ -91,5 +102,6 @@ export const amon: BrawlerDef = {
     title: 'האאורה פארמר',
     attack: { name: 'שמחת חיים', description: 'זורק עליך שמש מחייכת. חלק מהשמחה חוזר אליו בתור חיים.' },
     super: { name: 'מים סודיים', description: 'שותה בקבוק מים שלם. 7 שניות של יותר נזק, מהירות וקצב ירי.' },
+    gadget: { name: 'אאורה', description: 'כל כך הרבה אאורה, שכל מי שקרוב הולך בהילוך איטי.' },
   },
 };

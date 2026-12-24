@@ -20,10 +20,12 @@ export const Tile = {
   Ice: 7,
 } as const;
 
-type BlockTest = (tile: number) => boolean;
+export type BlockTest = (tile: number) => boolean;
 
 export const blocksWalking: BlockTest = (t) => t !== Tile.Floor && t !== Tile.Bush && t !== Tile.Ice;
 export const blocksShots: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Solid;
+/** For somebody who walks on top of the walls. */
+export const blocksClimbing: BlockTest = (t) => t === Tile.Solid || t === Tile.Water || t === Tile.Box;
 export const isBreakable: BlockTest = (t) => t === Tile.Wall || t === Tile.Crate || t === Tile.Bush;
 
 /** Tiles of wall that a shot cuts through at a corner. */
@@ -164,7 +166,7 @@ export class Grid {
 /** Longest move checked at once. Smaller than a body, so nothing jumps through a wall. */
 const STEP = 0.2;
 
-/** Moves a circle and slides it along whatever is in the way. */
+/** Moves a circle and slides it along whatever `blocks` it. */
 export function slide(
   grid: Grid,
   x: number,
@@ -172,6 +174,7 @@ export function slide(
   dx: number,
   dy: number,
   radius: number,
+  blocks: BlockTest = blocksWalking,
 ): { x: number; y: number } {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / STEP));
   for (let i = 0; i < steps; i++) {
@@ -185,7 +188,7 @@ export function slide(
       let pushY = 0;
       for (let row = Math.floor(y - radius); row <= Math.floor(y + radius); row++) {
         for (let column = Math.floor(x - radius); column <= Math.floor(x + radius); column++) {
-          if (!blocksWalking(grid.tile(column, row))) continue;
+          if (!blocks(grid.tile(column, row))) continue;
           const nearX = Math.max(column, Math.min(x, column + 1));
           const nearY = Math.max(row, Math.min(y, row + 1));
           const gapX = x - nearX;

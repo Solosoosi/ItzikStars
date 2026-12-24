@@ -6,7 +6,7 @@ import type { Kit } from './kit.ts';
 import type { Drawing } from './maps/drawn.ts';
 import type { BotLevel } from './sim/bots.ts';
 import type { GameEvent, PickupKind, Source } from './sim/events.ts';
-import type { Slot } from './sim/fighter.ts';
+import type { Part, Slot, SuperPart } from './sim/fighter.ts';
 
 // ------------------------------------------------------------ player → server
 
@@ -130,7 +130,7 @@ export const Flag = {
   Pumped: 2048,
   /** Has somebody in their arms. */
   Hugging: 4096,
-  /** Cannot use a super right now. */
+  /** Cannot use a super or a gadget right now. */
   Hacked: 8192,
   /** The next attack is the second one. */
   Second: 16384,
@@ -141,18 +141,21 @@ export const Flag = {
   Smoked: 131072,
   /** Nobody on the other team sees them, thanks to a super. */
   Unseen: 262144,
+  /** Walks on top of the walls. */
+  Climbing: 524288,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups, blue shield] */
 export type WireFighter = [number, number, number, number, number, number, number, number, number, number];
-/** [id, kind (0 box, 1 helper, 2 house, 3 safe, 4 a block of a wall), team, x × 100, y × 100, health, full health, facing, owner] */
-export type WireStructure = [number, 0 | 1 | 2 | 3 | 4, number, number, number, number, number, number, number];
+/** [id, kind (0 box, 1 helper, 2 house, 3 safe, 4 a block of a wall), team, x × 100, y × 100, health, full health, facing, owner, which ability of the owner] */
+export type WireStructure = [number, 0 | 1 | 2 | 3 | 4, number, number, number, number, number, number, number, Part];
 /** [id, kind, x × 100, y × 100, from x × 100, from y × 100] */
 export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */
 export type WirePool = [number, number, Source, number, number, number];
-/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, steps without super, and on ice the speed × 1000 to the right and down] */
-export type WireSelf = [number, number, number, 0 | 1, number, number, number, number];
+/** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, steps without super and gadget, on ice the speed × 1000 to the right and down,
+ * gadgets left, steps until the gadget works again, steps left on top of the walls, the super that comes next] */
+export type WireSelf = [number, number, number, 0 | 1, number, number, number, number, number, number, number, SuperPart];
 
 export interface Snapshot {
   t: 's';

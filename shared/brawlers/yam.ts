@@ -40,6 +40,18 @@ export const yam: BrawlerDef = {
     ride: { as: 'snowboard' },
     color: '#9fdcff',
   },
+  gadget: {
+    kind: 'dash',
+    name: 'Psycho Jump',
+    description: 'A crazy jump that lands in a pile of snow. Everybody there gets cold.',
+    damage: 700,
+    range: 4.5,
+    speed: 9,
+    jump: true,
+    radius: 2,
+    effects: { slow: { percent: 45, seconds: 2 } },
+    color: '#dff1ff',
+  },
   stars: [
     {
       name: 'Black Ice',
@@ -110,5 +122,6 @@ export const yam: BrawlerDef = {
     title: 'חורף כל השנה',
     attack: { name: 'כדור שלג', description: 'כדור שלג אחד גדול. איפה שהוא פוגע הוא מתפוצץ לעיגול של כדורים קטנים וקרים.' },
     super: { name: 'סנובורד', description: 'עולה על סנובורד: הרבה יותר מהיר, וזורק פי 2 כדורי שלג.' },
+    gadget: { name: 'קפיצת פסיכו', description: 'קפיצה מטורפת לתוך ערימת שלג. מי ששם קופא ונהיה איטי.' },
   },
 };

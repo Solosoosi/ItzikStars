@@ -34,6 +34,19 @@ export const shabota: BrawlerDef = {
     ride: { damage: 1100, effects: { knockback: 0.9, slow: { percent: 25, seconds: 1 } }, as: 'dribble' },
     color: '#8dffc4',
   },
+  gadget: {
+    kind: 'shoot',
+    name: 'Strike!',
+    description: 'Rolls a bowling ball that knocks everybody over like pins.',
+    shout: 'Hayda Shabota!',
+    damage: 1000,
+    range: 8,
+    speed: 9,
+    size: 0.38,
+    pierce: true,
+    effects: { knockback: 1.8 },
+    look: { shape: 'bowling ball', color: '#5b3fd6' },
+  },
   stars: [
     {
       name: 'Off the Post',
@@ -85,9 +98,10 @@ export const shabota: BrawlerDef = {
     },
   ],
   hebrew: {
-    name: 'שבוטה',
+    name: 'שבותה',
     title: 'הכדור דבוק לרגל',
     attack: { name: 'בעיטה חופשית', description: 'בועט כדורגל שקופץ מהקירות.', shout: 'פנאן!' },
     super: { name: 'דריבל', description: 'רץ 5 שניות עם הכדור ברגל, וכל מי שנוגעים בו חוטף נזק.', shout: 'פנאן!' },
+    gadget: { name: 'סטרייק!', description: 'מגלגל כדור באולינג שמעיף את כולם כמו פינים.', shout: 'היידה שבותה!' },
   },
 };

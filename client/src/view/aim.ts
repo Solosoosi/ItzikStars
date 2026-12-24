@@ -93,8 +93,9 @@ export class AimView {
           this.fan(x, y, heading, toRad(Math.min(360, ability.angle)), ability.range, false, near, far);
           break;
         case 'dash':
-          if (ability.jump) {
-            this.target(x, y, heading, distance, ability.range, ability.radius ?? 1.5, color, strength);
+          if (ability.teleport) this.target(x, y, heading, distance, ability.range, ability.radius || 0.6, color, strength, false);
+          else if (ability.jump) {
+            this.target(x, y, heading, distance, ability.range, ability.radius || (ability.damage ? 1.5 : 0.6), color, strength);
             const { drops } = ability;
             if (drops) this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: FLOOR, size: drops.scatter + drops.radius, color, alpha: strength });
           } else {
@@ -170,11 +171,14 @@ export class AimView {
       if (length > 0.05) this.lane(start.x, start.y, Math.atan2(b.y - start.y, b.x - start.x), length, half(start.at), alpha(start.at), alpha(at), half(at));
       start = { x: b.x, y: b.y, at };
     };
+    // From the top of a wall it flies over that wall.
+    let high = blocksShots(this.grid.tileAt(x, y));
     for (let at = 0.1; at <= range; at += 0.1) {
       const [fromX, fromY] = [b.x, b.y];
       b.x += b.dx * 0.1;
       b.y += b.dy * 0.1;
-      if (!this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(bullet.breaksWalls && isBreakable(t)))) continue;
+      high &&= blocksShots(this.grid.tileAt(b.x, b.y));
+      if (high || !this.grid.stopsShot(b.x, b.y, b.dx, b.dy, (t) => blocksShots(t) && !(bullet.breaksWalls && isBreakable(t)))) continue;
       if (bounces-- <= 0) {
         [b.x, b.y] = [fromX, fromY];
         break;
@@ -223,12 +227,13 @@ export class AimView {
     }
   }
 
-  private target(x: number, y: number, heading: number, distance: number, range: number, radius: number, color: string, strength: number): void {
+  private target(x: number, y: number, heading: number, distance: number, range: number, radius: number, color: string, strength: number, flies = true): void {
     const reach = Math.min(distance, range);
     const tx = x + Math.cos(heading) * reach;
     const ty = y + Math.sin(heading) * reach;
     this.particles.draw({ shape: Shape.Ring, flat: true, param: 0.012, x, y, z: FLOOR, size: range, color, alpha: 0.4 * strength });
     this.particles.draw({ shape: Shape.Area, flat: true, param: 0.07, x: tx, y: ty, z: FLOOR, size: radius, color, alpha: strength });
+    if (!flies) return;
     // Dots along the way show that it flies over walls.
     const dots = Math.floor(reach / 0.7);
     for (let i = 1; i < dots; i++) {

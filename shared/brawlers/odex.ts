@@ -36,6 +36,17 @@ export const odex: BrawlerDef = {
     effects: { knockback: 0.8, stun: 0.5 },
     color: '#8fc4ff',
   },
+  gadget: {
+    kind: 'punch',
+    name: 'Fun Attack',
+    description: 'Confetti everywhere! Everybody close by flies away.',
+    damage: 1000,
+    range: 3,
+    angle: 360,
+    style: 'confetti',
+    effects: { knockback: 2.5 },
+    color: '#ff5da2',
+  },
   stars: [
     {
       name: 'Soft Landing',
@@ -94,5 +105,6 @@ export const odex: BrawlerDef = {
     title: 'ילד הפארקור',
     attack: { name: 'סלטה אחורה', description: 'סלטה מעל כל מה שיש שם, ונחיתה ישר על מישהו. טוב גם לבריחה.' },
     super: { name: 'בורג', description: 'טס עם הראש קדימה ומסתובב כמו בורג, דרך כולם וגם דרך קירות.' },
+    gadget: { name: 'מתקפת כיף', description: 'קונפטי לכל הכיוונים! כל מי שקרוב עף אחורה.' },
   },
 };

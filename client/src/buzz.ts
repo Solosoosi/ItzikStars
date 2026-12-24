@@ -14,6 +14,7 @@ const FEELS = {
   ready: [14, 60, 14],
   goal: [40, 60, 40, 60, 90],
   super: 26,
+  gadget: 20,
 } satisfies Record<string, VibratePattern>;
 
 let quiet = 0;

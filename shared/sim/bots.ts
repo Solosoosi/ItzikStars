@@ -7,8 +7,8 @@ import { BODY_RADIUS, BUSH_SIGHT, DT, MAX_AMMO, POWER_DAMAGE, ticks } from '../c
 import type { Point } from '../maps/types.ts';
 import { distance, distanceToSegment, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Objective } from '../modes/types.ts';
-import type { Command, Fighter, Fire } from './fighter.ts';
-import { abilityOf, canWalk, isHacked, walkingSpeed } from './fighter.ts';
+import type { Command, Fighter, Fire, Slot } from './fighter.ts';
+import { abilityOf, canWalk, isClimbing, isHacked, isStunned, walkingSpeed } from './fighter.ts';
 import { Guide } from './paths.ts';
 import { bestDistance, damageOf, danger, flightTime, healthOf, lookUp, might, type Noticed, reachOf, usefulRange, wayOut } from './tactics.ts';
 import type { Unit, World } from './world.ts';
@@ -105,7 +105,7 @@ export class Bot {
       this.plan();
     }
     this.watch();
-    command.fire = this.attack();
+    command.fire = this.gadget() ?? this.attack();
     if (canWalk(f, world.tick)) command.move = this.walk();
     return command;
   }
@@ -279,6 +279,11 @@ export class Bot {
   private walk(): number {
     const { world, fighter: f, target } = this;
     this.guide.checkStuck();
+    // Up here no wall is in the way.
+    if (isClimbing(f, world.tick)) {
+      const to = this.mood === 'fight' ? target : this.goal;
+      if (to) return Math.round(headingTo(f.x, f.y, to.x, to.y)) % 360;
+    }
     // On wheels or dancing: right at them.
     if ((f.ride?.damage || f.dance) && target && this.mood !== 'hide') return this.guide.headingTo(target.x, target.y);
     // Every second step is enough.
@@ -437,7 +442,7 @@ export class Bot {
 
   private superAttack(): Fire | undefined {
     const { world, fighter: f, foes, target } = this;
-    const ability = f.def.super;
+    const ability = abilityOf(f.def, f.upcoming);
     if (ability.kind === 'summon' && ability.heals) return this.camp(ability.heals.radius);
     if (ability.kind === 'summon' && ability.wall) return this.wallOff();
     if (foes.length === 0) {
@@ -478,6 +483,49 @@ export class Bot {
     return undefined;
   }
 
+  /** The green button. It works only a few times, so not for everybody who walks by. */
+  private gadget(): Fire | undefined {
+    const { world, fighter: f, foes, target } = this;
+    const ability = f.def.gadget;
+    if (!ability || f.gadgets < 1 || world.tick < f.gadgetAt || (world.tick + f.id) % 5 > 0 || f.hasBall || f.motion || f.ride || f.dance) return undefined;
+    if (isHacked(f, world.tick) || isStunned(f, world.tick)) return undefined;
+    // Somebody who is new at this forgets that it is there.
+    if (this.skill.dodge === 0 && world.random() < 0.9) return undefined;
+    const near = foes.length > 0 ? distance(f.x, f.y, foes[0].x, foes[0].y) : Infinity;
+    const [health, reach] = [f.hp / f.maxHp, usefulRange(f.def.attack)];
+    const now: Fire = { slot: 4, angle: f.facing, distance: 0 };
+    const fleeing = this.mood === 'hide' && this.retreating && near < 5;
+    const hidden = target?.kind === 'fighter' && !world.grid.clearShot(f.x, f.y, target.x, target.y);
+
+    if (ability.kind === 'buff') {
+      if (ability.rewinds) return f.past.length > 0 && f.past[0].hp - f.hp > f.maxHp * 0.35 ? now : undefined;
+      if (ability.reloads) return this.mood === 'fight' && f.ammo < 0.9 && near < reach ? now : undefined;
+      if (ability.climbs) return near < 7 && (fleeing || (hidden && this.mood === 'fight' && this.odds > 0.9)) ? now : undefined;
+      if (ability.heal) {
+        const hurt = [f, ...this.mates].filter((o) => distance(o.x, o.y, f.x, f.y) <= (ability.radius ?? 0));
+        const missing = hurt.reduce((sum, o) => sum + Math.min(ability.heal ?? 0, o.maxHp - o.hp), 0);
+        return missing > ability.heal * 0.9 && health < 0.7 ? now : undefined;
+      }
+      if (ability.pump) return this.mood === 'fight' && near < reach && health > 0.35 && f.ammo >= 1 ? now : undefined;
+      if (ability.shield) return near < 6 && health < 0.6 ? now : undefined;
+      return undefined;
+    }
+    if (ability.kind === 'summon' && ability.wall) {
+      const wall = near > 1.8 && near < 7 && (health < 0.55 || this.notice().bullets.length > 1);
+      return wall ? { slot: 4, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: 1.5 } : undefined;
+    }
+    if (ability.kind === 'summon' && ability.decoy) return near < 6 && health < 0.65 ? { slot: 4, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: 1 } : undefined;
+    // Only a way to get somewhere: out of trouble, or over the wall to somebody who hides there.
+    if (ability.kind === 'dash' && ability.damage === 0) {
+      if (fleeing) return { slot: 4, angle: wayOut(f, foes, ability, world.grid), distance: ability.range };
+      return hidden && target && near < ability.range + 1 && this.mood === 'fight' && this.odds > 1 && target.hp < target.maxHp * 0.5 ? this.aimAt(target, ability, 4) : undefined;
+    }
+    if (this.mood === 'hide' && !(near < 3 && ability.kind !== 'dash')) return undefined;
+    // One of these is worth it for somebody who is in the way, or nearly out.
+    if (target?.kind !== 'fighter' || (f.ammo >= 1 && world.random() < 0.6)) return undefined;
+    return this.aimAt(target, ability, 4);
+  }
+
   /** Puts down a place to heal when somebody needs it, on the side that is away from the enemies. */
   private camp(radius: number): Fire | undefined {
     const { world, fighter: f, foes, mates } = this;
@@ -509,7 +557,7 @@ export class Bot {
     return fire;
   }
 
-  private aimAt(target: Unit, ability: Ability, slot: 0 | 1): Fire | undefined {
+  private aimAt(target: Unit, ability: Ability, slot: Slot): Fire | undefined {
     const { world, fighter: f } = this;
     if (!target.alive || (target.kind === 'fighter' && !world.isVisible(f.team, target))) return undefined;
     const away = distance(f.x, f.y, target.x, target.y);

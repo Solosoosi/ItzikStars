@@ -58,6 +58,17 @@ export const dolev: BrawlerDef = {
     effects: { burn: { damage: 500, seconds: 2 } },
     look: { shape: 'flame', color: '#ff6a1f' },
   },
+  gadget: {
+    kind: 'dash',
+    name: 'Parkour',
+    description: 'A somersault over any wall.',
+    damage: 0,
+    range: 5,
+    speed: 9,
+    jump: true,
+    flip: true,
+    color: '#8fc4ff',
+  },
   stars: [
     {
       name: 'Right Through',
@@ -102,5 +113,6 @@ export const dolev: BrawlerDef = {
     title: 'זורק הכידונים',
     attack: { name: 'כידון', description: 'זורק כידון, כמו באולימפיאדה. רק שהדשא זה אתה.', shout: 'זה לא אתה, זה אני!' },
     super: { name: 'אש הגיהנום', description: 'יורה להבות לכל הכיוונים. כל מי שקרוב אליו נשרף.', shout: 'אמן, תישרפו באש הגיהנום!' },
+    gadget: { name: 'פארקור', description: 'סלטה מעל כל קיר.' },
   },
 };
