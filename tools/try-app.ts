@@ -231,10 +231,14 @@ try {
   check('a room opens', await press('.window .btn', 'Make a room', "document.querySelector('.lobby')", 20), await ask("document.querySelector('.room-code')?.textContent"));
   await pause(1);
   picture('5-room');
-  await tap('.lobby .btn', 'Invite');
   // Going back before the window of the phone is there would leave the room instead.
+  // The simulated phone swallows a tap now and then, so this one gets four chances too, like in press().
   let invited = false;
   for (let i = 0; i < 20 * SLOW && !invited; i++) {
+    if (i % (5 * SLOW) === 0) {
+      if (i > 0) console.log('      tapping Invite again');
+      await tap('.lobby .btn', 'Invite');
+    }
     await pause(1);
     invited = !inFront();
   }
