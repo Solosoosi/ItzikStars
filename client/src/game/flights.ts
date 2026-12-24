@@ -2,7 +2,7 @@
 // they start and stop. The way in between is worked out right here.
 
 import type { Group } from 'three';
-import type { Ability, BrawlerDef, Bullet, DashAbility, Pool, ProjectileLook, SuperAbility, ThrowAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Bullet, DashAbility, Pool, ProjectileLook, SuperAbility, Thrown } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import { abilityOf } from '../../../shared/sim/fighter.ts';
@@ -41,7 +41,7 @@ interface FlyingBullet {
 }
 
 interface FlyingLob {
-  spec: ThrowAbility;
+  spec: Thrown;
   fromX: number;
   fromY: number;
   toX: number;
@@ -70,9 +70,9 @@ export function bulletOf(def: BrawlerDef, src: Source, bit = false): Bullet | nu
   return bit ? (whole?.splits ?? null) : whole;
 }
 
-export function throwOf(def: BrawlerDef, src: Source): ThrowAbility | null {
+export function throwOf(def: BrawlerDef, src: Source): Thrown | null {
   const ability = abilityOf(def, src);
-  return ability.kind === 'throw' ? ability : null;
+  return ability.kind === 'throw' ? ability : ability.kind === 'dash' ? (ability.drops ?? null) : null;
 }
 
 /** What this ability leaves on the ground, if anything. */
@@ -171,7 +171,7 @@ export class Flights {
     if (b) this.onSplash(x, y, splashOf(b.spec, skipsDone(b)), b.look.color);
   }
 
-  throw(event: Lob, spec: ThrowAbility, tint: string): void {
+  throw(event: Lob, spec: Thrown, tint: string): void {
     this.lobs.push({
       spec,
       fromX: event.x,

@@ -2,7 +2,7 @@
 // Nothing in here knows about screens or networks. It runs on the server for
 // online matches and inside the browser for matches against bots.
 
-import type { Bullet as BulletSpec, DashAbility, HitEffects, Pool as PoolSpec, Reward, SummonAbility, ThrowAbility } from '../brawlers/types.ts';
+import type { Bullet as BulletSpec, DashAbility, HitEffects, Pool as PoolSpec, Reward, SummonAbility, Thrown } from '../brawlers/types.ts';
 import {
   BODY_RADIUS,
   BUSH_SIGHT,
@@ -109,7 +109,7 @@ export interface Lob {
   id: number;
   owner: Fighter;
   src: Source;
-  spec: ThrowAbility;
+  spec: Thrown;
   x: number;
   y: number;
   lands: number;
@@ -485,7 +485,7 @@ export class World {
       if (t >= 1) {
         f.motion = null;
         const { ability, slot } = motion;
-        if (ability) this.explode(f, slot, f.x, f.y, ability.radius ?? 1.5, ability.damage, ability.effects, ability.breaksWalls);
+        if (ability && !ability.drops) this.explode(f, slot, f.x, f.y, ability.radius ?? 1.5, ability.damage, ability.effects, ability.breaksWalls);
         if (motion.hops > 0 && f.alive && !this.rules.result) hopOn(this, f, motion);
       }
       return;
@@ -1023,7 +1023,7 @@ export class World {
     return touched;
   }
 
-  throwAt(owner: Fighter, src: Source, spec: ThrowAbility, x: number, y: number): void {
+  throwAt(owner: Fighter, src: Source, spec: Thrown, x: number, y: number): void {
     const away = distance(owner.x, owner.y, x, y);
     const flight = ticks(Math.max(0.4, 0.25 + away / (spec.speed ?? 9)));
     const id = this.newId();

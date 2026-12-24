@@ -10,7 +10,7 @@ import type { Objective } from '../modes/types.ts';
 import type { Command, Fighter, Fire } from './fighter.ts';
 import { abilityOf, canWalk, isHacked, walkingSpeed } from './fighter.ts';
 import { Guide } from './paths.ts';
-import { bestDistance, damageOf, danger, flightTime, healthOf, lookUp, might, type Noticed, reachOf, usefulRange } from './tactics.ts';
+import { bestDistance, damageOf, danger, flightTime, healthOf, lookUp, might, type Noticed, reachOf, usefulRange, wayOut } from './tactics.ts';
 import type { Unit, World } from './world.ts';
 
 export type BotLevel = 'easy' | 'normal' | 'hard';
@@ -434,10 +434,11 @@ export class Bot {
   }
 
   private superAttack(): Fire | undefined {
-    const { fighter: f, foes, target } = this;
+    const { world, fighter: f, foes, target } = this;
     const ability = f.def.super;
     if (ability.kind === 'summon' && ability.heals) return this.camp(ability.heals.radius);
     if (foes.length === 0) {
+      if (ability.kind === 'dash' && ability.drops) return undefined;
       const helps = ability.kind !== 'buff' || ability.pump || ability.double;
       return target?.kind === 'safe' && helps && this.mood !== 'hide' ? this.aimAt(target, ability, 1) : undefined;
     }
@@ -460,6 +461,11 @@ export class Bot {
     }
     // One normal attack is enough for this one.
     if (target?.kind === 'fighter' && foes.length === 1 && f.ammo >= 1 && near < reach && healthOf(target) < this.damage() * 0.8) return undefined;
+    // Bombs for whoever comes too close, and away.
+    if (ability.kind === 'dash' && ability.drops) {
+      if (near > ability.drops.scatter + ability.drops.radius) return undefined;
+      return { slot: 1, angle: wayOut(f, foes, ability, world.grid), distance: ability.range };
+    }
     for (const foe of target?.kind === 'fighter' ? [target, ...foes] : foes) {
       const fire = this.aimAt(foe, ability, 1);
       if (fire) return fire;

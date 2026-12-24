@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { BODY_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
-import type { Ability, BrawlerDef, SuperAbility } from '../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, DashAbility, SuperAbility } from '../shared/brawlers/types.ts';
+import type { Point } from '../shared/maps/types.ts';
 import { Grid, slide, Tile } from '../shared/sim/grid.ts';
 import { createFighter } from '../shared/sim/fighter.ts';
+import { wayOut } from '../shared/sim/tactics.ts';
 import { World } from '../shared/sim/world.ts';
 import { attack, brawler, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
 
@@ -365,6 +367,40 @@ describe('supers', () => {
     run(world, 0.6);
     expect(me.x).toBeCloseTo(5.5, 1);
     expect(foe.hp).toBe(foe.maxHp - 500);
+  });
+
+  test('a jump that drops something hurts whoever stood there, and nobody where it lands', () => {
+    const drops = { count: 4, scatter: 0.9, damage: 300, radius: 1.2, breaksWalls: true, look: { shape: 'boulder', color: '#ffffff' } } as const;
+    const jump = { kind: 'dash', name: '', description: '', damage: 0, range: 8, speed: 8, jump: true, height: 4, drops, color: '#ffffff', charge: 1000 } as SuperAbility;
+    const map = ['............', '............', '....12......', '............', '............'];
+    const close = duel(map, { super: jump });
+    close.me.charge = 1;
+    close.world.command(close.me, superAttack(0, 6));
+    run(close.world, 0.7);
+    // Not all of them reach somebody who stands to the side.
+    const lost = close.foe.maxHp - close.foe.hp;
+    expect(lost).toBeGreaterThanOrEqual(600);
+    expect(lost).toBeLessThanOrEqual(1200);
+    const landing = duel(['............', '............', '.1.....2....', '............', '............'], { super: jump });
+    landing.me.charge = 1;
+    landing.world.command(landing.me, superAttack(0, 6));
+    run(landing.world, 1.5);
+    expect(landing.me.x).toBeCloseTo(7.5, 0);
+    expect(landing.foe.hp).toBe(landing.foe.maxHp);
+  });
+
+  test('the way out goes away from everybody, but not into the edge of the map', () => {
+    const jump = { kind: 'dash', name: '', description: '', damage: 0, range: 8, speed: 8, jump: true, color: '#ffffff' } as DashAbility;
+    const { world } = duel(OPEN);
+    const { width, height } = world.grid;
+    const middle = { x: width / 2, y: height / 2 };
+    const land = (from: Point, foe: Point) => {
+      const way = (wayOut(from, [foe], jump, world.grid) * Math.PI) / 180;
+      return Math.hypot(Math.min(width, Math.max(0, from.x + Math.cos(way) * 8)) - foe.x, Math.min(height, Math.max(0, from.y + Math.sin(way) * 8)) - foe.y);
+    };
+    expect(land(middle, { x: middle.x - 1, y: middle.y })).toBeGreaterThan(Math.min(8, width / 2) - 0.5);
+    // With the back to the wall it has to go over their heads.
+    expect(land({ x: 0.6, y: middle.y }, { x: 1.6, y: middle.y })).toBeGreaterThan(5);
   });
 
   test('a jump that hunts lands on somebody who walks away', () => {

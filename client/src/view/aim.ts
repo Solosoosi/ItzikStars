@@ -84,8 +84,11 @@ export class AimView {
           this.fan(x, y, heading, toRad(Math.min(360, ability.angle)), ability.range, false, near, far);
           break;
         case 'dash':
-          if (ability.jump) this.target(x, y, heading, distance, ability.range, ability.radius ?? 1.5, color, strength);
-          else {
+          if (ability.jump) {
+            this.target(x, y, heading, distance, ability.range, ability.radius ?? 1.5, color, strength);
+            const { drops } = ability;
+            if (drops) this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: FLOOR, size: drops.scatter + drops.radius, color, alpha: strength });
+          } else {
             const end = this.grid.cast(x, y, x + Math.cos(heading) * ability.range, y + Math.sin(heading) * ability.range, (t) =>
               blocksWalking(t) && !(ability.breaksWalls && isBreakable(t)),
             );

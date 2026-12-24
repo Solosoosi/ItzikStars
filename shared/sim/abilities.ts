@@ -124,6 +124,15 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
         const aimed = world.aimedSpot(f, angle, away, ability.range);
         const prey = ability.hunts ? world.closestSeen(f, aimed.x, aimed.y, HUNTING) : null;
         jumpTo(world, f, ability, slot, prey ?? aimed, prey, (ability.hops ?? 1) - 1);
+        const { drops } = ability;
+        if (!drops) return;
+        const { x, y } = f;
+        for (let n = 0; n < drops.count; n++) {
+          const side = heading + ((n + 0.5) / drops.count) * Math.PI * 2;
+          const drop = () => world.throwAt(f, slot, drops, x + Math.cos(side) * drops.scatter, y + Math.sin(side) * drops.scatter);
+          if (n === 0) drop();
+          else world.later(f, n * 0.05, drop);
+        }
         return;
       }
       f.motion = {

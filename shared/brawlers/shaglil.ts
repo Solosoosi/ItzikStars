@@ -1,6 +1,6 @@
 import type { BrawlerDef } from './types.ts';
 
-/** Gives the orders and climbs over everything. */
+/** Gives the orders, and is up and away before anybody gets close. */
 export const shaglil: BrawlerDef = {
   id: 'shaglil',
   name: 'Shaglil',
@@ -24,16 +24,24 @@ export const shaglil: BrawlerDef = {
   },
   super: {
     kind: 'dash',
-    name: 'Climb Anything',
-    description: 'Climbs slowly over every wall and lands on the enemy.',
+    name: 'Higher Ground',
+    description: 'Leaps far away over walls, and four boulders burst at the place that he leaves.',
     charge: 7200,
-    damage: 1550,
+    damage: 0,
     range: 9,
-    speed: 5.8,
+    speed: 7.5,
     jump: true,
-    height: 3,
-    radius: 2.1,
-    effects: { slow: { percent: 40, seconds: 2 } },
+    height: 4.5,
+    radius: 0.8,
+    drops: {
+      count: 4,
+      scatter: 0.9,
+      damage: 480,
+      radius: 1.25,
+      breaksWalls: true,
+      effects: { knockback: 1.4 },
+      look: { shape: 'boulder', color: '#7d4e2a' },
+    },
     color: '#ffcf3f',
   },
   stars: [
@@ -45,8 +53,8 @@ export const shaglil: BrawlerDef = {
     },
     {
       name: "General's View",
-      description: 'Every climb brings back two boulders and gives him some health.',
-      hebrew: { name: 'מבט של גנרל', description: 'כל טיפוס מחזיר לו שני סלעים וקצת חיים.' },
+      description: 'Every leap brings back two boulders and gives him some health.',
+      hebrew: { name: 'מבט של גנרל', description: 'כל קפיצה מחזירה לו שני סלעים וקצת חיים.' },
       perk: { afterSuper: { ammo: 2, heal: 15 } },
     },
   ],
@@ -94,6 +102,6 @@ export const shaglil: BrawlerDef = {
     name: 'שגליל',
     title: 'גנרל אדמירל מלך הטיפוס',
     attack: { name: 'החום הגדול', description: 'סלע חום וקשה. ככל שהוא עף רחוק יותר הוא גדל, וככה גם הנזק.' },
-    super: { name: 'מטפס על הכול', description: 'מטפס מעל כל קיר, לאט ובכיף, ונוחת על היריב כמו גנרל.' },
+    super: { name: 'תופס גובה', description: 'קופץ רחוק מעל כל קיר, ומשאיר מאחוריו ארבעה סלעים שמתפוצצים.' },
   },
 };

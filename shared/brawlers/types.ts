@@ -192,12 +192,9 @@ export interface Pool {
   color: Color;
 }
 
-/** Throws something over walls. It explodes where it lands. */
-export interface ThrowAbility extends AbilityText {
-  kind: 'throw';
+/** Something that flies in an arc and explodes where it lands. */
+export interface Thrown {
   damage: number;
-  /** How far it can be thrown, in tiles. */
-  range: number;
   /** Size of the explosion, in tiles. */
   radius: number;
   /** Tiles per second in the air. Default 9. */
@@ -213,6 +210,13 @@ export interface ThrowAbility extends AbilityText {
   /** Leaves something on the ground after the explosion. */
   pool?: Pool;
   look: ProjectileLook;
+}
+
+/** Throws something over walls. */
+export interface ThrowAbility extends AbilityText, Thrown {
+  kind: 'throw';
+  /** How far it can be thrown, in tiles. */
+  range: number;
 }
 
 /** Hits everyone right in front: fists, a bat, a spin... */
@@ -238,6 +242,7 @@ export interface PunchAbility extends AbilityText {
 /** Moves the brawler fast, hitting everyone on the way or on landing. */
 export interface DashAbility extends AbilityText {
   kind: 'dash';
+  /** 0 when only what it `drops` hurts. */
   damage: number;
   /** How far, in tiles. */
   range: number;
@@ -251,6 +256,8 @@ export interface DashAbility extends AbilityText {
   hunts?: boolean;
   /** How many jumps in a row. The next ones go to the closest enemy, or where you steer. */
   hops?: number;
+  /** A jump that leaves `count` of these behind, `scatter` tiles around the place where it started. A good way out. */
+  drops?: Thrown & { count: number; scatter: number };
   /** A jump that turns around in the air and comes down sitting. */
   sits?: boolean;
   /** A jump with a somersault, backwards. */

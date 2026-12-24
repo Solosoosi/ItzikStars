@@ -99,6 +99,8 @@ sticks: { radius: 0.3, seconds: 4, most: 6, burns: { damage: 280, seconds: 2 }, 
 meets: true,                                                 // several bullets spread out wide and come back together at one point
 ```
 
+A jump with `drops: { count: 4, scatter: 0.9, damage: 480, radius: 1.25, look: { shape: 'boulder', color: '#7d4e2a' } }` leaves things behind that burst where it started: a way out. Give the jump itself `damage: 0`.
+
 And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. With 6, every attack is about half as strong and comes back twice as fast. With a lot of them, `stream: true` in the attack keeps it coming for as long as the button is held.
 
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.

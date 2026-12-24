@@ -4,6 +4,7 @@
 import type { Ability } from '../../../shared/brawlers/types.ts';
 import { distance, headingTo } from '../../../shared/math.ts';
 import type { Grid } from '../../../shared/sim/grid.ts';
+import { wayOut } from '../../../shared/sim/tactics.ts';
 import { splashOf } from '../../../shared/sim/world.ts';
 
 export interface Target {
@@ -60,6 +61,10 @@ export function autoAim(
   const needsClearShot = ability.kind === 'shoot' || ability.kind === 'punch';
   // Something that helps the team goes right in front of you.
   if (ability.kind === 'summon' && !ability.weapon) return { angle: me.facing, distance: 1.7 };
+  if (ability.kind === 'dash' && ability.drops) {
+    const near = targets.filter((o) => !o.minor && distance(me.x, me.y, o.x, o.y) < reach);
+    return { angle: near.length > 0 ? wayOut(me, near, ability, grid) : me.facing, distance: reach };
+  }
   let best: Target | null = null;
   let bestScore = Infinity;
   for (const target of targets) {

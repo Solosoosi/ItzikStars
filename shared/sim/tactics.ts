@@ -1,10 +1,12 @@
 // What computer players know about fighting: how far everything reaches, how strong
 // everybody is, and what is about to hurt.
 
-import type { Ability } from '../brawlers/types.ts';
-import { POWER_DAMAGE, TICK_RATE } from '../config.ts';
-import { clamp, distance } from '../math.ts';
+import type { Ability, DashAbility } from '../brawlers/types.ts';
+import { BODY_RADIUS, POWER_DAMAGE, TICK_RATE } from '../config.ts';
+import type { Point } from '../maps/types.ts';
+import { clamp, distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import { abilityOf, type Fighter } from './fighter.ts';
+import type { Grid } from './grid.ts';
 import { TRAIN, trainComes } from './machines.ts';
 import { type FlyingBullet, type Lob, paceOf, sizeOf, skipsDone, splashOf, type Unit, type World } from './world.ts';
 
@@ -62,12 +64,30 @@ export function damageOf(ability: Ability): number {
     case 'punch':
       return ability.damage * (ability.hits ?? 1) * (ability.wild ? 0.75 : 1);
     case 'dash':
-      return ability.damage * (ability.hops ?? 1);
+      return ability.damage * (ability.hops ?? 1) + (ability.drops?.damage ?? 0) * 2;
     case 'summon':
       return (ability.weapon?.damage ?? 0) * 4;
     case 'buff':
       return ability.ride?.damage ?? 0;
   }
+}
+
+/** Where to jump, in degrees, to come down as far away from everybody as possible. */
+export function wayOut(from: Point, foes: readonly Point[], jump: DashAbility, grid: Grid): number {
+  const [x, y] = [foes.reduce((sum, o) => sum + o.x, 0) / foes.length, foes.reduce((sum, o) => sum + o.y, 0) / foes.length];
+  const straight = headingTo(x, y, from.x, from.y);
+  let best = straight;
+  let most = -Infinity;
+  for (let turn = 0; turn < 360; turn += 22.5) {
+    const way = toRad(straight + turn);
+    const spot = grid.nearestFit(clamp(from.x + Math.cos(way) * jump.range, 0.5, grid.width - 0.5), clamp(from.y + Math.sin(way) * jump.range, 0.5, grid.height - 0.5), BODY_RADIUS);
+    const room = Math.min(...foes.map((o) => distance(o.x, o.y, spot.x, spot.y)));
+    // Straight away from them, unless another way is really better.
+    if (room - (turn === 0 ? 0 : 0.5) <= most) continue;
+    most = room - (turn === 0 ? 0 : 0.5);
+    best = straight + turn;
+  }
+  return wrapDeg(best);
 }
 
 /** Seconds until an attack arrives at a spot this far away. */

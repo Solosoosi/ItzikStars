@@ -25,7 +25,7 @@ function fullDamage(ability: Ability): number {
     case 'punch':
       return ability.damage * (ability.hits ?? 1) + burn;
     case 'dash':
-      return ability.damage + burn;
+      return ability.damage + (ability.drops ? ability.drops.damage * ability.drops.count : 0) + burn;
     default:
       return 0;
   }
