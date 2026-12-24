@@ -427,6 +427,12 @@ function buildArms(body: Body, { arms }: Forms): void {
   const taped = extras.includes('wraps') ? '#f4efe6' : null;
   buildHand(body, Bone.HandR, -1, skin, taped);
   buildHand(body, Bone.HandL, 1, skin, taped);
+  if (extras.includes('rock hand')) {
+    // The first and the last finger, straight ahead and a little apart.
+    for (const [y, wide, long, apart] of [[0.052, 0.0215, 0.152, 0.02], [-0.054, 0.0185, 0.122, -0.032]]) {
+      model.add(Bone.HandL, sweep([[0.05, y, 0.03], [0.052, y, 0.075], [0.046, y + apart * 0.5, 0.085 + long * 0.5], [0.036, y + apart, 0.075 + long]], [wide, wide * 1.06, wide, wide * 0.86]), lighter(skin, 0.05), { shine: SKIN, shade: 0.12, line: 0.7 });
+    }
+  }
 }
 
 /**

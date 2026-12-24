@@ -36,7 +36,8 @@ interface Player {
   commands: Command[];
   /** Steps this player may still use up. Stops anyone from moving faster than time. */
   budget: number;
-  star: 0 | 1;
+  /** What everybody has to know about their choice. */
+  chosen: Pick<Kit, 'star' | 'gadget'>;
   /** Only there for somebody who dressed up. */
   outfit: { skin?: number };
   lastSeq: number;
@@ -86,7 +87,7 @@ export class Match {
       bot: !fighter.bot ? null : dummies ? new DummyBot(this.world, fighter, dummies[i - 1] ?? 'stand') : new Bot(this.world, fighter, options.level),
       commands: [],
       budget: 0,
-      star: options.seats[i].kit?.star ?? 0,
+      chosen: { star: options.seats[i].kit?.star ?? 0, gadget: options.seats[i].kit?.gadget ?? 0 },
       outfit: options.seats[i].kit?.skin ? { skin: options.seats[i].kit?.skin } : {},
       lastSeq: 0,
       sent: { ...NOTHING_SENT },
@@ -172,7 +173,7 @@ export class Match {
       you: id,
       tick: world.tick,
       begins: world.frozenUntil,
-      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, star: this.players[f.id].star, ...this.players[f.id].outfit, team: f.team, bot: f.bot })),
+      players: world.fighters.map((f) => ({ id: f.id, name: f.name, brawler: f.def.id, ...this.players[f.id].chosen, ...this.players[f.id].outfit, team: f.team, bot: f.bot })),
       broken: [...world.broken],
     };
   }
@@ -259,7 +260,7 @@ export class Match {
         id: f.id,
         name: f.name,
         brawler: f.def.id,
-        star: this.players[f.id].star,
+        ...this.players[f.id].chosen,
         ...this.players[f.id].outfit,
         team: f.team,
         bot: f.bot,
@@ -294,5 +295,6 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.hackedUntil > tick) flags |= Flag.Hacked;
   if (f.next) flags |= Flag.Second;
   if (f.climbUntil > tick) flags |= Flag.Climbing;
+  if (f.standsUntil > tick) flags |= Flag.Standing;
   return [f.id, cents(f.x), cents(f.y), Math.round(f.facing), Math.ceil(f.hp), f.maxHp, flags, f.carry, f.power, Math.ceil(f.shield)];
 }

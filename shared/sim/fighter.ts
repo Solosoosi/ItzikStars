@@ -1,6 +1,6 @@
 import type { Ability, BrawlerDef, DashAbility, HitEffects, Perk } from '../brawlers/types.ts';
 import { GADGET_USES, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
-import { type Kit, perksOf, withStar } from '../kit.ts';
+import { type Kit, perksOf, withKit } from '../kit.ts';
 import type { Unit } from './world.ts';
 
 /** 0 is the normal attack, 1 is the super, 4 is the gadget. */
@@ -148,12 +148,14 @@ export interface Fighter {
   gadgetAt: number;
   /** Walks on top of walls until then. */
   climbUntil: number;
+  /** Keeps a last bit of health until then, whatever happens. */
+  standsUntil: number;
   /** Where they were a moment ago, the oldest first. Only for those who can go back there. */
   past: { x: number; y: number; hp: number }[];
   /** Shoots twice as many bullets until then. */
   doubleUntil: number;
   /** On a scooter or a snowboard. `hit` says when each enemy can be run over again. */
-  ride: { damage?: number; effects?: HitEffects; as?: 'cargo ship' | 'snowboard' | 'dribble'; slot: Part; until: number; hit: Map<number, number> } | null;
+  ride: { damage?: number; effects?: HitEffects; as?: 'cargo ship' | 'snowboard' | 'dribble' | 'tractor'; slot: Part; until: number; hit: Map<number, number> } | null;
   /** `next` is the step of the next beat. */
   dance: { every: number; damage: number; radius: number; effects?: HitEffects; slot: Part; until: number; next: number } | null;
   motion: Motion | null;
@@ -185,7 +187,7 @@ export interface Fighter {
 }
 
 export function createFighter(id: number, name: string, plain: BrawlerDef, team: number, bot: boolean, kit?: Kit): Fighter {
-  const def = kit ? withStar(plain, kit.star) : plain;
+  const def = kit ? withKit(plain, kit) : plain;
   const perks = kit ? perksOf(plain, kit) : [];
   return {
     kind: 'fighter',
@@ -226,6 +228,7 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     gadgetsUsed: 0,
     gadgetAt: 0,
     climbUntil: 0,
+    standsUntil: 0,
     past: [],
     doubleUntil: 0,
     ride: null,

@@ -249,6 +249,67 @@ export function shipModel(): BufferGeometry {
 }
 
 /** A scooter for grown-up kids. It looks along +z, like everything else. */
+/** Green, with big wheels at the back. Whoever drives it sits between them, above the middle. */
+export function tractorModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [green, yellow, dark, metal] = ['#3f9a45', '#ffc93c', '#23232b', '#8d96ad'];
+  const wheel = (x: number, z: number, size: number, wide: number) => {
+    model.add(0, tube(size, size, wide, 24), dark, { at: [x, size, z], turn: [0, 0, 90], shine: 0.1 });
+    for (let i = 0; i < 10; i++) {
+      const turn = (i / 10) * Math.PI * 2;
+      model.add(0, block(wide * 1.06, size * 0.13, size * 0.24, 0.01), '#34343f', { at: [x, size + Math.sin(turn) * size, z + Math.cos(turn) * size], turn: [-(turn * 180) / Math.PI + 90, 0, 0], line: 0.3 });
+    }
+    model.add(0, tube(size * 0.58, size * 0.58, wide * 1.08, 20), yellow, { at: [x, size, z], turn: [0, 0, 90], shine: 0.5 });
+    model.add(0, tube(size * 0.2, size * 0.2, wide * 1.25, 12), green, { at: [x, size, z], turn: [0, 0, 90] });
+  };
+  for (const side of [-1, 1]) {
+    wheel(side * 0.44, -0.3, 0.4, 0.22);
+    wheel(side * 0.36, 0.56, 0.23, 0.15);
+    // Mudguards over the big wheels, and lamps at the front.
+    model.add(0, bend(block(0.26, 0.05, 0.74, 0.02), (p) => p.setY(p.y - p.z * p.z * 0.75)), green, { at: [side * 0.44, 0.86, -0.3], shine: 0.5 });
+    model.add(0, ball(0.065, 12), '#fff3c4', { at: [side * 0.13, 0.56, 0.93], size: [1, 1, 0.6], shine: 1 });
+  }
+  // The nose with its grille, and the exhaust pipe.
+  model.add(0, block(0.42, 0.34, 0.8, 0.08), green, { at: [0, 0.53, 0.5], shine: 0.6 });
+  model.add(0, block(0.44, 0.05, 0.7, 0.02), yellow, { at: [0, 0.47, 0.5], line: 0.3 });
+  model.add(0, block(0.28, 0.2, 0.03, 0.01), dark, { at: [0, 0.48, 0.91] });
+  for (const y of [0.42, 0.48, 0.54]) model.add(0, block(0.26, 0.016, 0.02, 0.004), metal, { at: [0, y, 0.93], line: 0 });
+  model.add(0, tube(0.035, 0.035, 0.4, 10), metal, { at: [0.1, 0.86, 0.62], shine: 0.8 });
+  model.add(0, tube(0.045, 0.035, 0.06, 10), dark, { at: [0.1, 1.07, 0.62] });
+  // The floor, the seat and the steering wheel.
+  model.add(0, block(0.56, 0.08, 0.7, 0.03), dark, { at: [0, 0.34, -0.1] });
+  model.add(0, block(0.4, 0.09, 0.34, 0.04), yellow, { at: [0, 0.56, -0.3] });
+  model.add(0, block(0.4, 0.3, 0.08, 0.04), yellow, { at: [0, 0.72, -0.49], turn: [-8, 0, 0] });
+  model.add(0, tube(0.02, 0.02, 0.3, 8), metal, { at: [0, 0.72, 0.09], turn: [-28, 0, 0] });
+  model.add(0, ring(0.13, 0.022, 360, 20), dark, { at: [0, 0.85, 0.03], turn: [62, 0, 0] });
+  return model.build();
+}
+
+/** Three balls of snow, a top hat, a scarf, and a carrot that points along +z. */
+export function snowmanModel(): BufferGeometry {
+  const model = new Sculpture();
+  const [snow, coal, wood] = ['#f6faff', '#23232b', '#7a4f2b'];
+  model.add(0, ball(0.36, 20), snow, { at: [0, 0.3, 0], size: [1, 0.88, 1], shine: 0.2, shade: 0.3 });
+  model.add(0, ball(0.27, 18), snow, { at: [0, 0.74, 0], size: [1, 0.92, 1], shine: 0.2, shade: 0.3 });
+  model.add(0, ball(0.21, 18), snow, { at: [0, 1.1, 0], shine: 0.2, shade: 0.3 });
+  for (const y of [0.64, 0.76]) model.add(0, ball(0.032, 8), coal, { at: [0, y, 0.265], line: 0.4 });
+  for (const side of [-1, 1]) {
+    model.add(0, ball(0.032, 8), coal, { at: [side * 0.08, 1.15, 0.185], line: 0.4 });
+    model.add(0, tube(0.018, 0.024, 0.42, 8), wood, { at: [side * 0.42, 0.88, 0.03], turn: [0, 0, side * -58] });
+    model.add(0, tube(0.012, 0.016, 0.15, 6), wood, { at: [side * 0.54, 1.02, 0.03], turn: [0, 0, side * -10] });
+  }
+  for (const x of [-0.085, -0.045, 0, 0.045, 0.085]) model.add(0, ball(0.016, 6), coal, { at: [x, 1.005 + x * x * 5, 0.19], line: 0.3 });
+  model.add(0, cone(0.045, 0.26, 10), '#ff8a2b', { at: [0, 1.09, 0.31], turn: [90, 0, 0] });
+  // The scarf, with one end hanging down.
+  model.add(0, ring(0.17, 0.055, 360, 22), '#e5384b', { at: [0, 0.94, 0], turn: [90, 0, 0] });
+  model.add(0, block(0.11, 0.28, 0.05, 0.02), '#e5384b', { at: [0.13, 0.79, 0.23], turn: [-14, 12, 6] });
+  model.add(0, block(0.115, 0.05, 0.055, 0.01), '#ffffff', { at: [0.14, 0.71, 0.25], turn: [-14, 12, 6], line: 0.3 });
+  model.add(0, tube(0.24, 0.24, 0.035, 22), coal, { at: [0, 1.27, -0.02], turn: [-6, 0, 0] });
+  model.add(0, tube(0.155, 0.145, 0.24, 20), coal, { at: [0, 1.39, -0.035], turn: [-6, 0, 0] });
+  model.add(0, tube(0.158, 0.156, 0.055, 20), '#e5384b', { at: [0, 1.31, -0.025], turn: [-6, 0, 0], line: 0.3 });
+  return model.build();
+}
+
 /** Lies along +z, with both ends bent up. The feet stand across it. */
 export function snowboardModel(): BufferGeometry {
   const model = new Sculpture();
@@ -353,8 +414,8 @@ export function chillModel(color: string): BufferGeometry {
   model.add(0, block(0.075, 0.075, 0.04, 0.012), '#ff4d6d', { at: [0.08, 0.25, 0.362], turn: [0, 0, 45] });
   // Two bottles for guests.
   for (const [x, z] of [[-0.1, 0.16], [0.24, 0.08]]) {
-    model.add(0, tube(0.055, 0.06, 0.2, 12), '#7a3f1d', { at: [x, 0.64, z], shine: 0.8 });
-    model.add(0, tube(0.024, 0.05, 0.1, 10), '#7a3f1d', { at: [x, 0.78, z], shine: 0.8 });
+    model.add(0, tube(0.055, 0.06, 0.2, 12), '#f5b81c', { at: [x, 0.64, z], shine: 0.8 });
+    model.add(0, tube(0.024, 0.05, 0.1, 10), '#f5b81c', { at: [x, 0.78, z], shine: 0.8 });
     model.add(0, tube(0.03, 0.03, 0.03, 10), '#ffc93c', { at: [x, 0.84, z] });
     model.add(0, tube(0.0605, 0.0605, 0.08, 12), white, { at: [x, 0.64, z] });
   }

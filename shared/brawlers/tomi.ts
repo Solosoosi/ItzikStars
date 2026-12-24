@@ -48,11 +48,21 @@ export const tomi: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'melon',
     name: 'Watermelon',
     description: 'Straight from the field. A little one for everybody close by, and it heals.',
     radius: 4,
     heal: 1300,
     sends: 'melons',
+    color: '#5fcf5a',
+  },
+  secondGadget: {
+    kind: 'buff',
+    logo: 'tractor',
+    name: 'Tractor',
+    description: 'Drives a tractor for 3 seconds, right over everybody in the way.',
+    speed: { percent: 40, seconds: 3 },
+    ride: { damage: 750, effects: { knockback: 1.3 }, as: 'tractor' },
     color: '#5fcf5a',
   },
   stars: [
@@ -112,5 +122,6 @@ export const tomi: BrawlerDef = {
     attack: { name: 'מסמרים ואבנים', description: 'פעם מסמר ענק, ומי שחטף הולך לאט לרגע. ופעם אבן, שמורידה טיפה יותר.' },
     super: { name: 'לבנה על לבנה', description: 'בונה חומה. אף אחד לא עובר דרכה, ורק הקבוצה שלו יכולה לירות מעליה.' },
     gadget: { name: 'אבטיח', description: 'ישר מהשדה. אבטיח קטן לכל מי שקרוב, וזה מרפא.' },
+    secondGadget: { name: 'טרקטור', description: 'נוהג בטרקטור 3 שניות, ודוחף את כל מי שבדרך.' },
   },
 };

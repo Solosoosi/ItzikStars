@@ -33,11 +33,24 @@ export const iftach: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'shield',
     name: 'Prove It!',
     description: 'For 3 seconds hardly anything hurts him.',
     shout: 'Prove it!',
     shield: { percent: 70, seconds: 3 },
     color: '#ffc93c',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'anchor',
+    name: 'Anchor',
+    description: 'Throws an anchor and pulls the first one it catches all the way to him.',
+    damage: 600,
+    range: 7,
+    speed: 13,
+    size: 0.36,
+    effects: { knockback: -7, slow: { percent: 30, seconds: 1 } },
+    look: { shape: 'anchor', color: '#5b6b80' },
   },
   stars: [
     {
@@ -99,5 +112,6 @@ export const iftach: BrawlerDef = {
     attack: { name: 'עגלה עפה', description: 'זורק את כל עגלת הקניות. כשהיא מתרסקת, האוכל עף לצדדים.' },
     super: { name: 'ספינת משא', description: 'הופך לספינת משא ענקית. מי שעומד בדרך חוטף נזק ועף הצידה.' },
     gadget: { name: 'תוכיח!', description: 'ל־3 שניות כמעט שום דבר לא מזיק לו.', shout: 'תוכיח!' },
+    secondGadget: { name: 'עוגן', description: 'זורק עוגן, ומושך עד אליו את הראשון שנתפס.' },
   },
 };

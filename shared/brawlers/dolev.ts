@@ -60,6 +60,7 @@ export const dolev: BrawlerDef = {
   },
   gadget: {
     kind: 'dash',
+    logo: 'parkour',
     name: 'Parkour',
     description: 'A somersault over any wall.',
     damage: 0,
@@ -67,6 +68,19 @@ export const dolev: BrawlerDef = {
     speed: 9,
     jump: true,
     flip: true,
+    color: '#8fc4ff',
+  },
+  secondGadget: {
+    kind: 'punch',
+    logo: 'listen',
+    name: 'Listen Up!',
+    description: 'Everybody around him has to stop for a moment and listen.',
+    shout: 'Listen up!',
+    damage: 350,
+    range: 3.6,
+    angle: 360,
+    yell: true,
+    effects: { stun: 0.9 },
     color: '#8fc4ff',
   },
   stars: [
@@ -114,5 +128,6 @@ export const dolev: BrawlerDef = {
     attack: { name: 'כידון', description: 'זורק כידון, כמו באולימפיאדה. רק שהדשא זה אתה.', shout: 'זה לא אתה, זה אני!' },
     super: { name: 'אש הגיהנום', description: 'יורה להבות לכל הכיוונים. כל מי שקרוב אליו נשרף.', shout: 'אמן, תישרפו באש הגיהנום!' },
     gadget: { name: 'פארקור', description: 'סלטה מעל כל קיר.' },
+    secondGadget: { name: 'תקשיבו!', description: 'כל מי שמסביב חייב לעצור רגע ולהקשיב.', shout: 'תקשיבו!' },
   },
 };

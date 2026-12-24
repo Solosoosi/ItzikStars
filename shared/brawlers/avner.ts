@@ -7,7 +7,7 @@ export const avner: BrawlerDef = {
   title: 'Short and angry',
   role: 'Fighter',
   color: '#e5383b',
-  hp: 7300,
+  hp: 7000,
   size: 0.82,
   speed: 'fast',
   reload: 1.05,
@@ -16,7 +16,7 @@ export const avner: BrawlerDef = {
     name: 'Windmill',
     description: 'Closes his eyes and hits all over the place. Terrible technique, but a lot of it.',
     cooldown: 0.7,
-    damage: 400,
+    damage: 390,
     range: 2.8,
     angle: 60,
     hits: 6,
@@ -38,6 +38,7 @@ export const avner: BrawlerDef = {
   },
   gadget: {
     kind: 'summon',
+    logo: 'wall',
     name: 'Sensei',
     description: 'Builds a little wall and ducks behind it. For a second nobody can hurt him.',
     range: 2,
@@ -48,6 +49,19 @@ export const avner: BrawlerDef = {
     ducks: 1,
     cooldown: 0.5,
     color: '#ffd23f',
+  },
+  secondGadget: {
+    kind: 'punch',
+    logo: 'stomp',
+    name: 'Angry Foot',
+    description: 'Stamps his foot so hard that the whole floor shakes.',
+    cooldown: 0.5,
+    damage: 850,
+    range: 2.9,
+    angle: 360,
+    style: 'stomp',
+    effects: { slow: { percent: 45, seconds: 1.8 } },
+    color: '#ff9d6b',
   },
   stars: [
     {
@@ -123,5 +137,6 @@ export const avner: BrawlerDef = {
     attack: { name: 'שבשבת', description: 'עוצם עיניים ומרביץ לכל הכיוונים. טכניקה נוראית, אבל הרבה ממנה.' },
     super: { name: 'זועם', description: 'נהיה אדום מעצבים. מרביץ חזק יותר, מהר יותר ורץ מהר יותר ל-6 שניות.', shout: 'מי אמר נמוך?!' },
     gadget: { name: 'סנסיי', description: 'בונה חומה קטנה ומתכופף מאחוריה. לשנייה אחת אי אפשר לפגוע בו.' },
+    secondGadget: { name: 'רוקע ברגל', description: 'רוקע ברגל כל כך חזק שכל הרצפה רועדת.' },
   },
 };

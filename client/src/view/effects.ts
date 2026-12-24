@@ -323,6 +323,26 @@ export class Effects {
     this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.2, x, y, z: 0.05, size: 0.2, grow: 0.95, color: '#7a5230', life: 0.35 });
   }
 
+  /** An angry foot: cracks in the floor in every direction, and rings that run outwards. */
+  stomp(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    const start = Math.random() * 6;
+    for (let i = 0; i < 9; i++) {
+      // Each crack is made of three pieces that change their direction a little.
+      let turn = start + (i / 9) * Math.PI * 2 + between(-0.15, 0.15);
+      let [cx, cy] = [x + Math.cos(turn) * 0.25, y + Math.sin(turn) * 0.25];
+      for (let n = 0; n < 3; n++) {
+        const half = (radius - 0.35) / 6;
+        this.particles.emit({ shape: Shape.Trail, flat: true, x: cx + Math.cos(turn) * half, y: cy + Math.sin(turn) * half, z: 0.026, size: 0.085 - n * 0.022, stretch: half / (0.085 - n * 0.022), turn: turn + Math.PI, color: '#3b2a22', alpha: 0.85, life: 1.1, delay: n * 0.03 });
+        cx += Math.cos(turn) * half * 2;
+        cy += Math.sin(turn) * half * 2;
+        turn += between(-0.5, 0.5);
+      }
+    }
+    for (let i = 0; i < 2; i++) this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.12, x, y, z: 0.05, size: 0.3, grow: radius, color: i ? '#ffffff' : color, life: 0.34, delay: i * 0.09 });
+    this.scatter(16, x, y, 0.1, '#8d7a68', 4.6, 0.09);
+    this.smoke(12, x, y, radius * 0.75, '#e2d3bd', 0.22, 0.45);
+  }
+
   /** Earth that flies while somebody digs themselves out. */
   dig(x: number, y: number, dt: number): void {
     for (let n = dt * 34; n > Math.random(); n--) this.scatter(1, x + between(-0.28, 0.28), y + between(-0.2, 0.2), 0.06, any(['#7a5230', '#8f6238', '#a9764a', '#5b3b20']), 2.6, 0.085);

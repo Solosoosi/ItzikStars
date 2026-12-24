@@ -513,6 +513,83 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       put(tube(0.17, 0.17, 1.1, 12), '#2b2b38', { at: [0, 0, -0.45], turn: [90, 0, 0] });
       for (const z of [-0.8, -0.55, -0.3, -0.05]) put(ring(0.17, 0.04, 360, 12), '#5b6272', { at: [0, 0, z], line: 0 });
       break;
+    case 'paddle':
+      // A bat for table tennis: red on top, black below.
+      put(tube(1, 1, 0.12, 28), '#d9a866', { at: [0, 0, 0.9], shine: 0.2 });
+      put(tube(0.97, 0.97, 0.1, 28), color, { at: [0, 0.08, 0.9], shine: 0.2, line: 0.5 });
+      put(tube(0.97, 0.97, 0.1, 28), '#23232b', { at: [0, -0.08, 0.9], shine: 0.2, line: 0.5 });
+      put(block(1.2, 0.2, 0.34, 0.08), '#d9a866', { at: [0, 0, 0.12], shine: 0.2 });
+      put(tube(0.17, 0.2, 0.95, 12), '#d9a866', { at: [0, 0, -0.45], turn: [90, 0, 0], shine: 0.2 });
+      break;
+    case 'guitar': {
+      // The strings look up, and the neck goes forward.
+      const wood = darker(color, 0.45);
+      for (const [z, wide] of [[-1.15, 0.92], [-0.1, 0.72]]) {
+        put(tube(wide, wide, 0.44, 26), wood, { at: [0, 0, z] });
+        put(tube(wide * 0.94, wide * 0.94, 0.06, 26), color, { at: [0, 0.23, z], shine: 0.8, line: 0 });
+      }
+      put(block(0.94, 0.44, 0.7, 0.12), wood, { at: [0, 0, -0.55], line: 0.3 });
+      put(block(0.86, 0.06, 0.7, 0.02), color, { at: [0, 0.23, -0.55], shine: 0.8, line: 0 });
+      put(tube(0.27, 0.27, 0.05, 20), '#2a1a12', { at: [0, 0.26, -0.2], line: 0 });
+      put(ring(0.29, 0.035, 360, 20), '#ffe0a3', { at: [0, 0.27, -0.2], turn: [90, 0, 0], line: 0 });
+      put(block(0.62, 0.08, 0.13, 0.03), '#2a1a12', { at: [0, 0.29, -1.2] });
+      put(block(0.27, 0.13, 2, 0.04), '#5a3422', { at: [0, 0.27, 1.05] });
+      for (const z of [0.5, 0.85, 1.2, 1.55, 1.85]) put(block(0.28, 0.02, 0.035, 0.005), '#ffe0a3', { at: [0, 0.345, z], line: 0 });
+      for (const x of [-0.08, 0, 0.08]) put(block(0.014, 0.014, 3.2, 0.004), '#ffffff', { at: [x, 0.365, 0.42], line: 0 });
+      put(block(0.44, 0.14, 0.6, 0.06), wood, { at: [0, 0.22, 2.25] });
+      for (const side of [-1, 1]) for (const z of [2.08, 2.3, 2.48]) put(ball(0.065, 8), '#f4f8ff', { at: [side * 0.27, 0.22, z], line: 0.4 });
+      break;
+    }
+    case 'hammer': {
+      // The head is across, so its flat face hits.
+      put(tube(0.14, 0.17, 2.9, 14), '#b5763a', { at: [0, 0, 0.75], turn: [90, 0, 0], shine: 0.2 });
+      put(tube(0.2, 0.22, 0.9, 14), '#23232b', { at: [0, 0, -0.5], turn: [90, 0, 0], shine: 0.1 });
+      put(block(1.5, 0.78, 0.78, 0.14), color, { at: [0, 0, 2.15], shine: 0.9 });
+      for (const side of [-1, 1]) {
+        put(tube(0.5, 0.5, 0.24, 20), lighter(color, 0.2), { at: [side * 0.86, 0, 2.15], turn: [0, 0, 90], shine: 1 });
+        put(tube(0.42, 0.42, 0.14, 20), darker(color, 0.2), { at: [side * 0.7, 0, 2.15], turn: [0, 0, 90], shine: 0.9 });
+      }
+      put(block(0.5, 0.82, 0.82, 0.04), '#ffc93c', { at: [0, 0, 2.15], line: 0.4 });
+      break;
+    }
+    case 'cake': {
+      // Biscuits, cream, biscuits, cream, and a cherry on top.
+      const cream = '#fff4de';
+      for (const [i, y] of [-0.62, -0.22, 0.18].entries()) {
+        put(block(1.7, 0.2, 1.7, 0.08), i % 2 ? darker(color, 0.12) : color, { at: [0, y, 0], turn: [0, i * 4 - 4, 0], shine: 0.15 });
+        put(bend(block(1.62, 0.22, 1.62, 0.1), (p) => p.set(p.x * (1 + 0.03 * Math.sin(p.z * 9)), p.y, p.z * (1 + 0.03 * Math.sin(p.x * 8)))), cream, { at: [0, y + 0.19, 0], shine: 0.4 });
+      }
+      for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) put(ball(0.2, 12), cream, { at: [x, 0.56, z], size: [1, 1.2, 1], shine: 0.4 });
+      put(ball(0.24, 14), '#e5243b', { at: [0, 0.68, 0], shine: 1 });
+      put(tube(0.02, 0.025, 0.34, 6), '#5a7a2a', { at: [0.05, 0.98, 0], turn: [0, 0, -18], line: 0.4 });
+      for (const [x, z, tint] of [[-0.3, 0.25, '#ff5da2'], [0.35, 0.15, '#3fd0ff'], [0.1, -0.45, '#ffd23f'], [-0.4, -0.2, '#5fcf5a'], [0.25, 0.5, '#8f5bff']] as const) put(pill(0.035, 0.13, 6), tint, { at: [x, 0.5, z], turn: [90, x * 200, 0], line: 0 });
+      break;
+    }
+    case 'anchor': {
+      // The arms are in front, and the ring for the rope is at the back.
+      const steel = { shine: 0.8 };
+      put(tube(0.16, 0.19, 2.1, 14), color, { turn: [90, 0, 0], ...steel });
+      put(ring(0.27, 0.09, 360, 18), lighter(color, 0.15), { at: [0, 0, -1.28], turn: [90, 0, 0], ...steel });
+      put(tube(0.11, 0.11, 1.15, 12), color, { at: [0, 0, -0.72], turn: [0, 0, 90], ...steel });
+      for (const side of [-1, 1]) put(ball(0.16, 10), '#ffc93c', { at: [side * 0.6, 0, -0.72], ...steel });
+      put(sweep([[-0.78, 0, 0.35], [-0.56, 0, 0.78], [0, 0, 1.06], [0.56, 0, 0.78], [0.78, 0, 0.35]], [0.08, 0.16, 0.2, 0.16, 0.08]), color, steel);
+      for (const side of [-1, 1]) put(cone(0.27, 0.5, 4), lighter(color, 0.15), { at: [side * 0.78, 0, 0.32], turn: [-90, side * 24, 0], size: [1, 1, 0.45], ...steel });
+      break;
+    }
+    case 'garland':
+      // It lies flat and turns. Flowers in every color, and leaves between them.
+      put(ring(0.72, 0.08, 360, 30), '#3f9a45', { turn: [90, 0, 0] });
+      for (let i = 0; i < 12; i++) {
+        const turn = (i / 12) * Math.PI * 2;
+        const tint = [color, '#ffffff', '#ffb02e', '#ff5d5d'][i % 4];
+        const [x, z] = [Math.cos(turn) * 0.72, Math.sin(turn) * 0.72];
+        for (let n = 0; n < 5; n++) {
+          const leaf = turn + (n / 5) * Math.PI * 2;
+          put(ball(0.115, 8), tint, { at: [x + Math.cos(leaf) * 0.13, 0.07, z + Math.sin(leaf) * 0.13], size: [1, 0.6, 1], shine: 0.2, line: 0.5 });
+        }
+        put(ball(0.075, 8), '#ffe45c', { at: [x, 0.14, z], line: 0 });
+      }
+      break;
     case 'sausage': {
       // Fresh from the grill, bent like a smile.
       const curve = (p: Vector3) => p.set(p.x, p.y + p.z * p.z * 0.09 - 0.1, p.z);

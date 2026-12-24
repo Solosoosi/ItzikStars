@@ -49,6 +49,8 @@ export const brawlerTitle = (def: BrawlerDef): string => (hebrew() && def.hebrew
 function hebrewWords(def: BrawlerDef, ability: Ability): { name: string; description: string; shout?: string } | undefined {
   const words = def.hebrew;
   if (ability === def.super) return words?.super;
+  // First the second one: whoever chose it has it in both places.
+  if (ability === def.secondGadget) return words?.secondGadget;
   if (ability === def.gadget) return words?.gadget;
   if (ability === def.secondAttack && words?.secondAttack) return words.secondAttack;
   const other = def.otherSupers?.indexOf(ability) ?? -1;

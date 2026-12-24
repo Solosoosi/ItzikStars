@@ -53,12 +53,26 @@ export const goni: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'muscle',
     name: 'Push-ups',
     description: 'Hits harder for 6 seconds. Every time he trains, he gets even stronger.',
     cooldown: 0.9,
     pump: { damage: 20, rate: 0, seconds: 6, grows: true },
     pushups: true,
     color: '#ff9d5c',
+  },
+  secondGadget: {
+    kind: 'throw',
+    logo: 'clothes',
+    name: 'Pile of Clothes',
+    description: 'A whole shelf comes down. Nobody runs fast under five sweaters.',
+    damage: 300,
+    range: 6,
+    radius: 1.3,
+    count: 4,
+    scatter: 1.1,
+    effects: { slow: { percent: 55, seconds: 2 } },
+    look: { shape: 'shirt', color: '#ff7ab8', others: [{ shape: 'jeans', color: '#4f7fc4' }, { shape: 'sock', color: '#ffd84a' }, { shape: 'shirt', color: '#5fcf5a' }] },
   },
   stars: [
     {
@@ -122,5 +136,6 @@ export const goni: BrawlerDef = {
     attack: { name: 'בגדים יד שנייה', description: "חולצה, ג'ינס וגרב עפים רחוק זה מזה ונפגשים בנקודה אחת. כדאי לכוון גם את המרחק!" },
     super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. ילדי סנטר יוצאים ממנו בלי הפסקה, עד שמישהו שובר אותו.' },
     gadget: { name: 'שכיבות סמיכה', description: 'מכה חזק יותר ל־6 שניות. בכל פעם שהוא מתאמן הוא נהיה עוד יותר חזק.' },
+    secondGadget: { name: 'ערימת בגדים', description: 'מדף שלם נופל על כולם. קשה לרוץ מתחת לחמישה סוודרים.' },
   },
 };

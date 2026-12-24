@@ -1196,6 +1196,18 @@ input::placeholder { color: #6d6585; }
   color: var(--ink);
 }
 
+/* The pictures of the gadgets have colors and lines of their own, so they get more room. */
+.gadget-info > .icon.drawn { padding: 0.08rem; }
+
+.star-power.green > .icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  padding: 0.14rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 28%, #8fc79a, #3a7a50 74%);
+}
+
 .move p {
   color: var(--pale);
   font-size: 0.92rem;
@@ -1284,6 +1296,16 @@ input::placeholder { color: #6d6585; }
 .star-power[aria-pressed="true"] > .icon {
   color: var(--sun);
   filter: drop-shadow(0 0 5px rgb(255 201 60 / 0.7));
+}
+
+.star-power.green[aria-pressed="true"] {
+  border-color: #7dff8e;
+  background: linear-gradient(rgb(100 235 120 / 0.34), rgb(40 180 90 / 0.2));
+}
+
+.star-power.green[aria-pressed="true"] > .icon {
+  background: radial-gradient(circle at 50% 28%, #b9f7a5, #2fb457 74%);
+  filter: drop-shadow(0 0 5px rgb(125 255 142 / 0.7));
 }
 
 .gears {
@@ -2091,8 +2113,9 @@ li.spot {
 
 .try-power .icon { color: #ff8b7a; font-size: 1.2rem; }
 .try-power.big-one .icon { color: var(--sun); }
-.try-power.green-one .icon { color: #7dff8e; }
+.try-power.green-one .icon { font-size: 1.7rem; margin: -0.25rem; margin-inline-end: -0.2rem; }
 
+.try-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .try-stars { display: flex; gap: 0.5rem; }
 
 .try-stars button {
@@ -2119,6 +2142,17 @@ li.spot {
 }
 
 .try-stars button[aria-pressed="true"] .icon { color: var(--sun); }
+
+.try-stars.green button[aria-pressed="true"] {
+  border-color: #7dff8e;
+  background: linear-gradient(rgb(100 235 120 / 0.4), rgb(40 180 90 / 0.25));
+}
+
+.try-stars.green .icon { width: 1.9em; height: 1.9em; margin-block: -0.3em; }
+
+@media (orientation: portrait) {
+  .try-picks { grid-template-columns: 1fr; }
+}
 
 .joining {
   display: flex;
@@ -2258,6 +2292,8 @@ input.code {
   .screen { gap: 0.5rem 0.9rem; }
   .window.try { gap: 0.5rem; padding-bottom: 0.7rem; }
   .try .btn.big { min-height: 46px; }
+  .try-power { min-height: 0; line-height: 1.15; }
+  .try-about { gap: 0.3rem; }
   .matches { gap: 0.55rem 0.9rem; }
   .preview { padding: 0.45rem; gap: 0.3rem; }
   .preview h2 { font-size: 1.2rem; }
@@ -2284,6 +2320,7 @@ input.code {
   .move h3 { font-size: 0.95rem; line-height: 1.1; }
   .move p { font-size: 0.79rem; line-height: 1.12; }
   .move > .icon { width: 1.9rem; height: 1.9rem; padding: 0.32rem; }
+  .star-power.green > .icon { width: 2.4rem; height: 2.4rem; }
   .star-power { min-height: 44px; padding-block: 0.2rem; }
   .results .team { gap: 0.3rem; padding: 0.35rem; }
   .results .score { min-height: 2.3rem; padding-block: 0; }
@@ -2315,16 +2352,18 @@ input.code {
 
 /* Phones held sideways where the bars of the browser take their share too, like an iPhone. */
 @media (max-height: 370px) and (orientation: landscape) {
-  .about { padding: 0.25rem 0.55rem; gap: 0.18rem; }
+  .about { padding: 0.15rem 0.55rem; gap: 0.12rem; }
   .about header .name { font-size: 1.3rem; }
-  .about .fact { font-size: 0.76rem; line-height: 1.2; }
+  .about .fact { font-size: 0.74rem; line-height: 1.12; padding-block: 0; }
   .move h3 { font-size: 0.88rem; line-height: 1.05; }
+  .about .tabs button { min-height: 27px; }
   .tabs button { min-height: 30px; white-space: nowrap; font-size: 0.86rem; }
-  .tabs .icon { display: none; }
-  .move p { font-size: 0.74rem; line-height: 1.08; }
+  .tabs.kinds .icon { display: none; }
+  .move p { font-size: 0.73rem; line-height: 1.04; }
   .about h4 { font-size: 0.78rem; }
   .star-power { gap: 0.45rem; padding: 0.15rem 0.45rem; }
   .star-power > .icon { width: 1.4rem; height: 1.4rem; }
+  .star-power.green > .icon { width: 2.2rem; height: 2.2rem; padding: 0.08rem; }
   .star-power small { font-size: 0.8rem; line-height: 1.18; }
 }
 
@@ -2332,14 +2371,18 @@ input.code {
 @media (max-height: 370px) and (orientation: landscape) {
   .window.try { grid-template-rows: auto minmax(4rem, 1fr) auto auto; gap: 0.35rem; padding-bottom: 0.5rem; }
   .window.try header { padding-block: 0.15rem; }
+  .try .cards { grid-template-columns: repeat(auto-fill, minmax(3.4rem, 1fr)); gap: 0.4rem; }
+  .try .card .name { font-size: 0.72rem; }
   .try-about { gap: 0.2rem; }
   .try-power { min-height: 0; font-size: 0.8rem; }
   .try-stars button { min-height: 38px; }
 }
 
-/* Phones held sideways: no room for signs next to these words. */
-@media (max-width: 900px) and (orientation: landscape) {
-  .about .tabs .icon { display: none; }
+/* Phones: five words do not fit next to each other. Only the open page says its name, the others show their sign. */
+@media (max-width: 900px) and (orientation: landscape), (max-width: 560px) {
+  .about .tabs .icon { width: 1.3rem; height: 1.3rem; }
+  .about .tabs button { white-space: nowrap; }
+  .about .tabs button:not([aria-pressed="true"]) .word { display: none; }
 }
 
 /* Small phones. */

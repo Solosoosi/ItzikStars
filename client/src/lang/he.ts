@@ -132,6 +132,8 @@ export const HEBREW = {
   Powers: 'כוחות',
   'Star power': 'כוח כוכב',
   'Add-ons': 'תוספות',
+  Gadget: 'גאדג׳ט',
+  'Your gadget: pick one': 'בוחרים גאדג׳ט אחד:',
   'Your star power: pick one': 'בוחרים כוח כוכב אחד:',
   'Your add-ons: pick two': 'בוחרים שתי תוספות:',
 
@@ -217,7 +219,7 @@ export const HEBREW = {
   'Three seconds without a fight, and your health comes back.': 'שלוש שניות בלי קרב, והחיים חוזרים.',
   'On the training ground you can try every brawler.': 'במגרש האימונים אפשר לנסות את כל הדמויות.',
   'A power cube makes your whole team stronger.': 'קוביית כוח מחזקת את כל הקבוצה.',
-  'Every brawler has two star powers. Try both!': 'לכל דמות יש שני כוחות כוכב. נסו את שניהם!',
+  'Every brawler has two star powers and two gadgets. Try them all!': 'לכל דמות יש שני כוחות כוכב ושני גאדג׳טים. נסו את כולם!',
   'Tap the red button to shoot at the closest enemy, or pull it to aim.': 'לחיצה על הכפתור האדום יורה ביריב הקרוב. אפשר גם למשוך ולכוון.',
 
   // During a match

@@ -36,6 +36,7 @@ export const shabota: BrawlerDef = {
   },
   gadget: {
     kind: 'shoot',
+    logo: 'bowling',
     name: 'Strike!',
     description: 'Rolls a bowling ball that knocks everybody over like pins.',
     shout: 'Hayda Shabota!',
@@ -46,6 +47,18 @@ export const shabota: BrawlerDef = {
     pierce: true,
     effects: { knockback: 1.8 },
     look: { shape: 'bowling ball', color: '#5b3fd6' },
+  },
+  secondGadget: {
+    kind: 'dash',
+    logo: 'tackle',
+    name: 'Sliding Tackle',
+    description: 'Slides over the grass and takes everybody off their feet.',
+    damage: 850,
+    range: 5,
+    speed: 13,
+    slides: true,
+    effects: { slow: { percent: 45, seconds: 1.8 } },
+    color: '#8dffc4',
   },
   stars: [
     {
@@ -103,5 +116,6 @@ export const shabota: BrawlerDef = {
     attack: { name: 'בעיטה חופשית', description: 'בועט כדורגל שקופץ מהקירות.', shout: 'פנאן!' },
     super: { name: 'דריבל', description: 'רץ 5 שניות עם הכדור ברגל, וכל מי שנוגעים בו חוטף נזק.', shout: 'פנאן!' },
     gadget: { name: 'סטרייק!', description: 'מגלגל כדור באולינג שמעיף את כולם כמו פינים.', shout: 'היידה שבותה!' },
+    secondGadget: { name: 'תיקול', description: 'גלישה על הדשא שמפילה את כל מי שבדרך.' },
   },
 };

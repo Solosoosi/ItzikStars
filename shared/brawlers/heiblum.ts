@@ -32,6 +32,7 @@ export const heiblum: BrawlerDef = {
   },
   gadget: {
     kind: 'throw',
+    logo: 'head',
     name: 'Head Over Walls',
     description: 'Takes off his own head and throws it. This one never misses.',
     damage: 1300,
@@ -39,6 +40,16 @@ export const heiblum: BrawlerDef = {
     radius: 1.5,
     effects: { slow: { percent: 40, seconds: 1.5 } },
     look: { shape: 'head', color: '#74593a' },
+  },
+  secondGadget: {
+    kind: 'buff',
+    logo: 'disguise',
+    name: 'Disguise',
+    description: 'A mustache and glasses, and no enemy sees that it is him. For 3.5 seconds.',
+    hides: { seconds: 3.5 },
+    speed: { percent: 20, seconds: 3.5 },
+    says: '🥸',
+    color: '#cfe8d5',
   },
   stars: [
     {
@@ -113,5 +124,6 @@ export const heiblum: BrawlerDef = {
     attack: { name: 'אוזניות', description: 'זורק עליכם אוזניות. זה כואב, אבל 4 מתוך 10 פשוט מפספסות.' },
     super: { name: 'כלום', description: 'לא עושה כלום. באמת, שום דבר.', shout: 'אה... מה רציתי לעשות?' },
     gadget: { name: 'איפה הראש שלי?', description: 'מוריד את הראש וזורק אותו מעל קירות. הפעם הוא לא מפספס.' },
+    secondGadget: { name: 'תחפושת', description: 'שפם ומשקפיים, ואף אויב לא רואה שזה הוא. עובד 3.5 שניות.' },
   },
 };

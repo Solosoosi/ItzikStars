@@ -500,6 +500,14 @@ export class Bot {
     if (ability.kind === 'buff') {
       if (ability.rewinds) return f.past.length > 0 && f.past[0].hp - f.hp > f.maxHp * 0.35 ? now : undefined;
       if (ability.reloads) return this.mood === 'fight' && f.ammo < 0.9 && near < reach ? now : undefined;
+      // Almost out, and somebody is about to finish it.
+      if (ability.stands) return near < 6 && health < 0.3 ? now : undefined;
+      // Good for everything a bit, so it is for when things look bad.
+      if (ability.oneOf) return near < 7 && health < 0.55 ? now : undefined;
+      // Gone before they see it coming, or right when it gets dangerous.
+      if (ability.hides) return fleeing || (near < 5 && health < 0.45) || (this.mood === 'fight' && near > BUSH_SIGHT && near < reach + 3 && health > 0.6) ? now : undefined;
+      // Over them, when they are close enough to get there in time.
+      if (ability.ride) return fleeing || (this.mood === 'fight' && near > 1.2 && near < 4.5 && health > 0.35) ? now : undefined;
       if (ability.climbs) return near < 7 && (fleeing || (hidden && this.mood === 'fight' && this.odds > 0.9)) ? now : undefined;
       if (ability.heal) {
         const hurt = [f, ...this.mates].filter((o) => distance(o.x, o.y, f.x, f.y) <= (ability.radius ?? 0));
@@ -515,6 +523,10 @@ export class Bot {
       return wall ? { slot: 4, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: 1.5 } : undefined;
     }
     if (ability.kind === 'summon' && ability.decoy) return near < 6 && health < 0.65 ? { slot: 4, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: 1 } : undefined;
+    // Runs off, and leaves something bad for whoever comes after.
+    if (ability.kind === 'dash' && ability.damage === 0 && ability.drops) return near < 2.4 && (fleeing || health < 0.6) ? { slot: 4, angle: wayOut(f, foes, ability, world.grid), distance: ability.range } : undefined;
+    // A helper stands in front of us.
+    if (ability.kind === 'summon' && ability.weapon) return near < ability.weapon.range + 3 && this.mood !== 'hide' ? { slot: 4, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: Math.min(ability.range, near * 0.6) } : undefined;
     // Only a way to get somewhere: out of trouble, or over the wall to somebody who hides there.
     if (ability.kind === 'dash' && ability.damage === 0) {
       if (fleeing) return { slot: 4, angle: wayOut(f, foes, ability, world.grid), distance: ability.range };

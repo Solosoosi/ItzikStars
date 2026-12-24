@@ -6,9 +6,10 @@ import { Self } from '../client/src/game/self.ts';
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { GadgetAbility } from '../shared/brawlers/types.ts';
 import { DT, GADGET_USES, GADGET_WAIT, MAX_AMMO } from '../shared/config.ts';
+import { gadgetsOf, readKit, withKit } from '../shared/kit.ts';
 import { distance } from '../shared/math.ts';
 import type { WireSelf } from '../shared/protocol.ts';
-import { isClimbing, isHacked, isSuper, walkingSpeed } from '../shared/sim/fighter.ts';
+import { createFighter, isClimbing, isHacked, isSuper, walkingSpeed } from '../shared/sim/fighter.ts';
 import { Grid, Tile } from '../shared/sim/grid.ts';
 import { World } from '../shared/sim/world.ts';
 import { attack, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
@@ -17,7 +18,7 @@ const OPEN = ['..........', '..........', '.1.2......', '..........', '.........
 const FAR = ['..............', '..............', '.1..........2.', '..............', '..............'];
 const WALL = ['..............', '.1..###.....2.', '..............'];
 
-const words = { name: 'Gadget', description: '', color: '#ffffff' };
+const words = { name: 'Gadget', description: '', color: '#ffffff', logo: 'sandwich' as const };
 const fist: GadgetAbility = { ...words, kind: 'punch', damage: 500, range: 3, angle: 360 };
 const climb: GadgetAbility = { ...words, kind: 'buff', climbs: { seconds: 1 } };
 const blink: GadgetAbility = { ...words, kind: 'dash', damage: 0, range: 4, speed: 20, teleport: true };
@@ -74,8 +75,8 @@ describe('the green button', () => {
     expect(me.gadgets).toBe(GADGET_USES);
   });
 
-  test('everybody can use theirs, in every direction, without breaking anything', () => {
-    for (const def of BRAWLERS) {
+  test('everybody can use both of theirs, in every direction, without breaking anything', () => {
+    for (const def of BRAWLERS.flatMap((b) => ([0, 1] as const).map((n) => withKit(b, { star: 0, gadget: n })))) {
       for (const angle of [0, 135, 270]) {
         const { world, me } = duel(WALL, def);
         world.command(me, gadget(angle, 4));
@@ -201,12 +202,88 @@ describe('kinds of gadgets', () => {
     expect(me.pump?.damage).toBeCloseTo(0.4);
   });
 
+  test('an anchor pulls the first one all the way, but never past whoever threw it', () => {
+    const anchor: GadgetAbility = { ...words, kind: 'shoot', damage: 100, range: 11, speed: 20, effects: { knockback: -20 }, look: { shape: 'anchor', color: '#5b6b80' } };
+    const { world, me, foe } = duel(FAR, { gadget: anchor });
+    world.command(me, gadget());
+    run(world, 2);
+    expect(foe.x).toBeGreaterThan(me.x + 0.7);
+    expect(distance(me.x, me.y, foe.x, foe.y)).toBeLessThan(1.6);
+  });
+
+  test('a row lands across the way you throw, and burns from one side to the other', () => {
+    const fire: GadgetAbility = { ...words, kind: 'throw', damage: 100, range: 6, radius: 0.6, count: 5, scatter: 1, row: true, pool: { radius: 0.6, seconds: 3, damage: 200, color: '#ff7a1a' }, look: { shape: 'flame', color: '#ff8a2b' } };
+    const rows = Array.from({ length: 9 }, (_, y) => (y === 4 ? '.1..........2.' : '..............'));
+    const { world, me } = duel(rows, { gadget: fire });
+    world.command(me, gadget(0, 5));
+    run(world, 2);
+    const spots = world.pools.map(({ x, y }) => [Math.round((x - me.x) * 10) / 10, Math.round((y - me.y) * 10) / 10]).sort(([, a], [, b]) => a - b);
+    expect(spots).toEqual([-2, -1, 0, 1, 2].map((y) => [5, y]));
+  });
+
+  test('an extra life: health runs out, but nobody goes down until it is over', () => {
+    const { world, me, foe } = duel(FAR, { gadget: { ...words, kind: 'buff', stands: { seconds: 2 } } });
+    world.command(me, gadget());
+    for (let i = 0; i < 5; i++) world.hurt(me, 5000, foe, true);
+    expect(me.alive).toBe(true);
+    expect(me.hp).toBe(1);
+    run(world, 2.1);
+    world.hurt(me, 50, foe, true);
+    expect(me.alive).toBe(false);
+  });
+
+  test('a surprise is one of them, and all of them come some day', () => {
+    const got = new Set<string>();
+    for (let i = 0; i < 30; i++) {
+      const { world, me } = duel(FAR, { gadget: { ...words, kind: 'buff', oneOf: [{ heal: 500 }, { reloads: true }, { shield: { percent: 50, seconds: 2 } }] } });
+      for (let n = 0; n < i; n++) world.random();
+      [me.hp, me.ammo] = [1000, 0];
+      world.command(me, gadget());
+      const now = [me.hp > 1000 && 'heal', me.ammo > 1 && 'reload', me.guard && 'shield'].filter(Boolean);
+      expect(now.length).toBe(1);
+      got.add(String(now[0]));
+    }
+    expect(got.size).toBe(3);
+  });
+
+  test('a cloud stays behind whoever runs off, and running into somebody does nothing', () => {
+    const cloud = { count: 1, scatter: 0, damage: 300, radius: 1.5, look: { shape: 'cloud' as const, color: '#9fcf4a' } };
+    const { world, me, foe } = duel(['..............', '.1.2..........', '..............'], { gadget: { ...words, kind: 'dash', damage: 0, range: 5, speed: 15, drops: cloud } });
+    const before = foe.hp;
+    world.command(me, gadget(0, 5));
+    run(world, 0.3);
+    expect(foe.hp).toBe(before);
+    expect(me.x).toBeGreaterThan(5);
+    [foe.x, foe.y] = [1.5, 1.5];
+    run(world, 0.4);
+    expect(foe.hp).toBe(before - 300);
+  });
+
   test('all attacks are back at once', () => {
     const { world, me } = duel(FAR, { gadget: { ...words, kind: 'buff', reloads: true } });
     me.ammo = 0.2;
     world.command(me, gadget());
     expect(me.ammo).toBe(me.magazine);
   });
+});
+
+test('every gadget has a picture of its own', () => {
+  const logos = BRAWLERS.flatMap(gadgetsOf).map((ability) => ability.logo);
+  expect(new Set(logos).size).toBe(BRAWLERS.length * 2);
+});
+
+test('the green button does what the player chose', () => {
+  for (const def of BRAWLERS) {
+    const [first, second] = gadgetsOf(def);
+    for (const star of [0, 1] as const) {
+      expect(withKit(def, { star, gadget: 0 }).gadget, def.id).toEqual(first);
+      expect(withKit(def, { star, gadget: 1 }).gadget, def.id).toEqual(second);
+    }
+    expect(withKit(def, readKit({ gadget: 1 })), 'made once').toBe(withKit(def, readKit({ gadget: 1 })));
+    expect(createFighter(0, 'Me', def, 0, false, readKit({ gadget: 1 })).def.gadget).toEqual(second);
+  }
+  // Nonsense from outside means the first one.
+  for (const gadget of [2, '1', null, undefined]) expect(readKit({ gadget }).gadget).toBe(0);
 });
 
 test('whoever is random gets every super and both attacks, now and then', () => {

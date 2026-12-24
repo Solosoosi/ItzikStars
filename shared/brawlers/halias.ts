@@ -51,12 +51,31 @@ export const halias: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'sandwich',
     name: "Heiblum's Sandwich",
     description: 'Eats it all by himself, and gets a lot of health back.',
     heal: 1900,
     cooldown: 0.7,
     drinks: { shape: 'sandwich', color: '#e7b35c' },
     color: '#ffd08a',
+  },
+  secondGadget: {
+    kind: 'dash',
+    logo: 'fart',
+    name: 'Turbo Fart',
+    description: 'Shoots off with a giant fart. Whoever is behind him gets all of it.',
+    damage: 0,
+    range: 5,
+    speed: 15,
+    drops: {
+      count: 1,
+      scatter: 0,
+      damage: 500,
+      radius: 1.7,
+      pool: { radius: 1.7, seconds: 2.5, damage: 350, color: '#9fcf4a' },
+      look: { shape: 'cloud', color: '#9fcf4a' },
+    },
+    color: '#9fcf4a',
   },
   stars: [
     {
@@ -117,5 +136,6 @@ export const halias: BrawlerDef = {
     attack: { name: 'נזלת ופלוצים', description: 'פעם נזלת דביקה משני הנחיריים, ופעם פלוץ מסריח שעובר דרך כולם. וחוזר חלילה.' },
     super: { name: 'שקט ובלתי נראה', description: 'נעלם בתוך ענן ל־6 שניות ורץ מהר יותר. רואים אותו רק כשהוא תוקף, נפגע או ממש קרוב.' },
     gadget: { name: 'הכריך של הייבלום', description: 'אוכל את כולו לבד, ומקבל הרבה חיים בחזרה.' },
+    secondGadget: { name: 'פלוץ טורבו', description: 'פלוץ ענק דוחף אותו קדימה. מי שמאחוריו חוטף את הכול.' },
   },
 };

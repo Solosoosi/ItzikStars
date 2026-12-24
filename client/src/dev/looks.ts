@@ -22,6 +22,7 @@ import type {
   ShirtStyle,
 } from '../../../shared/brawlers/types.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
+import { gadgetLogo, LOGO_NAMES } from '../ui/logos.ts';
 import { Character } from '../view/character.ts';
 import { flyingThing } from '../view/flying.ts';
 import { outlineMaterial, skinMaterial } from '../view/materials.ts';
@@ -64,7 +65,7 @@ const PARTS: Part[] = [
     view: 'head',
     shots: all<HairStyle>({
       short: HAIR, messy: HAIR, fringe: '#3b2417', bowl: HAIR, tousled: '#4e3220', crop: '#1f1715', trim: '#1f1715', shaggy: '#a87c3e', curtain: '#241a16', wavy: '#8a5a2c',
-      curly: '#3b2417', 'curly top': HAIR, 'short curls': '#241a16', mop: '#3b2417', mullet: HAIR, buzz: HAIR, spiky: '#e8b53a', afro: '#2b1a12', side: HAIR,
+      curly: '#3b2417', 'curly top': HAIR, 'curly fringe': '#35231a', 'short curls': '#241a16', mop: '#3b2417', mullet: HAIR, buzz: HAIR, spiky: '#e8b53a', afro: '#2b1a12', side: HAIR,
       long: '#8a4a25', ponytail: '#e8b53a', bun: '#3b2417', mohawk: '#e5484d', 'bald on top': HAIR,
     }).map(([style, color]) => ({ name: style, look: { ...plain, hair: { style, color } } })),
   },
@@ -160,7 +161,7 @@ const PARTS: Part[] = [
     code: 'look.extras',
     view: 'person',
     shots: all<ExtraStyle>({
-      backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', 'silver chains': '#ffc93c', beads: '#1d1a24', 'bead collar': '#ffc93c', belt: '#ffc93c', strap: '#1f1f27', pouch: '#d8432f', balloon: '#ff3f5e', watch: '#ffc93c', 'gold watch': '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', blush: '#ffc93c', 'face paint': '#ffc93c',
+      backpack: '#e5484d', cape: '#e5484d', scarf: '#ffc93c', chain: '#ffc93c', 'silver chains': '#ffc93c', beads: '#1d1a24', 'bead collar': '#ffc93c', belt: '#ffc93c', strap: '#1f1f27', pouch: '#d8432f', balloon: '#ff3f5e', watch: '#ffc93c', 'gold watch': '#ffc93c', earrings: '#ffc93c', freckles: '#ffc93c', moles: '#ffc93c', 'rock hand': '#ffc93c', blush: '#ffc93c', 'face paint': '#ffc93c',
       braces: '#ffc93c', barefoot: '#ffc93c', boots: '#ffc93c', wraps: '#ffc93c', sidelocks: '#ffc93c', flowers: '#ff5f9e',
     }).map(([extra, extrasColor]) => ({
       name: extra,
@@ -176,7 +177,8 @@ const PARTS: Part[] = [
     shots: all<ProjectileShape>({
       bullet: '#ffd23f', laser: '#ff4d6d', ball: '#2f7bff', football: '#ffffff', star: '#ffd23f', wave: '#b06bff', note: '#7a42ea',
       bottle: '#2fa36b', bomb: '#2b2b38', rocket: '#e5484d', card: '#ffffff', pizza: '#ffb347', book: '#e5484d',
-      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#7a3f1d', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', javelin: '#6d3fc4', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', nail: '#aeb8cc', stone: '#9c9a94', balloon: '#ff3f5e', 'cloud stick': '#3fc8f0', hand: '#e3b08a', snowball: '#f2f8ff', barrel: '#a8672f', cart: '#aab6c6', flame: '#ff6a1f', friend: '#ffb3a7', 'bowling ball': '#5b3fd6', boomerang: '#ff8a2b', 'cricket bat': '#e0b878', sausage: '#a8482e', totem: '#b5763a',
+      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#f5b81c', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', javelin: '#6d3fc4', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', nail: '#aeb8cc', stone: '#9c9a94', balloon: '#ff3f5e', 'cloud stick': '#3fc8f0', hand: '#e3b08a', snowball: '#f2f8ff', barrel: '#a8672f', cart: '#aab6c6', flame: '#ff6a1f', friend: '#ffb3a7', 'bowling ball': '#5b3fd6', boomerang: '#ff8a2b', 'cricket bat': '#e0b878', sausage: '#a8482e', totem: '#b5763a',
+      paddle: '#e5384b', guitar: '#c8502b', hammer: '#9aa6b8', cake: '#8a5a3a', anchor: '#5b6b80', garland: '#ff7ab8',
     }).map(([thing, color]) => ({ name: thing, thing, color })),
   },
 ];
@@ -234,6 +236,21 @@ for (const part of PARTS) {
   for (const shot of part.shots) {
     const figure = document.createElement('figure');
     figure.append(photograph(shot, part), Object.assign(document.createElement('figcaption'), { textContent: shot.name }));
+    grid.append(figure);
+  }
+  section.append(title, grid);
+  document.body.append(section);
+}
+if (!only || only === 'logos') {
+  const section = Object.assign(document.createElement('section'), { id: 'logos' });
+  const title = document.createElement('h2');
+  title.append('Pictures for the green button', Object.assign(document.createElement('code'), { textContent: 'gadget.logo' }));
+  const grid = document.createElement('div');
+  for (const name of LOGO_NAMES) {
+    const figure = document.createElement('figure');
+    const picture = gadgetLogo(name);
+    picture.style.cssText = 'display: block; padding: 13%; border-radius: 50%; background: radial-gradient(circle at 50% 28%, #b9f7a5, #2fb457 74%)';
+    figure.append(picture, Object.assign(document.createElement('figcaption'), { textContent: name }));
     grid.append(figure);
   }
   section.append(title, grid);

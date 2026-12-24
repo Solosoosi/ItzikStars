@@ -8,7 +8,7 @@ import type { Ability, BrawlerDef } from '../shared/brawlers/types.ts';
 import { abilitiesOf } from '../shared/sim/fighter.ts';
 import { worthOf } from '../tools/balance.ts';
 import { GEARS } from '../shared/gears.ts';
-import { withStar } from '../shared/kit.ts';
+import { gadgetsOf, withStar } from '../shared/kit.ts';
 import { BODY_RADIUS, MAX_AMMO } from '../shared/config.ts';
 import { MAPS, mapsFor } from '../shared/maps/index.ts';
 import { findMode, MODES } from '../shared/modes/index.ts';
@@ -21,7 +21,8 @@ function fullDamage(ability: Ability): number {
   switch (ability.kind) {
     case 'shoot':
       if (ability.cloud) return ability.damage * (1 + Math.ceil(ability.cloud.stays / ability.cloud.every)) + burn;
-      return (ability.farDamage ?? ability.damage) * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
+      // In every direction at once: at most a quarter of them fits into one person.
+      return (ability.farDamage ?? ability.damage) * (ability.bullets ?? 1) * (ability.bursts ?? 1) * ((ability.spread ?? 0) > 270 ? 0.25 : 1) + burn;
     case 'throw':
       return ability.damage * (ability.count ?? 1) + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);
     case 'punch':
@@ -51,7 +52,7 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     expect(b.name.length, 'the name is too long').toBeLessThanOrEqual(14);
     expect(b.name.trim()).not.toBe('');
     expect(b.title.length, 'the title is too long').toBeLessThanOrEqual(32);
-    for (const ability of abilitiesOf(b)) {
+    for (const ability of [...abilitiesOf(b), ...gadgetsOf(b)]) {
       expect(ability.name.trim()).not.toBe('');
       expect(ability.name.length, `"${ability.name}" is too long`).toBeLessThanOrEqual(24);
       expect(ability.description.length, `"${ability.name}" needs a shorter description`).toBeLessThanOrEqual(90);
@@ -59,30 +60,37 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
   });
 
   test('has Hebrew texts that fit too', () => {
-    const { name, title, attack, secondAttack, super: special, otherSupers = [], gadget } = b.hebrew ?? {};
+    const { name, title, attack, secondAttack, super: special, otherSupers = [], gadget, secondGadget } = b.hebrew ?? {};
     expect((name ?? '').length, 'the Hebrew name is too long').toBeLessThanOrEqual(14);
     expect((title ?? '').length, 'the Hebrew title is too long').toBeLessThanOrEqual(32);
     if (b.attack.shout) expect(attack?.shout, 'the shout needs Hebrew too').toBeTruthy();
     if (b.super.shout) expect(special?.shout, 'the shout needs Hebrew too').toBeTruthy();
     if (b.gadget?.shout) expect(gadget?.shout, 'the shout needs Hebrew too').toBeTruthy();
-    expect(gadget?.name.trim(), 'the gadget needs Hebrew too').toBeTruthy();
+    if (b.secondGadget?.shout) expect(secondGadget?.shout, 'the shout needs Hebrew too').toBeTruthy();
+    for (const words of [gadget, secondGadget]) {
+      expect(words?.name.trim(), 'both gadgets need Hebrew too').toBeTruthy();
+      expect(words?.name.length, `"${words?.name}" is too long`).toBeLessThanOrEqual(24);
+    }
     for (const [i, { shout, badge }] of (b.otherSupers ?? []).entries()) {
       expect(otherSupers[i]?.name.trim(), 'every super needs Hebrew').toBeTruthy();
       if (shout) expect(otherSupers[i].shout, 'the shout needs Hebrew too').toBeTruthy();
       expect(badge && b.super.badge, 'show on the button which super comes next').toBeTruthy();
     }
-    for (const words of [attack, secondAttack, special, gadget, ...otherSupers]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
+    for (const words of [attack, secondAttack, special, gadget, secondGadget, ...otherSupers]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
   });
 
-  test('has a gadget that is worth pressing, but is no second super', () => {
-    const { gadget } = b;
-    if (!gadget) throw new Error('every brawler needs a gadget');
-    expect(gadget.uses ?? 3).toBeLessThanOrEqual(5);
-    // One that throws and hurts does a bit more than half of a health bar at most.
-    expect(fullDamage(gadget), 'too strong for a gadget').toBeLessThanOrEqual(3000);
-    const worth = worthOf(b, gadget);
-    expect(worth, 'this gadget does too little').toBeGreaterThanOrEqual(600);
-    expect(worth, 'this gadget does too much').toBeLessThanOrEqual(3200);
+  test('has two gadgets to choose from that are worth pressing, but are no second super', () => {
+    const both = gadgetsOf(b);
+    expect(both.length, 'every brawler needs two gadgets').toBe(2);
+    for (const gadget of both) {
+      expect(gadget.uses ?? 3).toBeLessThanOrEqual(5);
+      // One that throws and hurts does a bit more than half of a health bar at most.
+      expect(fullDamage(gadget), `${gadget.name} is too strong for a gadget`).toBeLessThanOrEqual(3000);
+      const worth = worthOf(b, gadget);
+      expect(worth, `${gadget.name} does too little`).toBeGreaterThanOrEqual(600);
+      expect(worth, `${gadget.name} does too much`).toBeLessThanOrEqual(3200);
+      expect(gadget.name, 'they need different names').not.toBe(both.find((other) => other !== gadget)?.name);
+    }
   });
 
   test('has a grudge only against somebody who exists', () => {

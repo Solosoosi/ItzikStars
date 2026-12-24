@@ -111,7 +111,7 @@ const SWING = 0.4;
 /** Bullets leave at about the height of a hand, and then fly this high. Low, because then they are seen almost where they are. */
 export const HAND = 0.55;
 const LOW = 0.4;
-const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone', 'sausage', 'totem']);
+const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone', 'sausage', 'totem', 'cake']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly', 'snot']);
 /** These drip on the way. */
@@ -119,7 +119,7 @@ const SLIMY = new Set(['snot']);
 /** These roll on the floor. */
 const ROLLING = new Set(['barrel', 'bowling ball']);
 /** These lie flat in the air and turn like a wheel. */
-const WHIRLING = new Set(['boomerang']);
+const WHIRLING = new Set(['boomerang', 'garland']);
 /** These fly in a high bow, turn over once, and roll the rest of the way on their own wheels. */
 const TOSSED = new Set(['cart']);
 /** These always show their face. */
@@ -182,7 +182,7 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' | 'swing' }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' | 'swing' | 'float' | 'strum' }[] = [];
   /** Only to look at: what somebody sends to the others. */
   private presents: { look: ProjectileLook; fromX: number; fromY: number; to: () => { x: number; y: number }; age: number; seconds: number }[] = [];
   private readonly models = new Map<string, Model>();
@@ -213,7 +213,8 @@ export class Flights {
         const flies = ability.kind === 'summon' ? ability.weapon : ability;
         if (flies && 'look' in flies) for (const look of [flies.look, ...(flies.look.others ?? [])]) this.batchFor(look);
         if (flies && 'splits' in flies && flies.splits) this.batchFor(flies.splits.look);
-        if ((ability.kind === 'shoot' || ability.kind === 'punch') && ability.holds) this.batchFor(ability.holds);
+        if ('holds' in ability && ability.holds) this.batchFor(ability.holds);
+        if (ability.kind === 'dash' && ability.drops) this.batchFor(ability.drops.look);
         if (ability.kind === 'buff' && ability.sends) for (const look of PRESENTS[ability.sends]) this.batchFor(look);
         if (ability.kind === 'buff' && ability.drinks) this.batchFor(ability.drinks);
         if (ability.kind === 'buff' && ability.hack) this.batchFor(ability.hack.look);
@@ -330,7 +331,10 @@ export class Flights {
     if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, use: 'drink' });
     if (ability.kind === 'buff' && ability.hack) this.held.push({ look: ability.hack.look, hands, heading, left: ability.hack.typing, shots: 0, use: 'type' });
     if (ability.kind === 'punch' && ability.holds) this.held.push({ look: ability.holds, hands, heading, left: SWING, shots: 0, use: 'swing' });
-    if (ability.kind === 'shoot' && ability.holds) {
+    if (ability.kind === 'dash' && ability.holds) this.held.push({ look: ability.holds, hands, heading, left: ability.range / ability.speed, shots: 0, use: 'float' });
+    if (ability.kind === 'shoot' && ability.holds?.shape === 'paddle') this.held.push({ look: ability.holds, hands, heading, left: SWING, shots: 0, use: 'swing' });
+    else if (ability.kind === 'shoot' && ability.holds?.shape === 'guitar') this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * (ability.burstDelay ?? 0.1) + 0.2, shots: 0, use: 'strum' });
+    else if (ability.kind === 'shoot' && ability.holds) {
       const delay = ability.burstDelay ?? 0.1;
       this.held.push({ look: ability.holds, hands, heading, left: (ability.bursts ?? 1) * delay + 0.25, shots: delay });
     }
@@ -452,6 +456,16 @@ export class Flights {
         const t = Math.min(1, (SWING - held.left) / (SWING * 0.7));
         const turn = held.heading + 1.9 - Math.max(0, (t - 0.25) / 0.75) ** 0.7 * 3.8;
         this.batchFor(held.look).put({ x: spot.x + Math.cos(turn) * 0.3, y: spot.y + Math.sin(turn) * 0.3, z: spot.z + 0.02, size: 0.34, heading: turn });
+      }
+      else if (spot && held.use === 'float') {
+        // Right over the head, and it swings a little.
+        const sway = Math.sin(held.left * 6) * 0.12;
+        this.batchFor(held.look).put({ x: spot.x + sway, y: spot.y, z: spot.z + 0.78, size: 0.56, heading: spot.heading, roll: -Math.PI / 2 + 0.1, tilt: sway });
+      }
+      else if (spot && held.use === 'strum') {
+        // Across the belly: the neck goes up to the side, and the strings look forward.
+        const [dx, dy] = [Math.cos(spot.heading), Math.sin(spot.heading)];
+        this.batchFor(held.look).put({ x: spot.x - dy * 0.02, y: spot.y + dx * 0.02, z: spot.z - 0.02, size: 0.19, heading: spot.heading - Math.PI / 2, roll: -0.42 + Math.sin(held.left * 20) * 0.04, tilt: 1.15 });
       }
       // Standing up, with the top above the hands.
       else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
@@ -659,8 +673,10 @@ export class Flights {
     const heading = Math.atan2(l.toY - l.fromY, l.toX - l.fromX);
     // A balloon floats, swells on the way, and does not turn over.
     const floats = l.look.shape === 'balloon';
-    const size = floats ? 0.6 + 0.3 * t : 0.26;
-    this.batchFor(l.look).put({ x, y, z: height + (floats ? 0.3 : 0), size, heading, roll: floats ? -0.4 + Math.sin(l.age * 6) * 0.15 : l.age * 11, tilt: floats ? Math.sin(l.age * 8) * 0.18 : 0 });
+    // Bad air stays low and gets bigger.
+    const gas = l.look.shape === 'cloud';
+    const size = floats ? 0.6 + 0.3 * t : gas ? 0.3 + 0.55 * t : 0.26;
+    this.batchFor(l.look).put({ x, y, z: gas ? 0.25 + size * 0.7 : height + (floats ? 0.3 : 0), size, heading: gas ? l.age * 3 : heading, roll: gas ? 0 : floats ? -0.4 + Math.sin(l.age * 6) * 0.15 : l.age * 11, tilt: floats ? Math.sin(l.age * 8) * 0.18 : 0 });
     this.particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: size * 0.92, color: '#1b1430', alpha: 0.3 });
     this.particles.draw({ shape: Shape.Dashes, flat: true, x: l.toX, y: l.toY, z: 0.04, size: l.spec.radius, param: 0.08, color: l.tint, alpha: 0.9 });
     this.particles.draw({ shape: Shape.Area, flat: true, x: l.toX, y: l.toY, z: 0.035, size: l.spec.radius * t, param: 0.02, color: l.tint, alpha: 0.5 });

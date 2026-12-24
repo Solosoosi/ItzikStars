@@ -1,3 +1,4 @@
+import { avner } from './avner.ts';
 import type { BrawlerDef } from './types.ts';
 
 /** Loads friends and fires them. */
@@ -40,10 +41,26 @@ export const regevinho: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'reload',
     name: 'The Loader',
     description: 'Loads himself up: all attacks are back at once.',
     reloads: true,
     color: '#ffb02e',
+  },
+  secondGadget: {
+    kind: 'summon',
+    logo: 'avner',
+    name: 'Avner, Go!',
+    description: 'Sends a real Avner. He runs after enemies and hits them.',
+    shout: 'Avner, go!',
+    range: 3,
+    hp: 1800,
+    seconds: 9,
+    walks: 3.2,
+    size: 0.82,
+    body: avner.look,
+    weapon: { damage: 300, every: 0.7, range: 1.7, speed: 9, size: 0.28, look: { shape: 'hand', color: '#ffb3a7' } },
+    color: '#ffb3a7',
   },
   stars: [
     {
@@ -102,5 +119,6 @@ export const regevinho: BrawlerDef = {
     attack: { name: 'משגר אבנרים', description: 'יורה שני אבנרים קטנים. אחרי שהם פוגעים הם קופצים על היריב הבא. הם לא מרוצים.' },
     super: { name: 'תותח חליאס', description: 'יורה את חליאס בעצמו. הוא עובר דרך כולם ושובר קירות, והריח ממשיך לכאוב.' },
     gadget: { name: 'המעמיס', description: 'מעמיס את עצמו: כל היריות חוזרות בבת אחת.' },
+    secondGadget: { name: 'אבנר, קדימה!', description: 'שולח אבנר אמיתי. הוא רודף אחרי אויבים ומרביץ להם.', shout: 'אבנר, קדימה!' },
   },
 };

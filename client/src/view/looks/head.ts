@@ -205,6 +205,12 @@ function buildFace(body: Body, skull: Skull, put: Put): void {
     put(ribbon(ribs, 7), null, { shine: 0.12, line: 0.5 });
   }
   buildMouth(look, mood.mouth, skull, put);
+  if (look.extras?.includes('moles')) {
+    for (const [x, y, size] of [[0.52, -0.42, 1], [0.4, -0.64, 0.85], [0.42, -0.2, 0.7]]) {
+      const at = skull.face(x, y, 0.004);
+      put(ball(0.0095 * size), darker(mix(look.skin, '#3a1f14', 0.72), 0.05), { at: [at.x, at.y, at.z], turn: [0, 30, 0], size: [1, 1, 0.4], shine: 0, shade: 0, line: 0 });
+    }
+  }
   if (look.extras?.includes('freckles')) {
     for (const [x, y, size] of [[0.3, -0.13, 1], [0.44, -0.08, 0.8], [0.53, -0.2, 1], [0.38, -0.23, 0.9], [0.24, -0.24, 0.7], [0.62, -0.1, 0.8]]) {
       for (const side of [-1, 1]) {

@@ -45,6 +45,7 @@ export const asif: BrawlerDef = {
   },
   gadget: {
     kind: 'shoot',
+    logo: 'boomerang',
     name: 'Boomerang',
     description: 'Goes through everybody, and hits them again on the way back.',
     damage: 850,
@@ -54,6 +55,30 @@ export const asif: BrawlerDef = {
     pierce: true,
     returns: true,
     look: { shape: 'boomerang', color: '#ff8a2b' },
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'pouch',
+    name: 'Pouch Upside Down',
+    description: 'Everything falls out of the pouch at once, and flies everywhere.',
+    damage: 560,
+    bullets: 12,
+    spread: 330,
+    range: 4.2,
+    speed: 11,
+    size: 0.28,
+    look: {
+      shape: 'sandwich',
+      color: '#e0a860',
+      others: [
+        { shape: 'headphones', color: '#7a42ea' },
+        { shape: 'cup', color: '#e5484d' },
+        { shape: 'sock', color: '#ffd84a' },
+        { shape: 'melon', color: '#4caf50' },
+        { shape: 'card', color: '#ffffff' },
+        { shape: 'carrot', color: '#ff8a2b' },
+      ],
+    },
   },
   stars: [
     {
@@ -116,5 +141,6 @@ export const asif: BrawlerDef = {
     attack: { name: "מה יש בפאוץ'?", description: "זורק מהר כל מה שיש בפאוץ'. נכנסים בו שישה דברים, ואף אחד לא יודע מה." },
     super: { name: 'נודר נדר', description: 'נודר נדר ומתחיל לרקוד. כל מי שקרוב חוטף בכל ביט.', shout: 'נודר נדר!' },
     gadget: { name: 'בומרנג', description: 'עף דרך כולם, ופוגע שוב בדרך חזרה.' },
+    secondGadget: { name: "הפאוץ' התהפך", description: "הכול נופל מהפאוץ' בבת אחת, ועף לכל הכיוונים." },
   },
 };

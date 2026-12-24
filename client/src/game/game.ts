@@ -7,7 +7,7 @@ import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Bullet, GadgetAbility, Look, Pool, PunchAbility, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, GADGET_WAIT, MAX_AMMO, TICK_RATE, ticks } from '../../../shared/config.ts';
-import { withStar } from '../../../shared/kit.ts';
+import { withKit } from '../../../shared/kit.ts';
 import { dress } from '../../../shared/skins.ts';
 import { buildDrawing } from '../../../shared/maps/drawn.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
@@ -52,7 +52,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { darker, FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { PORTAL_COLORS, TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, BRICK, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, shipModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wallModel } from '../view/things.ts';
+import { boxModel, BRICK, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, shipModel, SIGN, signalModel, snowboardModel, snowmanModel, starModel, tractorModel, TRAIN_PARTS, wagonModel, wallModel } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -235,7 +235,7 @@ export class Game {
 
     this.fighters = match.players.map((player) => {
       const relation = player.id === match.you ? 'me' : player.team === myTeam ? 'mate' : 'enemy';
-      const def = dress(withStar(findFighter(player.brawler) ?? template, player.star), player.skin);
+      const def = dress(withKit(findFighter(player.brawler) ?? template, player), player.skin);
       const view = new FighterView({
         player,
         def,
@@ -257,6 +257,7 @@ export class Game {
       side,
       toGround: (x, y) => this.stage.toGround(x, y),
       me: () => this.me,
+      logo: this.me.def.gadget?.logo,
       gadgetReady: () => this.started && !this.results && this.me.alive && this.self.gadgetReady,
       superReady: () => this.self.charge >= 1 && this.self.hacked <= 0 && this.me.alive,
       stream: () => this.stream,
@@ -575,7 +576,7 @@ export class Game {
     if (ability.kind === 'throw' && ability.inflates) this.noise('inflate', view.x, view.y);
     if (ability.kind === 'buff' && ability.hides && view.present) {
       this.effects.vanish(view.x, view.y, ability.color);
-      this.noise('toot', view.x, view.y, 0.7);
+      if (!ability.says) this.noise('toot', view.x, view.y, 0.7);
       this.noise('vanish', view.x, view.y);
     }
     if (ability.kind === 'buff' && ability.ride?.as === 'cargo ship' && view.present) {
@@ -749,6 +750,7 @@ export class Game {
     else if (style === 'confetti') effects.party(x, y, range);
     else if (style === 'glow') effects.shine(x, y, range, color);
     else if (style === 'grab') effects.pull(x, y, range, color);
+    else if (style === 'stomp') effects.stomp(x, y, range, color);
     else if (style === 'spin') {
       effects.whirl(x, y, range, color, this.now * 9);
       this.noise('whoosh', x, y, 0.6);
@@ -982,10 +984,15 @@ export class Game {
         this.markLanding(this.fighters[event.id], event.x, event.y, event.n);
         return;
       case 'buff': {
-        const { def } = this.fighters[event.id];
-        const ability = abilityOf(def, event.slot);
+        const view = this.fighters[event.id];
+        const ability = abilityOf(view.def, event.slot);
         const spot = this.spotOf(event.id);
-        if (spot && ability.kind === 'buff' && !ability.rewinds) effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
+        if (!spot || ability.kind !== 'buff') return;
+        if (!ability.rewinds) effects.wave(spot.x, spot.y, Math.max(1, ability.radius ?? 0), ability.color);
+        const says = ability.oneOf?.[event.n ?? 0]?.says ?? ability.says;
+        if (!says || !view.present) return;
+        view.plate.say(says);
+        this.noise('pop', spot.x, spot.y, view === this.me ? 1 : 0.6);
         return;
       }
       case 'hack':
@@ -1609,6 +1616,15 @@ export class Game {
         this.drawHealing(thing, spot.x + shake, spot.y, ability.heals.radius, color, dt);
         continue;
       }
+      if (ability?.snowman) {
+        // Grows out of the ground, and wobbles when it throws.
+        const grown = clamp(thing.age / 0.35, 0, 1);
+        this.batch('snowman', snowmanModel, 0.025).put({ x: spot.x + shake, y: spot.y, z: 0, size: 1.05 * (1 + (grown - 1) ** 3 + Math.sin(grown * Math.PI) * 0.15 + thing.hurt * 0.05), heading: spot.heading, tilt: Math.sin(now * 2.2 + id) * 0.04 });
+        particles.draw({ shape: Shape.Puff, flat: true, x: spot.x, y: spot.y, z: 0.028, size: 0.62, color: '#ffffff', alpha: 0.75 });
+        particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x: spot.x, y: spot.y, z: 0.035, size: 0.52, color, alpha: 0.9 });
+        if (Math.random() < dt * 5) this.effects.flake(spot.x, spot.y);
+        continue;
+      }
       const walks = ability?.walks !== undefined;
       const moving = Math.hypot(spot.dx, spot.dy) > 0.01;
       const hop = walks && moving ? Math.abs(Math.sin(now * 13 + id)) * 0.09 : 0;
@@ -1661,6 +1677,15 @@ export class Game {
         this.effects.sail(view.x, view.y, view.heading, speed > 1, dt);
         view.rolled += speed * dt;
         if (speed > 1 && Math.floor(view.rolled / 2.2) !== Math.floor((view.rolled - speed * dt) / 2.2)) this.noise('waves', view.x, view.y, 0.7);
+        continue;
+      }
+      if (view.farming) {
+        const speed = Math.hypot(view.dx, view.dy);
+        const [cx, cy] = [Math.cos(view.heading), Math.sin(view.heading)];
+        this.batch('tractor', tractorModel, 0.03).put({ x: view.x, y: view.y, z: Math.abs(Math.sin(now * 13)) * 0.02, size: 1.12, heading: view.heading, roll: Math.sin(now * 13) * 0.015, tilt: Math.sin(now * 17) * 0.015 });
+        if (Math.random() < dt * 14) particles.emit({ shape: Shape.Fume, param: Math.random(), x: view.x + cx * 0.7 - cy * 0.11, y: view.y + cy * 0.7 + cx * 0.11, z: 1.25, size: 0.09, grow: 0.26, color: '#6d7480', alpha: 0.6, life: 0.7, dx: -cx * 0.7, dy: -cy * 0.7, dz: 0.9 });
+        view.rolled += speed * dt;
+        if (speed > 1 && Math.floor(view.rolled / 0.4) !== Math.floor((view.rolled - speed * dt) / 0.4)) for (const side of [-0.48, 0.48]) this.effects.dust(view.x - cx * 0.6 - cy * side, view.y - cy * 0.6 + cx * side, '#c9a878');
         continue;
       }
       if (view.boarding) {

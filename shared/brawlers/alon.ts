@@ -46,6 +46,7 @@ export const alon: BrawlerDef = {
   },
   gadget: {
     kind: 'summon',
+    logo: 'twin',
     name: 'Balloon Twin',
     description: 'A balloon that looks just like him. Whoever pops it gets hurt.',
     range: 3,
@@ -53,6 +54,20 @@ export const alon: BrawlerDef = {
     seconds: 6,
     decoy: true,
     bursts: { damage: 1100, radius: 2 },
+    color: '#ff5d5d',
+  },
+  secondGadget: {
+    kind: 'dash',
+    logo: 'helium',
+    name: 'Helium',
+    description: 'Floats over walls with a balloon. It goes off with a bang when he lands.',
+    damage: 500,
+    range: 7,
+    speed: 7,
+    jump: true,
+    height: 2.4,
+    radius: 1.5,
+    holds: { shape: 'balloon', color: '#ff5d5d' },
     color: '#ff5d5d',
   },
   stars: [
@@ -114,5 +129,6 @@ export const alon: BrawlerDef = {
     attack: { name: 'מקלות ענן', description: 'זורק שלושה מקלות קטנים מעל קירות. כל אחד מתפוצץ לענן בצבע אחר.' },
     super: { name: 'בלון בום', description: 'מנפח בלון ענק, זורק אותו, והוא מתפוצץ על כולם.', shout: 'קחו בלון!' },
     gadget: { name: 'תאום מבלון', description: 'בלון שנראה בדיוק כמוהו. מי שמפוצץ אותו חוטף.' },
+    secondGadget: { name: 'הליום', description: 'מרחף עם בלון מעל קירות. בנחיתה הבלון מתפוצץ.' },
   },
 };

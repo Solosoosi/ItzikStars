@@ -30,7 +30,7 @@ export type GameEvent =
   | { t: 'port'; id: number; x: number; y: number; tx: number; ty: number; own?: 1 }
   /** Somebody who jumped after an enemy made up their mind: they come down here after `n` steps. */
   | { t: 'land'; id: number; x: number; y: number; n: number }
-  | { t: 'buff'; id: number; slot: Part }
+  | { t: 'buff'; id: number; slot: Part; n?: number }
   /** Nobody in the other teams can use a super or a gadget for a while. */
   | { t: 'hack'; id: number }
   /** `struck`: something really hit them. Without it, it is fire, poison, a puddle or the storm. */

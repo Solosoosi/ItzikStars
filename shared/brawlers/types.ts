@@ -16,7 +16,7 @@ export interface HitEffects {
   stun?: number;
   /** Extra damage spread over a few seconds. `damage` is the total. With `poison` it bubbles green instead of burning, with `smoke` it is grey. */
   burn?: { damage: number; seconds: number; poison?: boolean; smoke?: boolean };
-  /** Pushes them away by this many tiles. A minus number pulls them in. */
+  /** Pushes them away by this many tiles. A minus number pulls them in, but never past you. */
   knockback?: number;
   /** Heals you by this share of the damage. `0.5` is half. */
   lifesteal?: number;
@@ -94,6 +94,18 @@ export type ProjectileShape =
   | 'boomerang'
   /** The flat one for cricket. Not for flying, but for `holds`. */
   | 'cricket bat'
+  /** A bat for table tennis, for `holds`. */
+  | 'paddle'
+  /** For `holds`, too. */
+  | 'guitar'
+  /** A big one. For `holds`. */
+  | 'hammer'
+  /** Layers of biscuits and cream. */
+  | 'cake'
+  /** Heavy, and on a rope that goes back to whoever threw it. */
+  | 'anchor'
+  /** A garland of flowers that turns like a wheel. */
+  | 'garland'
   | 'sausage'
   /** A piece of wood that is thick at the top and at the bottom, as in the card game with the fast hands. */
   | 'totem'
@@ -228,6 +240,8 @@ export interface Thrown {
   count?: number;
   /** How far apart several throws land, in tiles. */
   scatter?: number;
+  /** The others land in a row across the way you throw, not in a circle. */
+  row?: boolean;
   breaksWalls?: boolean;
   effects?: HitEffects;
   /** Leaves something on the ground after the explosion. */
@@ -258,8 +272,8 @@ export interface PunchAbility extends AbilityText {
   wild?: number;
   /** No fist, but a scream so loud that it hurts. */
   yell?: boolean;
-  /** Not a swing of the arms, but a party, a thunderstorm, a glow, a pull with both arms, or a spin like a top. */
-  style?: 'confetti' | 'lightning' | 'glow' | 'grab' | 'spin';
+  /** Not a swing of the arms, but a party, a thunderstorm, a glow, a pull with both arms, a spin like a top, or an angry foot. */
+  style?: 'confetti' | 'lightning' | 'glow' | 'grab' | 'spin' | 'stomp';
   /** Something to swing only this time. */
   holds?: ProjectileLook;
   effects?: HitEffects;
@@ -283,8 +297,10 @@ export interface DashAbility extends AbilityText {
   hunts?: boolean;
   /** How many jumps in a row. The next ones go to the closest enemy, or where you steer. */
   hops?: number;
-  /** A jump that leaves `count` of these behind, `scatter` tiles around the place where it started. A good way out. */
+  /** Leaves `count` of these behind, `scatter` tiles around the place where it started. A good way out. */
   drops?: Thrown & { count: number; scatter: number };
+  /** Hangs on to this in the air, such as a balloon. */
+  holds?: ProjectileLook;
   /** A jump that turns around in the air and comes down sitting. */
   sits?: boolean;
   /** A jump with a somersault, backwards. */
@@ -293,6 +309,8 @@ export interface DashAbility extends AbilityText {
   drill?: boolean;
   /** Flies feet first and kicks with both legs instead of running. */
   kick?: boolean;
+  /** Slides along the grass on one side, with one leg out in front. */
+  slides?: boolean;
   /** Is there at once, on the other side of any wall. */
   teleport?: boolean;
   /** Holds on to the first enemy it reaches and hugs them hard. `damage` is for all squeezes together. */
@@ -334,11 +352,11 @@ export interface BuffAbility extends AbilityText {
   /** What comes out of them for everybody close by. */
   sends?: 'music' | 'hearts' | 'melons';
   /**
-   * Rides a scooter or a snowboard, turns into a cargo ship, or runs with a football at the feet, as long
+   * Rides a scooter, a snowboard or a tractor, turns into a cargo ship, or runs with a football at the feet, as long
    * as `speed` lasts. With `damage` it runs over everybody in the way. `smoke` is the color of the
    * smoke that comes along.
    */
-  ride?: { damage?: number; effects?: HitEffects; smoke?: Color; as?: 'cargo ship' | 'snowboard' | 'dribble' };
+  ride?: { damage?: number; effects?: HitEffects; smoke?: Color; as?: 'cargo ship' | 'snowboard' | 'dribble' | 'tractor' };
   /** Dances, and hits everybody inside `radius` (in tiles) every so many seconds. Walking while dancing is fine. */
   dance?: { seconds: number; every: number; damage: number; radius: number; effects?: HitEffects };
   /** Shoots twice as many bullets as usual. */
@@ -348,6 +366,12 @@ export interface BuffAbility extends AbilityText {
    * hurt shows them for a moment, and so does standing very close to somebody.
    */
   hides?: { seconds: number };
+  /** Cannot be knocked out for so long: a last bit of health always stays. */
+  stands?: { seconds: number };
+  /** An emoji that pops up over the head. */
+  says?: string;
+  /** Only one of these happens, and nobody knows which one. */
+  oneOf?: Omit<BuffAbility, keyof AbilityText | 'kind' | 'color' | 'oneOf'>[];
   color: Color;
 }
 
@@ -385,6 +409,8 @@ export interface SummonAbility extends AbilityText {
   wall?: boolean;
   /** Ducks behind it, and nobody can hurt them for so many seconds, or until they attack. */
   ducks?: number;
+  /** Three balls of snow with a hat, a scarf and a carrot. */
+  snowman?: boolean;
   /** Looks exactly like whoever places it, name and all. */
   decoy?: boolean;
   /** Goes off with a bang when somebody breaks it, or when its time is over. */
@@ -400,8 +426,18 @@ export type SuperAbility = Ability & {
   charge: number;
 };
 
+/** The picture on the green button. They are drawn in client/src/ui/logos.ts. */
+export type GadgetLogo =
+  | 'sandwich' | 'head' | 'music' | 'confetti' | 'bat' | 'shield' | 'pistol' | 'pull' | 'kick' | 'wall' | 'aura' | 'lightning' | 'muscle'
+  | 'reload' | 'crown' | 'climb' | 'dreidel' | 'teleport' | 'leap' | 'bowling' | 'boomerang' | 'parkour' | 'melon' | 'twin' | 'undo' | 'hands'
+  | 'fart' | 'disguise' | 'cancel' | 'smash' | 'cake' | 'anchor' | 'foam' | 'guitar' | 'garland' | 'stomp' | 'snowman' | 'hammer' | 'clothes'
+  | 'avner' | 'boycott' | 'rocket' | 'shake' | 'life' | 'tractor' | 'firewall' | 'avalanche' | 'tackle' | 'pouch' | 'listen' | 'helium' | 'pocket'
+  | 'water' | 'jump';
+
 /** The green button. Any ability, but only a few times in a match. It does not fill the super. */
 export type GadgetAbility = Ability & {
+  /** Players know what it does from this picture. Everybody has their own. */
+  logo: GadgetLogo;
   /** How many times in a match. Default 3. */
   uses?: number;
 };
@@ -489,6 +525,8 @@ export type HairStyle =
   | 'wavy'
   | 'curly'
   | 'curly top'
+  /** A thick heap of curls that falls over the forehead, down to the eyebrows. */
+  | 'curly fringe'
   | 'short curls'
   | 'mop'
   | 'mullet'
@@ -612,6 +650,8 @@ export type ExtraStyle =
   | 'gold watch'
   | 'earrings'
   | 'freckles'
+  /** Three small dark spots on the left side of the face. */
+  | 'moles'
   | 'blush'
   /** White face, with black around the eyes and on the lips. */
   | 'face paint'
@@ -622,6 +662,8 @@ export type ExtraStyle =
   | 'boots'
   /** Bandages around the lower arms. */
   | 'wraps'
+  /** The left hand always has the first and the last finger up. Goes well with the pose 'rock'. */
+  | 'rock hand'
   /** Long curls that hang down in front of the ears. */
   | 'sidelocks'
   /** A garland of flowers around the neck. */
@@ -713,7 +755,7 @@ export interface Look {
   item?: { style: ItemStyle; color?: Color; accent?: Color };
   extras?: ExtraStyle[];
   /** What the hands do while standing still. */
-  pose?: 'thinking';
+  pose?: 'thinking' | 'rock';
   /** Color for the scarf, cape, backpack, strap, wraps, beads, flowers or balloon. */
   extrasColor?: Color;
 }
@@ -759,8 +801,10 @@ export interface BrawlerDef {
   otherSupers?: Ability[];
   /** `attack` and `secondAttack` do not take turns, but come as they like. */
   random?: boolean;
-  /** Everybody has one. Something from the life of the friend. */
+  /** Something from the life of the friend. Players choose this one or `secondGadget`. Never swap them later. */
   gadget?: GadgetAbility;
+  /** The other one. During a match, the one that somebody chose stands in `gadget` (see `withKit`). */
+  secondGadget?: GadgetAbility;
   /** A private joke: hurts only this one brawler (an `id`) so much more. `percent: 200` is three times as much. */
   grudge?: { against: string; percent: number };
   /** Players choose one of the two. Never swap them later: saved choices count on the order. */
@@ -778,6 +822,7 @@ export interface BrawlerDef {
     attack?: { name: string; description: string; shout?: string };
     super?: { name: string; description: string; shout?: string };
     gadget?: { name: string; description: string; shout?: string };
+    secondGadget?: { name: string; description: string; shout?: string };
     /** In the same order as `secondAttack` and `otherSupers`. */
     secondAttack?: { name: string; description: string; shout?: string };
     otherSupers?: { name: string; description: string; shout?: string }[];

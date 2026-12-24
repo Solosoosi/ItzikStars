@@ -36,6 +36,7 @@ export const avinoam: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'music',
     name: 'His Playlist',
     description: 'Turns the music up. Everybody close by runs faster and gets some health.',
     radius: 4,
@@ -43,6 +44,20 @@ export const avinoam: BrawlerDef = {
     speed: { percent: 25, seconds: 4 },
     sends: 'music',
     color: '#ffb347',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'cancel',
+    name: 'Cancelled!',
+    description: 'One loud word, and everybody in front of him stops for a moment.',
+    shout: 'Cancelled!',
+    damage: 600,
+    range: 6.5,
+    speed: 12,
+    size: 0.6,
+    pierce: true,
+    effects: { stun: 0.6 },
+    look: { shape: 'wave', color: '#ff4d4d' },
   },
   stars: [
     {
@@ -101,5 +116,6 @@ export const avinoam: BrawlerDef = {
     attack: { name: 'כפכף מעופף', description: 'זורק כפכף מעל קירות. הריח נשאר איפה שהוא נוחת.' },
     super: { name: 'חלב משבוע שעבר', description: 'מנער קרטון חלב ששכחו בחוץ וזורק. הסירחון נשאר שם המון זמן.' },
     gadget: { name: 'הפלייליסט שלו', description: 'מגביר את המוזיקה. כל הקבוצה שקרובה רצה מהר יותר ומקבלת קצת חיים.' },
+    secondGadget: { name: 'קבלו ביטול!', description: 'מילה אחת בקול, וכל מי שלפניו קופא לרגע.', shout: 'קבלו ביטול!' },
   },
 };

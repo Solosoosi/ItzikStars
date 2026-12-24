@@ -33,6 +33,7 @@ export const nine: BrawlerDef = {
   },
   gadget: {
     kind: 'punch',
+    logo: 'dreidel',
     name: 'Spinning Top',
     description: 'Arms out, and around and around. It hurts to stand close.',
     damage: 260,
@@ -43,6 +44,17 @@ export const nine: BrawlerDef = {
     style: 'spin',
     cooldown: 1.2,
     color: '#dfe6f2',
+  },
+  secondGadget: {
+    kind: 'buff',
+    logo: 'shake',
+    name: 'Protein Shake',
+    description: 'Gives him health, and he hits harder for 4 seconds.',
+    cooldown: 0.8,
+    heal: 1200,
+    pump: { damage: 25, rate: 0, seconds: 4 },
+    drinks: { shape: 'cup', color: '#8a5cff' },
+    color: '#c9a8ff',
   },
   stars: [
     {
@@ -114,5 +126,6 @@ export const nine: BrawlerDef = {
     attack: { name: 'משלוח כבד', description: 'זורק משקולת כבדה, והיא חוזרת לו ישר ליד. יש לו שתיים כאלה.' },
     super: { name: 'יום רגליים', description: 'רץ הרבה יותר מהר ל-10 שניות. הרגליים האלה לא פספסו אף אימון.' },
     gadget: { name: 'סביבון', description: 'פותח ידיים ומסתובב ומסתובב. לא כדאי לעמוד קרוב.' },
+    secondGadget: { name: 'שייק חלבון', description: 'מחזיר לו חיים, ול־4 שניות הוא מכה חזק יותר.' },
   },
 };

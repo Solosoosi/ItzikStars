@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, GreaterDepth,
 import type { Ability, ShootAbility } from '../../../shared/brawlers/types.ts';
 import { WALL_AWAY } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
+import { inRow } from '../../../shared/sim/abilities.ts';
 import { blocksShots, blocksWalking, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce, glide, sizeOf, splashOf, wallTiles } from '../../../shared/sim/world.ts';
 import { type Particles, Shape } from './particles.ts';
@@ -103,9 +104,21 @@ export class AimView {
               blocksWalking(t) && !(ability.breaksWalls && isBreakable(t)),
             );
             this.lane(x, y, heading, end ? Math.hypot(end.x - x, end.y - y) : ability.range, 0.5, near, far);
+            const { drops } = ability;
+            if (drops) this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x, y, z: FLOOR, size: drops.scatter + drops.radius, color, alpha: strength });
           }
           break;
         case 'throw':
+          if (ability.row) {
+            const away = Math.min(distance, ability.range);
+            const middle = { x: x + Math.cos(heading) * away, y: y + Math.sin(heading) * away };
+            this.particles.draw({ shape: Shape.Ring, flat: true, param: 0.012, x, y, z: FLOOR, size: ability.range, color, alpha: 0.4 * strength });
+            for (let n = 0; n < (ability.count ?? 1); n++) {
+              const spot = n ? inRow(middle, (heading * 180) / Math.PI, ability, n) : middle;
+              this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, ...spot, z: FLOOR, size: ability.radius, color, alpha: strength });
+            }
+            break;
+          }
           this.target(x, y, heading, distance, ability.range, ability.radius + ((ability.count ?? 1) > 1 ? (ability.scatter ?? 1.5) : 0), color, strength);
           break;
         case 'summon':

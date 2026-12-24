@@ -173,17 +173,28 @@ export class FighterView {
 
   /** Is a cargo ship right now, thanks to the super. */
   get sailing(): boolean {
-    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'cargo ship';
+    return this.rides('cargo ship');
+  }
+
+  /** On a tractor right now, thanks to the gadget. */
+  get farming(): boolean {
+    return this.rides('tractor');
+  }
+
+  private gas = { left: 0, color: '' };
+
+  private rides(what: string): boolean {
+    return this.has(Flag.Riding) && [this.def.super, this.def.gadget].some((ability) => ability?.kind === 'buff' && ability.ride?.as === what);
   }
 
   /** On a snowboard right now, thanks to the super. */
   get boarding(): boolean {
-    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'snowboard';
+    return this.rides('snowboard');
   }
 
   /** Runs with a football at the feet, thanks to the super. */
   get dribbling(): boolean {
-    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'dribble';
+    return this.rides('dribble');
   }
 
   /** How far around them the dance hits, or 0. */
@@ -209,6 +220,8 @@ export class FighterView {
   }
 
   act(ability: Ability): void {
+    // The way out leaves something in the air that nobody wants to breathe.
+    if (ability.kind === 'dash' && !ability.jump && ability.drops) this.gas = { left: ability.range / ability.speed + 0.12, color: ability.color };
     this.drilling = ability.kind === 'dash' && ability.drill ? ability.range / ability.speed + 0.1 : 0;
     this.profile = ability.kind === 'buff' && !!ability.pushups;
     this.posing = ability.kind === 'throw' ? (ability.shake ?? 0) : this.profile ? (ability.cooldown ?? 0) : 0;
@@ -276,7 +289,7 @@ export class FighterView {
     this.seated -= dt;
     // Getting up early to walk is fine.
     if (!this.hop && speed > 1) this.seated = 0;
-    const changed = this.sailing || this.boarding;
+    const changed = this.sailing || this.boarding || this.farming;
     if (changed !== this.drove) {
       this.drove = changed;
       this.effects.poof(this.x, this.y);
@@ -295,6 +308,7 @@ export class FighterView {
       dancing: this.has(Flag.Dancing),
       boarding: this.boarding,
       driving: this.sailing,
+      farming: this.farming,
       flip: this.hop?.flip ? Math.min(1, this.hop.age / this.hop.seconds) : 0,
       hugging: this.has(Flag.Hugging),
       // A dance is for the audience, and so is the shaking before a big throw.
@@ -340,6 +354,16 @@ export class FighterView {
     } else if (this.has(Flag.Guarded)) {
       particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: 1.04 * this.size, color: '#ffc93c', alpha: 0.95 * fade });
     }
+    if (this.has(Flag.Standing)) {
+      // One heart is always left: it beats over the head, and nothing breaks it.
+      const beat = Math.max(0, Math.sin(this.time * 9)) * 0.12;
+      particles.draw({ shape: Shape.Glow, flat: true, x, y, z: floor + 0.027, size: 1.1 + beat, color: '#ff5d7d', alpha: 0.95 * fade });
+      particles.draw({ shape: Shape.Bubble, x, y, z: floor + 0.75 * this.size + lift, size: (1 + beat * 0.4) * this.size, color: '#ff8aa5', alpha: 0.9 * fade });
+      if (this.time > this.nextSpark) {
+        this.nextSpark = this.time + 0.13;
+        this.effects.sparkle(x, y, '#ff8aa5', 1);
+      }
+    }
     if (unseen) {
       // Only their own team sees this, and whoever is very close.
       particles.draw({ shape: Shape.Dashes, flat: true, param: 0.08, x, y, z: floor + 0.032, size: 0.82 * this.size + Math.sin(this.time * 5) * 0.04, color: '#d9ff9a', alpha: 0.9 });
@@ -365,6 +389,8 @@ export class FighterView {
         this.effects.spark(x, y, floor);
       }
     }
+    this.gas.left -= dt;
+    if (this.gas.left > 0 && speed > 3) for (let i = 0; i < 2; i++) this.effects.fumes(x - this.dx * 0.03 * i, y - this.dy * 0.03 * i, Math.atan2(this.dy, this.dx), true, this.gas.color, dt * 1.4);
     this.drilling -= dt;
     if (this.drilling > 0 && speed > 3) for (const back of [0, 0.12]) this.effects.thread(x - this.dx * back * 0.25, y - this.dy * back * 0.25, Math.atan2(this.dy, this.dx), (this.time - back * 0.25) * 27, 0.62);
     if (this.stage) {

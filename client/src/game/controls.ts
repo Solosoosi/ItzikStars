@@ -6,9 +6,11 @@
 //              right click or E is the super, F is the gadget, Space attacks
 //              the closest enemy.
 
+import type { GadgetLogo } from '../../../shared/brawlers/types.ts';
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
 import { CALM, el, icon } from '../ui/dom.ts';
+import { gadgetLogo } from '../ui/logos.ts';
 
 /** How far a stick can be pulled, compared to its size. */
 const PULL = 0.44;
@@ -41,6 +43,8 @@ interface Options {
   me(): { x: number; y: number };
   superReady(): boolean;
   gadgetReady(): boolean;
+  /** What the gadget does, as a picture for its button. */
+  logo?: GadgetLogo;
   /** Seconds between two attacks when holding the button keeps them coming, or 0. */
   stream(): number;
   onAttack(request: Request): void;
@@ -126,7 +130,7 @@ export class Controls {
   private readonly badge = el('span', { class: 'which' });
   private readonly special = new Stick('super', icon('bolt'), this.badge);
   private readonly uses = el('b');
-  private readonly gadget = new Stick('gadget', icon('gadget'));
+  private readonly gadget: Stick;
   private readonly keys = new Set<string>();
   private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
   /** The super or the gadget, while its key or mouse button is down. */
@@ -140,6 +144,7 @@ export class Controls {
 
   constructor(options: Options) {
     this.options = options;
+    this.gadget = new Stick('gadget', options.logo ? gadgetLogo(options.logo) : icon('gadget'));
     this.attack.node.append(el('div', { class: 'ring' }));
     this.gadget.node.append(this.uses);
     this.node.append(this.walk.node, this.attack.node, this.special.node, this.gadget.node);

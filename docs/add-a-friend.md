@@ -41,7 +41,7 @@ You can do all of this on github.com. You don't have to install anything.
 
    At the bottom of the file, `hebrew` has the same words for players who use the game in Hebrew. Leave out what you don't need.
 
-4. Pick a look from the pictures below, and change the attack, the super, the gadget and the two star powers.
+4. Pick a look from the pictures below, and change the attack, the super, the two gadgets and the two star powers.
 5. Press **Commit changes**.
 6. Now put your friend on the list. Open [`shared/brawlers/index.ts`](../shared/brawlers/index.ts), press the pencil, and add two things:
 
@@ -122,7 +122,7 @@ And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. Wit
 
 ## Gadgets
 
-`gadget` is the green button. It works three times in a match and does not fill the super. Take something small from the life of the friend: what they always do, say or eat. All kinds from above work, and these were made for gadgets:
+`gadget` and `secondGadget` are for the green button. Players choose one of the two. It works three times in a match and does not fill the super. Take something small from the life of the friend: what they always do, say or eat. All kinds from above work, and these were made for gadgets:
 
 ```ts
 { kind: 'dash', teleport: true, range: 4.5, … }              // gone here, back there. Also through walls
@@ -137,9 +137,21 @@ And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. Wit
 { kind: 'punch', holds: { shape: 'cricket bat', … }, … }     // swings something, only this time
 { kind: 'summon', decoy: true, bursts: { damage: 1100, radius: 1.7 }, … } // a twin that goes off with a bang
 { kind: 'summon', wall: true, count: 3, ducks: 1, … }        // a little wall, and nobody can hurt them for a second
+{ kind: 'summon', snowman: true, weapon: { … }, … }          // a snowman that throws snowballs
+{ kind: 'dash', damage: 0, drops: { … }, … }                 // runs away and leaves something behind
+{ kind: 'dash', slides: true, … }                            // a tackle along the ground
+{ kind: 'buff', stands: { seconds: 3 }, … }                  // nobody can knock them out for a moment
+{ kind: 'buff', ride: { as: 'tractor', … }, … }              // also: 'snowboard', 'cargo ship'
+{ kind: 'buff', oneOf: [{ says: '🌭', heal: 1500 }, …], … }   // a surprise, and nobody knows which
+{ kind: 'throw', count: 5, scatter: 1.1, row: true, … }      // several next to each other, like a wall of fire
+{ kind: 'punch', style: 'stomp', angle: 360, … }             // the whole floor shakes
 ```
 
 A gadget should help for a moment and not win the fight. These numbers feel right: about 1000 damage, 700 with a slow or a push, 1300 when it is hard to hit with, 1900 health for one, 900 to 1300 for the whole team.
+
+Every gadget has a `logo`, the picture on its button, so that everybody knows what it does. Each one is used only once. For a new gadget, write a new name into `GadgetLogo` in [`types.ts`](../shared/brawlers/types.ts) and draw it in [`logos.ts`](../client/src/ui/logos.ts): a few simple shapes on a square of 48.
+
+![Pictures for gadgets](looks/logos.jpg)
 
 ## Star powers
 

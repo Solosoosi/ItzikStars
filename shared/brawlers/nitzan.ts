@@ -40,6 +40,7 @@ export const nitzan: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'crown',
     name: 'King! Prince!',
     description: 'Cheers for the whole team. Everybody close by hits harder and faster.',
     shout: 'King! Prince!',
@@ -48,6 +49,19 @@ export const nitzan: BrawlerDef = {
     shield: { percent: 15, seconds: 4 },
     sends: 'hearts',
     color: '#ff7eb6',
+  },
+  secondGadget: {
+    kind: 'punch',
+    logo: 'boycott',
+    name: 'Boycott!',
+    description: 'Shouts at everybody around him, and they can only walk very slowly for a while.',
+    shout: 'Boycott!',
+    damage: 450,
+    range: 3.8,
+    angle: 360,
+    yell: true,
+    effects: { slow: { percent: 60, seconds: 2.5 } },
+    color: '#ff7a5a',
   },
   stars: [
     {
@@ -110,5 +124,6 @@ export const nitzan: BrawlerDef = {
     attack: { name: 'גלי דמוקרטיה', description: 'מחזיקים את הכפתור והמגפון לא מפסיק: המון גלים קטנים, אחד אחרי השני.', shout: 'דֶ-מוֹ-קְרַטְ-יָה!' },
     super: { name: 'טינופת ימנית', description: 'צועק במגפון, וכל מי שמסביב עף רחוק אחורה וחוטף נזק.', shout: 'טינופת ימנית!' },
     gadget: { name: 'מלך! נסיך!', description: 'מפרגן לכל הקבוצה. מי שקרוב מכה חזק ומהר יותר.', shout: 'מלך! נסיך!' },
+    secondGadget: { name: 'זה חרם!', description: 'צועק על כל מי שסביבו, והם הולכים ממש לאט לכמה שניות.', shout: 'זה חרם!' },
   },
 };

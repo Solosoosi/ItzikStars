@@ -46,7 +46,7 @@ describe('outfits', () => {
   test('friends see them in the room, in the match and in the results', () => {
     const heard: ServerMessage[] = [];
     const room = new Room({ code: '1234', kind: 'friends', setup: { against: 'friends', mode: 'knockout', map: 'star-square', bots: 'normal', size: 1 }, random: () => 0.5 });
-    const kit = { star: 0 as const, gears: ['shield', 'healing'] as ['shield', 'healing'], skin: 2 };
+    const kit = { star: 0 as const, gadget: 0 as const, gears: ['shield', 'healing'] as ['shield', 'healing'], skin: 2 };
     room.join({ id: 'a', name: 'A', brawler: 'tima', kit, send: (m) => heard.push(m) });
     room.join({ id: 'b', name: 'B', brawler: 'nir', kit: { ...kit, skin: 0 }, send: () => {} });
     const view = heard.findLast((m) => m.t === 'room');

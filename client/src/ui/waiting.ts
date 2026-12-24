@@ -17,7 +17,7 @@ const TIPS: Text[] = [
   'Three seconds without a fight, and your health comes back.',
   'On the training ground you can try every brawler.',
   'A power cube makes your whole team stronger.',
-  'Every brawler has two star powers. Try both!',
+  'Every brawler has two star powers and two gadgets. Try them all!',
 ];
 /** Seconds for one of them. */
 const READ = 5;

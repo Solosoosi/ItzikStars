@@ -234,6 +234,7 @@ const CUTS: Partial<Record<HairStyle, Cut>> = {
   },
   curly: { ends: [0.48, 0.3, 0.1, -0.24], mass: [0.26, 0.18, 0.2], curls: 1 },
   'curly top': { ends: [0.52, 0.44, 0.4, 0.16], skin: [0.52, 0.34, -0.04, -0.44], mass: [0.3, 0.12, 0.14], curls: 1 },
+  'curly fringe': { ends: [0.37, 0.17, 0.06, -0.2], mass: [0.36, 0.19, 0.2], curls: 1 },
   'short curls': { ends: [0.52, 0.42, 0.3, 0.02], skin: [0.5, 0.32, -0.04, -0.42], mass: [0.2, 0.09, 0.1], curls: 0.76 },
   mop: { ends: [0.42, 0.14, -0.2, -0.56], mass: [0.42, 0.34, 0.36], curls: 1.2 },
   mullet: { ends: [0.52, 0.32, -0.02, -0.5], mass: [0.28, 0.18, 0.22], curls: 1, tail: 0.15 },

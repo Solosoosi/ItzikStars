@@ -13,13 +13,13 @@
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef, HitEffects } from '../shared/brawlers/types.ts';
 import { DEFAULT_COOLDOWN, DT, EDGE, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
-import { withStar } from '../shared/kit.ts';
+import { gadgetsOf, withStar } from '../shared/kit.ts';
 import { flightTime } from '../shared/sim/tactics.ts';
 
 const { abs, max, min, PI, tan } = Math;
 
 /** What a second of something is worth, in damage. */
-const WORTH = { stun: 750, slow: 260, run: 320, hidden: 230, hacked: 110, push: 170 };
+const WORTH = { stun: 750, slow: 260, run: 320, hidden: 230, standing: 480, hacked: 110, push: 170 };
 /** Thumbs do not aim perfectly: so many tiles off for every tile of distance. */
 const SHAKY = 0.06;
 /** Nobody runs to one side the whole time. */
@@ -80,8 +80,8 @@ export function damageAt(ability: Ability, away: number, target: BrawlerDef): { 
     }
     case 'throw': {
       if (away > ability.range + ability.radius) return none;
-      // The others land around the first one, in any direction.
-      const offsets = Array.from({ length: ability.count ?? 1 }, (_, i) => (i === 0 ? 0 : (i % 2 ? 0.7 : -0.7) * (ability.scatter ?? 1.5)));
+      // The others land around the first one, in any direction, or next to it.
+      const offsets = Array.from({ length: ability.count ?? 1 }, (_, i) => (i % 2 ? 1 : -1) * (ability.row ? Math.ceil(i / 2) : i && 0.7) * (ability.scatter ?? 1.5));
       const landed = hits(offsets, ability.radius + body * EDGE, max(0, seconds - SURPRISE) / ZIGZAG, away, target);
       const { pool } = ability;
       return {
@@ -128,20 +128,22 @@ export function worthOf(def: BrawlerDef, special: Ability = def.super): number {
   switch (special.kind) {
     case 'shoot': {
       const { alone } = damageAt(special, near, foe);
-      return alone * (special.pierce ? 1.6 : 1.15);
+      // In every direction at once hits the others who are close, too.
+      return alone * (special.pierce ? 1.6 : (special.spread ?? 0) > 200 ? 1.5 : 1.15);
     }
     case 'throw': {
       const { alone } = damageAt(special, near, foe);
       // A big puddle keeps people away for as long as it lasts.
-      return alone * (1 + special.radius * 0.28) + (special.pool ? (special.pool.damage ?? 0) * special.pool.seconds * 0.35 : 0);
+      return alone * (1 + special.radius * 0.28) + (special.pool ? (special.pool.damage ?? 0) * special.pool.seconds * 0.35 * (special.row ? 1 + ((special.count ?? 1) - 1) * 0.3 : 1) : 0);
     }
     case 'punch':
       return (special.damage * (special.hits ?? 1) * (special.hits ? 0.8 : 1) + extra(special.effects)) * (1 + special.range * 0.13);
     case 'dash': {
-      // Through a wall in no time is more than the same way with your feet.
-      if (special.damage === 0) return special.range * (special.teleport ? 230 : 190);
+      const drops = special.drops ? special.drops.damage * special.drops.count * 0.3 + (special.drops.pool?.damage ?? 0) * (special.drops.pool?.seconds ?? 0) * 0.3 : 0;
+      // Through a wall in no time is more than the same way with your feet. Whoever leaps over a wall is seldom chased
+      // from so close that the bombs behind them matter.
+      if (special.damage === 0) return special.range * (special.teleport ? 230 : special.jump ? 190 : 150) + (special.jump ? 0 : drops);
       const hop = (special.damage + extra(special.effects)) * (special.hugs ? 1.35 : 0.8) * (1 + (special.radius ?? 0.5) * 0.12) + (special.effects?.lifesteal ?? 0) * special.damage;
-      const drops = special.drops ? special.drops.damage * special.drops.count * 0.3 : 0;
       // The way itself: to somebody who runs away, or out of trouble.
       return hop * (1 + ((special.hops ?? 1) - 1) * 0.55) + drops + special.range * 95;
     }
@@ -162,6 +164,7 @@ export function worthOf(def: BrawlerDef, special: Ability = def.super): number {
       return each * (special.count ?? 1) * min(special.seconds ?? 99, 2.5 + hp / 450) + hp * (special.count ?? 1) * 0.2;
     }
     case 'buff': {
+      if (special.oneOf) return special.oneOf.reduce((sum, one) => sum + worthOf(def, { ...special, ...one, oneOf: undefined }), 0) / special.oneOf.length;
       const speed = ((special.speed?.percent ?? 0) / 100) * (special.speed?.seconds ?? 0) * WORTH.run;
       const seconds = special.speed?.seconds ?? 0;
       const ride = special.ride?.damage ? (special.ride.damage + extra(special.ride.effects)) * min(2.6, 0.5 + seconds * 0.38) : 0;
@@ -169,7 +172,7 @@ export function worthOf(def: BrawlerDef, special: Ability = def.super): number {
       const dance = special.dance ? (special.dance.damage + extra(special.dance.effects)) * (special.dance.seconds / special.dance.every) * 0.2 * special.dance.radius * 0.75 : 0;
       // What helps the others too is worth more. In most fights one of them is close enough.
       const team = special.radius ? 1.4 : 1;
-      const help = (special.heal ?? 0) * (special.radius ? 1.3 : 1) + (special.reloads ? usual * def.reload * (def.ammo ?? MAX_AMMO) * 0.62 : 0) + (special.climbs?.seconds ?? 0) * 330 + (special.rewinds?.seconds ?? 0) * 640;
+      const help = (special.heal ?? 0) * (special.radius ? 1.3 : 1) + (special.reloads ? usual * def.reload * (def.ammo ?? MAX_AMMO) * 0.62 : 0) + (special.climbs?.seconds ?? 0) * 330 + (special.rewinds?.seconds ?? 0) * 640 + (special.stands?.seconds ?? 0) * WORTH.standing;
       const hack = special.hack ? special.hack.seconds * WORTH.hacked + (special.hack.stun?.seconds ?? 0) * WORTH.stun * 1.5 : 0;
       return speed * team + ride + pump * team + dance + hack + (special.hides?.seconds ?? 0) * WORTH.hidden + (special.double ? usual * special.double.seconds * busy : 0) + (special.shield ? special.shield.percent * special.shield.seconds * 5 : 0) + help;
     }
@@ -276,11 +279,12 @@ function show(only: string | undefined): void {
     }
     return;
   }
-  console.log('fights won in %   all   field  corner    poke   star 1  star 2   health  attack   super  gadget');
+  console.log('fights won in %   all   field  corner    poke   star 1  star 2  gadget 2   health  attack   super  worth of both gadgets');
   for (const [def, c] of BRAWLERS.map((b) => [b, strength(b)] as const).sort(([, x], [, y]) => y.all - x.all)) {
     const stars = ([0, 1] as const).map((n) => strength(withStar(def, n)).all);
+    const other = strength({ ...def, gadget: def.secondGadget }).all;
     const { damage } = valueAt(def, reachOf(def) * 0.7, BRAWLERS[0]);
-    console.log(`${def.id.padEnd(13)}${cell(c.all)}${mark(c.all)}${cell(c.field, 6)}${cell(c.corner)}${cell(c.poke)} ${stars.map((s) => cell(s)).join('')} ${cell(def.hp)}${cell(damage)}${cell(superWorth(def))}${cell(def.gadget ? worthOf(def, def.gadget) : 0)}`);
+    console.log(`${def.id.padEnd(13)}${cell(c.all)}${mark(c.all)}${cell(c.field, 6)}${cell(c.corner)}${cell(c.poke)} ${stars.map((s) => cell(s)).join('')}${cell(other, 10)} ${cell(def.hp)}${cell(damage)}${cell(superWorth(def))}${gadgetsOf(def).map((gadget) => cell(worthOf(def, gadget))).join('')}`);
   }
 }
 

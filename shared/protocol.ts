@@ -90,6 +90,8 @@ export interface PlayerView {
   brawler: string;
   /** Which star power they chose. It changes what you see, such as the number of bullets. */
   star: 0 | 1;
+  /** Which of the two gadgets they chose. */
+  gadget: 0 | 1;
   /** Which outfit they wear. Missing is the normal one. */
   skin?: number;
   team: number;
@@ -143,6 +145,8 @@ export const Flag = {
   Unseen: 262144,
   /** Walks on top of the walls. */
   Climbing: 524288,
+  /** Cannot be knocked out right now. */
+  Standing: 1048576,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups, blue shield] */

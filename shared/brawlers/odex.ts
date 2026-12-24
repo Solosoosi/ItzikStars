@@ -38,6 +38,7 @@ export const odex: BrawlerDef = {
   },
   gadget: {
     kind: 'punch',
+    logo: 'confetti',
     name: 'Fun Attack',
     description: 'Confetti everywhere! Everybody close by flies away.',
     damage: 1000,
@@ -46,6 +47,20 @@ export const odex: BrawlerDef = {
     style: 'confetti',
     effects: { knockback: 2.5 },
     color: '#ff5da2',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'smash',
+    name: 'Smash!',
+    description: 'A smash from table tennis. The ball is very fast and bounces off walls twice.',
+    shout: 'Smash!',
+    damage: 1100,
+    range: 9,
+    speed: 18,
+    size: 0.2,
+    bounces: 2,
+    holds: { shape: 'paddle', color: '#e5384b' },
+    look: { shape: 'ball', color: '#ffb02e' },
   },
   stars: [
     {
@@ -106,5 +121,6 @@ export const odex: BrawlerDef = {
     attack: { name: 'סלטה אחורה', description: 'סלטה מעל כל מה שיש שם, ונחיתה ישר על מישהו. טוב גם לבריחה.' },
     super: { name: 'בורג', description: 'טס עם הראש קדימה ומסתובב כמו בורג, דרך כולם וגם דרך קירות.' },
     gadget: { name: 'מתקפת כיף', description: 'קונפטי לכל הכיוונים! כל מי שקרוב עף אחורה.' },
+    secondGadget: { name: 'סמאש!', description: 'הנחתה מטניס שולחן. הכדור מהיר מאוד וקופץ מהקירות פעמיים.', shout: 'סמאש!' },
   },
 };

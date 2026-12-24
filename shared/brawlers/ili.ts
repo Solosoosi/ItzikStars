@@ -39,6 +39,7 @@ export const ili: BrawlerDef = {
   },
   gadget: {
     kind: 'dash',
+    logo: 'teleport',
     name: 'Teleport',
     description: 'Gone, and there again. Right through walls.',
     damage: 0,
@@ -46,6 +47,16 @@ export const ili: BrawlerDef = {
     speed: 20,
     teleport: true,
     color: '#c77dff',
+  },
+  secondGadget: {
+    kind: 'buff',
+    logo: 'life',
+    name: 'Extra Life',
+    description: 'A bit of health, and for 3 seconds nothing can knock him out.',
+    heal: 400,
+    stands: { seconds: 3 },
+    says: '❤️',
+    color: '#ff6b8a',
   },
   stars: [
     {
@@ -115,5 +126,6 @@ export const ili: BrawlerDef = {
     attack: { name: 'כיף ענק', description: 'יד ענקית. היריב הראשון חוטף נזק, וחברים בדרך מקבלים חיים.' },
     super: { name: 'קופץ קופץ קופץ', description: 'ארבע קפיצות ברצף מיריב ליריב. מכוונים עם הכפתור של ההליכה.' },
     gadget: { name: 'טלפורט', description: 'נעלם פה ומופיע שם. גם דרך קירות.' },
+    secondGadget: { name: 'חיים נוספים', description: 'קצת חיים, ול־3 שניות שום דבר לא יכול להפיל אותו.' },
   },
 };

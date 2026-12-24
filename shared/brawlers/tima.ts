@@ -38,6 +38,7 @@ export const tima: BrawlerDef = {
   },
   gadget: {
     kind: 'punch',
+    logo: 'bat',
     name: 'Cricket Bat',
     description: 'One big swing, and they fly far away.',
     damage: 600,
@@ -46,6 +47,17 @@ export const tima: BrawlerDef = {
     holds: { shape: 'cricket bat', color: '#e0b878' },
     effects: { knockback: 3.5 },
     color: '#ffe3a8',
+  },
+  secondGadget: {
+    kind: 'throw',
+    logo: 'cake',
+    name: 'Biscuit Cake',
+    description: 'A whole cake in the face. It is hard to run with cream in your eyes.',
+    damage: 850,
+    range: 5.5,
+    radius: 1.6,
+    effects: { slow: { percent: 50, seconds: 2 } },
+    look: { shape: 'cake', color: '#8a5a3a' },
   },
   stars: [
     {
@@ -120,5 +132,6 @@ export const tima: BrawlerDef = {
     attack: { name: 'אגרוף טנק', description: 'אגרוף אחד כבד כמו טנק. עפים ממנו אחורה, והוא מקבל קצת חיים.' },
     super: { name: 'חיבוק דוב', description: 'רץ דרך קירות עם ידיים פתוחות, תופס מישהו ומחבק ממש חזק.', shout: 'בואו לחיבוק!' },
     gadget: { name: 'מחבט קריקט', description: 'חבטה אחת גדולה, והם עפים רחוק.' },
+    secondGadget: { name: 'עוגת ביסקוויטים', description: 'עוגה שלמה ישר לפרצוף. קשה לרוץ עם קצפת בעיניים.' },
   },
 };

@@ -574,20 +574,20 @@ export class App {
   }
 
   /** To the training ground with this brawler, or change into them when we are there already. */
-  train(def: BrawlerDef = this.brawler, star: 0 | 1 = this.kitOf(def).star): void {
+  train(def: BrawlerDef = this.brawler, chosen: Pick<Kit, 'star' | 'gadget'> = this.kitOf(def)): void {
     const from = this.practice?.from ?? this.place;
     this.stopTraining();
     this.closeWindow();
     this.fullscreen();
     this.tried = def;
-    const link = new SoloLink({ name: saved.name || t('You'), brawler: def.id, kit: { ...this.kitOf(def), star } }, { mode: 'training' }, {
+    const link = new SoloLink({ name: saved.name || t('You'), brawler: def.id, kit: { ...this.kitOf(def), star: chosen.star, gadget: chosen.gadget } }, { mode: 'training' }, {
       message: (message) => {
         if (message.t === 's') this.game?.receive(message);
         else if (message.t === 'match') {
           this.startGame(message.match, (m) => link.send(m), () => this.leaveTraining(), {
             wishes: this.wishes,
             change: (wishes) => link.send({ t: 'train', wishes: Object.assign(this.wishes, wishes) }),
-            swap: () => this.open(practiceWindow(this, def, star)),
+            swap: () => this.open(practiceWindow(this, def, chosen)),
           });
         }
       },

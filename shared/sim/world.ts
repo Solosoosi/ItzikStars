@@ -172,6 +172,7 @@ const BUMPER = {
   scooter: { behind: 0.2, ahead: 0.25, wide: 0.42 },
   snowboard: { behind: 0.4, ahead: 0.4, wide: 0.35 },
   dribble: { behind: 0, ahead: 0.5, wide: 0.45 },
+  tractor: { behind: 0.5, ahead: 0.6, wide: 0.55 },
   'cargo ship': { behind: 0.65, ahead: 0.85, wide: 0.65 },
 } as const;
 
@@ -596,7 +597,7 @@ export class World {
           this.hug(f, enemy, motion.ability, motion.slot);
           return;
         }
-        this.strike(f, motion.slot, enemy, motion.ability.damage, motion.ability.effects, motion.dx, motion.dy);
+        if (motion.ability.damage > 0) this.strike(f, motion.slot, enemy, motion.ability.damage, motion.ability.effects, motion.dx, motion.dy);
       }
     }
     const blocked = moved < Math.hypot(motion.dx, motion.dy) * 0.3;
@@ -679,6 +680,7 @@ export class World {
     f.dance = null;
     f.doubleUntil = 0;
     f.climbUntil = 0;
+    f.standsUntil = 0;
     f.past = [];
     f.upcoming = this.anySuper(f);
     f.respawnAt = -1;
@@ -728,7 +730,9 @@ export class World {
         this.events.push({ t: 'perk', id: target.id, k: 'crack' });
       }
     }
-    const taken = Math.min(Math.round(amount - shielded), target.hp);
+    // Somebody with an extra life keeps the last bit of it.
+    const last = target.kind === 'fighter' && target.standsUntil > this.tick ? 1 : 0;
+    const taken = Math.min(Math.round(amount - shielded), target.hp - last);
     const dealt = Math.round(shielded + taken);
     target.hp -= taken;
     this.events.push({ t: 'hit', id: target.id, n: amount, by: by?.id ?? -1, ...(struck && { struck: 1 as const }) });
@@ -795,7 +799,12 @@ export class World {
     if (effects.slow && through > 0) this.slow(target, effects.slow);
     if (effects.stun && through > 0) this.stun(target, effects.stun * through);
     if (effects.burn) this.ignite(target, effects.burn, by);
-    if (effects.knockback && through > 0) this.push(target, dx, dy, effects.knockback * through);
+    if (effects.knockback && effects.knockback > 0 && through > 0) this.push(target, dx, dy, effects.knockback * through);
+    if (effects.knockback && effects.knockback < 0 && through > 0) {
+      // Until they stand right in front, and not further.
+      const [x, y] = [by.x - target.x, by.y - target.y];
+      this.push(target, x, y, Math.min(-effects.knockback * through, Math.max(0, Math.hypot(x, y) - by.radius - target.radius - 0.1)));
+    }
   }
 
   private ignite(f: Fighter, { damage, seconds, poison, smoke }: NonNullable<HitEffects['burn']>, by: Fighter): void {

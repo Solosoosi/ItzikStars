@@ -1,7 +1,7 @@
 // The building blocks every attack and super is made of. To invent a new kind of
 // ability: describe it in `brawlers/types.ts`, then teach the game what it does here.
 
-import type { Ability, DashAbility, ShootAbility, ThrowAbility } from '../brawlers/types.ts';
+import type { Ability, BuffAbility, DashAbility, ShootAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks, WALL_AWAY } from '../config.ts';
 import { distance, toDeg, toRad } from '../math.ts';
 import type { Fighter, Motion, Part } from './fighter.ts';
@@ -74,11 +74,30 @@ function throwAll(world: World, f: Fighter, ability: ThrowAbility, slot: Part, a
   const target = world.aimedSpot(f, angle, away, ability.range);
   world.throwAt(f, slot, ability, target.x, target.y);
   for (let n = 1; n < (ability.count ?? 1); n++) {
-    const turn = (n / ((ability.count ?? 1) - 1)) * Math.PI * 2 + world.random() * 0.6;
-    const reach = ability.scatter ?? 1.5;
-    world.later(f, n * 0.08, () =>
-      world.throwAt(f, slot, ability, target.x + Math.cos(turn) * reach, target.y + Math.sin(turn) * reach),
-    );
+    const { x, y } = ability.row ? inRow(target, angle, ability, n) : around(target, ability, n, world.random() * 0.6);
+    world.later(f, n * 0.08, () => world.throwAt(f, slot, ability, x, y));
+  }
+}
+
+function around({ x, y }: { x: number; y: number }, { count = 1, scatter = 1.5 }: ThrowAbility, n: number, more: number): { x: number; y: number } {
+  const turn = (n / (count - 1)) * Math.PI * 2 + more;
+  return { x: x + Math.cos(turn) * scatter, y: y + Math.sin(turn) * scatter };
+}
+
+/** Where number `n` of a row lands: right, left, further right, further left... Also used to show it while aiming. */
+export function inRow({ x, y }: { x: number; y: number }, angle: number, { scatter = 1.5 }: ThrowAbility, n: number): { x: number; y: number } {
+  const off = Math.ceil(n / 2) * (n % 2 ? 1 : -1) * scatter;
+  return { x: x - Math.sin(toRad(angle)) * off, y: y + Math.cos(toRad(angle)) * off };
+}
+
+/** Things that burst at the place somebody leaves. */
+function leaveBehind(world: World, f: Fighter, drops: NonNullable<DashAbility['drops']>, slot: Part, heading: number): void {
+  const { x, y } = f;
+  for (let n = 0; n < drops.count; n++) {
+    const side = heading + ((n + 0.5) / drops.count) * Math.PI * 2;
+    const drop = () => world.throwAt(f, slot, drops, x + Math.cos(side) * drops.scatter, y + Math.sin(side) * drops.scatter);
+    if (n === 0) drop();
+    else world.later(f, n * 0.05, drop);
   }
 }
 
@@ -156,17 +175,10 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
         const aimed = world.aimedSpot(f, angle, away, ability.range);
         const prey = ability.hunts ? world.closestSeen(f, aimed.x, aimed.y, HUNTING) : null;
         jumpTo(world, f, ability, slot, prey ?? aimed, prey, (ability.hops ?? 1) - 1);
-        const { drops } = ability;
-        if (!drops) return;
-        const { x, y } = f;
-        for (let n = 0; n < drops.count; n++) {
-          const side = heading + ((n + 0.5) / drops.count) * Math.PI * 2;
-          const drop = () => world.throwAt(f, slot, drops, x + Math.cos(side) * drops.scatter, y + Math.sin(side) * drops.scatter);
-          if (n === 0) drop();
-          else world.later(f, n * 0.05, drop);
-        }
+        if (ability.drops) leaveBehind(world, f, ability.drops, slot, heading);
         return;
       }
+      if (ability.drops) leaveBehind(world, f, ability.drops, slot, heading);
       f.motion = {
         kind: 'dash',
         dx: Math.cos(heading) * ability.speed * DT,
@@ -180,37 +192,14 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
     }
 
     case 'buff': {
+      if (ability.oneOf) {
+        const n = Math.floor(world.random() * ability.oneOf.length);
+        world.events.push({ t: 'buff', id: f.id, slot, n });
+        help(world, f, { ...ability, ...ability.oneOf[n] }, slot);
+        return;
+      }
       world.events.push({ t: 'buff', id: f.id, slot });
-      const { tick } = world;
-      if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
-      const { dance } = ability;
-      if (dance) f.dance = { ...dance, slot, until: tick + ticks(dance.seconds), next: tick + ticks(0.3) };
-      if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
-      if (ability.hides) {
-        f.unseenUntil = tick + ticks(ability.hides.seconds);
-        // Using it is no attack: they are gone right away.
-        f.revealedUntil = 0;
-      }
-      if (ability.reloads) f.ammo = f.magazine;
-      if (ability.climbs) f.climbUntil = tick + ticks(ability.climbs.seconds);
-      if (ability.rewinds) world.rewind(f);
-      const { hack } = ability;
-      if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds, hack.stun));
-      for (const mate of world.fighters) {
-        if (!mate.alive || mate.team !== f.team) continue;
-        if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;
-        if (ability.heal) world.heal(mate, ability.heal * (1 + f.power * POWER_DAMAGE), f);
-        if (ability.shield) {
-          mate.guard = better(mate.guard, { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) }, tick, (g) => g.share);
-        }
-        if (ability.pump) {
-          const { damage, rate, seconds, grows } = ability.pump;
-          mate.pump = better(mate.pump, { damage: (damage / 100) * (grows ? Math.max(1, f.gadgetsUsed) : 1), rate: rate / 100, until: tick + ticks(seconds) }, tick, (p) => p.damage + p.rate);
-        }
-        if (ability.speed) {
-          mate.haste = better(mate.haste, { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) }, tick, (h) => h.share);
-        }
-      }
+      help(world, f, ability, slot);
       return;
     }
 
@@ -219,6 +208,41 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       world.addHelper(f, slot, ability, target.x, target.y);
       if (ability.ducks) f.immuneUntil = world.tick + ticks(ability.ducks);
       return;
+    }
+  }
+}
+
+/** Everything good that somebody can do for themselves and for whoever is close. */
+function help(world: World, f: Fighter, ability: BuffAbility, slot: Part): void {
+  const { tick } = world;
+  if (ability.ride && ability.speed) f.ride = { ...ability.ride, slot, until: tick + ticks(ability.speed.seconds), hit: new Map() };
+  const { dance } = ability;
+  if (dance) f.dance = { ...dance, slot, until: tick + ticks(dance.seconds), next: tick + ticks(0.3) };
+  if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
+  if (ability.hides) {
+    f.unseenUntil = tick + ticks(ability.hides.seconds);
+    // Using it is no attack: they are gone right away.
+    f.revealedUntil = 0;
+  }
+  if (ability.reloads) f.ammo = f.magazine;
+  if (ability.stands) f.standsUntil = tick + ticks(ability.stands.seconds);
+  if (ability.climbs) f.climbUntil = tick + ticks(ability.climbs.seconds);
+  if (ability.rewinds) world.rewind(f);
+  const { hack } = ability;
+  if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds, hack.stun));
+  for (const mate of world.fighters) {
+    if (!mate.alive || mate.team !== f.team) continue;
+    if (mate !== f && distance(f.x, f.y, mate.x, mate.y) > (ability.radius ?? 0)) continue;
+    if (ability.heal) world.heal(mate, ability.heal * (1 + f.power * POWER_DAMAGE), f);
+    if (ability.shield) {
+      mate.guard = better(mate.guard, { share: ability.shield.percent / 100, until: tick + ticks(ability.shield.seconds) }, tick, (g) => g.share);
+    }
+    if (ability.pump) {
+      const { damage, rate, seconds, grows } = ability.pump;
+      mate.pump = better(mate.pump, { damage: (damage / 100) * (grows ? Math.max(1, f.gadgetsUsed) : 1), rate: rate / 100, until: tick + ticks(seconds) }, tick, (p) => p.damage + p.rate);
+    }
+    if (ability.speed) {
+      mate.haste = better(mate.haste, { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) }, tick, (h) => h.share);
     }
   }
 }

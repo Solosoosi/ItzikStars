@@ -13,8 +13,8 @@
 //   buff    amon, yotkay, iftach, yam, halias (nobody sees him)
 //   summon  nir, goni, yuval (heals), tomi (a wall)
 //
-// `gadget` is the green button: something small from the life of the friend, of any kind, 3 times
-// in a match. Every brawler has one, so look at a few of them. `hillel` has several supers.
+// `gadget` and `secondGadget` are for the green button: something small from the life of the friend,
+// of any kind, 3 times in a match. Players choose one of the two. Look at a few of them. `hillel` has several supers.
 //
 // Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the
 // face somebody's own: a long or round face, big ears, thick eyebrows...
@@ -56,12 +56,24 @@ export const template: BrawlerDef = {
 
   gadget: {
     kind: 'buff',
+    logo: 'water',
     name: 'Water Break',
     description: 'Drinks some water, and feels better.',
     cooldown: 0.6,
     heal: 1500,
     drinks: { shape: 'water', color: '#9fdcff' },
     color: '#9fdcff',
+  },
+  secondGadget: {
+    kind: 'dash',
+    logo: 'jump',
+    name: 'Quick Jump',
+    description: 'Over the wall and away.',
+    damage: 0,
+    range: 4.5,
+    speed: 9,
+    jump: true,
+    color: '#ffe45c',
   },
 
   stars: [
@@ -101,5 +113,6 @@ export const template: BrawlerDef = {
     attack: { name: 'בעיטה', description: 'כדורגל ישר אליכם.' },
     super: { name: 'מסיבת פיצה', description: 'פיצות שעפות מעל קירות ומאטות את כולם.' },
     gadget: { name: 'הפסקת מים', description: 'שותה קצת מים ומרגיש יותר טוב.' },
+    secondGadget: { name: 'קפיצה מהירה', description: 'מעל הקיר, והלכנו.' },
   },
 };

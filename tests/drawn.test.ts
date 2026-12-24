@@ -176,7 +176,7 @@ describe('the map maker', () => {
     const guest: ServerMessage[] = [];
     // Somebody else who waits for others is not pulled onto it.
     const room = new Room({ code: '1234', kind: 'friends', random: seeded(3), find: () => { throw new Error('strangers do not know this map'); } });
-    const kit = { star: 0 as const, gears: ['shield', 'healing'] as ['shield', 'healing'], skin: 0 };
+    const kit = { star: 0 as const, gadget: 0 as const, gears: ['shield', 'healing'] as ['shield', 'healing'], skin: 0 };
     room.join({ id: 'a', name: 'A', brawler: 'tima', kit, send: (m) => heard.push(m) });
     room.join({ id: 'b', name: 'B', brawler: 'nir', kit, send: (m) => guest.push(m) });
     const say = (id: string, message: object) => {
@@ -200,7 +200,7 @@ describe('the map maker', () => {
     const drawn = draw('hill', bare('hill'));
     const heard: ServerMessage[] = [];
     const room = new Room({ code: '1234', kind: 'friends', random: seeded(3), setup: { mode: 'hill', map: drawn.id, drawn } });
-    room.join({ id: 'a', name: 'A', brawler: 'tima', kit: { star: 0, gears: ['shield', 'healing'], skin: 0 }, send: (m) => heard.push(m) });
+    room.join({ id: 'a', name: 'A', brawler: 'tima', kit: { star: 0, gadget: 0, gears: ['shield', 'healing'], skin: 0 }, send: (m) => heard.push(m) });
     const setup = () => heard.findLast((m) => m.t === 'room')?.room.setup;
     expect(setup()?.drawn).toEqual(drawn);
     room.handle('a', { t: 'setup', setup: { bots: 'hard' } });

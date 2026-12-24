@@ -43,6 +43,7 @@ export const omrezi: BrawlerDef = {
   grudge: { against: 'heiblum', percent: 200 },
   gadget: {
     kind: 'punch',
+    logo: 'pull',
     name: 'Come Here!',
     description: 'Grabs everybody around him and pulls them close.',
     shout: 'Come here!',
@@ -52,6 +53,23 @@ export const omrezi: BrawlerDef = {
     style: 'grab',
     effects: { knockback: -2, slow: { percent: 40, seconds: 1.2 } },
     color: '#ff8a5c',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'guitar',
+    name: 'Guitar Solo',
+    description: 'Three notes at once, four times. Loud, and they get much farther than his fists.',
+    cooldown: 0.7,
+    damage: 180,
+    bullets: 3,
+    spread: 26,
+    bursts: 4,
+    burstDelay: 0.16,
+    range: 6,
+    speed: 11,
+    size: 0.22,
+    holds: { shape: 'guitar', color: '#c8502b' },
+    look: { shape: 'note', color: '#ff5da2', others: [{ shape: 'note', color: '#3fd0ff' }, { shape: 'note', color: '#ffd23f' }] },
   },
   stars: [
     {
@@ -123,5 +141,6 @@ export const omrezi: BrawlerDef = {
     attack: { name: 'ארבעה אגרופים', description: 'ארבעה אגרופים מהירים במי שהתקרב יותר מדי. כל אחד מחזיר לו קצת חיים.' },
     super: { name: 'שב בנוח', description: 'קופץ עם הגב קדימה מעל קירות, ופשוט מתיישב על האויבים.' },
     gadget: { name: 'בוא הנה!', description: 'תופס את כל מי שמסביב ומושך אותם אליו.', shout: 'בוא הנה!' },
+    secondGadget: { name: 'סולו גיטרה', description: 'שלושה תווים ביחד, ארבע פעמים. חזק, ומגיע הרבה יותר רחוק מהאגרופים.' },
   },
 };

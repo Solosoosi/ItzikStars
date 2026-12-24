@@ -83,6 +83,14 @@ const RECIPES = {
     hisses: [{ from: 2600, to: 5200, seconds: 0.7, volume: 0.22 }],
   },
   /** A big ship leaves the harbor. */
+  /** An old tractor: puff, puff, puff. */
+  engine: {
+    beeps: Array.from({ length: 13 }, (_, i) => ({ from: 96 + (i % 2) * 14, to: 44, wave: 'sawtooth' as const, seconds: 0.09, volume: 0.36 - i * 0.018, delay: i * 0.095 - i * i * 0.002 })),
+    hisses: Array.from({ length: 13 }, (_, i) => ({ from: 420, to: 160, seconds: 0.06, volume: 0.42 - i * 0.02, delay: i * 0.095 - i * i * 0.002 })),
+    vary: 0.05,
+  },
+  /** A bottle that somebody shook. */
+  fizz: { hisses: [{ from: 5200, to: 2400, filter: 'bandpass', sharp: 0.7, seconds: 0.5, volume: 0.7 }, { from: 1500, to: 300, seconds: 0.06, volume: 0.7 }], beeps: [{ from: 240, to: 900, wave: 'sine', seconds: 0.07, volume: 0.5 }], vary: 0.08 },
   horn: {
     beeps: [92, 116, 138.5].map((from, i) => ({ from, to: from * 0.98, wave: 'sawtooth' as const, seconds: 1.05, volume: 0.3 - i * 0.05, delay: i * 0.02 })),
     hisses: [{ from: 420, to: 260, seconds: 0.95, volume: 0.3 }],
@@ -198,13 +206,16 @@ export function soundOf(ability: Ability): SoundName {
     case 'shoot': {
       const { shape } = ability.look;
       if (ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
+      if (ability.holds?.shape === 'paddle') return 'kick';
+      if (ability.holds?.shape === 'rootbeer') return 'fizz';
+      if (shape === 'wave' && ability.effects?.stun) return 'scream';
       if (shape === 'wave' || shape === 'note') return 'strum';
       if (shape === 'laser') return 'laser';
       if (shape === 'hand') return 'whoosh';
       if (shape === 'snowball' || shape === 'javelin' || shape === 'stone') return 'throw';
       if (shape === 'football') return 'kick';
       if (shape === 'bowling ball') return 'bowling';
-      if (shape === 'sausage' || shape === 'boomerang' || shape === 'card') return 'throw';
+      if (shape === 'sausage' || shape === 'boomerang' || shape === 'card' || shape === 'garland' || shape === 'anchor') return 'throw';
       if (shape === 'nail') return 'hammer';
       if (shape === 'cart') return 'cart';
       if (shape === 'flame') return 'blaze';
@@ -217,14 +228,19 @@ export function soundOf(ability: Ability): SoundName {
       if (ability.style === 'confetti') return 'bang';
       if (ability.style === 'lightning') return 'thunder';
       if (ability.style === 'glow') return 'power';
+      if (ability.style === 'stomp') return 'boom';
+      if (ability.holds?.shape === 'hammer') return 'hammer';
       return ability.yell ? 'scream' : 'whoosh';
     case 'dash':
       if (ability.teleport) return 'port';
+      if (ability.drops && ability.damage === 0) return 'toot';
       return ability.jump ? 'jump' : 'dash';
     case 'buff':
       if (ability.sends === 'music') return 'strum';
       if (ability.rewinds) return 'undo';
       if (ability.reloads) return 'ready';
+      if (ability.ride?.as === 'tractor') return 'engine';
+      if (ability.drinks?.shape === 'cup') return 'snack';
       if (ability.drinks?.shape === 'sandwich') return 'snack';
       return 'buff';
     case 'summon':

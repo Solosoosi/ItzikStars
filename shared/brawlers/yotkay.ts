@@ -37,6 +37,7 @@ export const yotkay: BrawlerDef = {
   },
   gadget: {
     kind: 'dash',
+    logo: 'kick',
     name: 'Two-Legged Kick',
     description: 'Flies feet first and kicks everybody on the way.',
     damage: 900,
@@ -45,6 +46,19 @@ export const yotkay: BrawlerDef = {
     kick: true,
     effects: { knockback: 2 },
     color: '#c3c8cf',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'garland',
+    name: 'Flower Garland',
+    description: 'Throws his garland. It jumps on to two more enemies.',
+    damage: 800,
+    range: 6.5,
+    speed: 12,
+    size: 0.36,
+    leaps: { times: 2, within: 4.5 },
+    effects: { slow: { percent: 30, seconds: 1.5 } },
+    look: { shape: 'garland', color: '#ff7ab8' },
   },
   stars: [
     {
@@ -109,5 +123,6 @@ export const yotkay: BrawlerDef = {
     attack: { name: 'עשן של מנגל', description: 'עשן אפור וסמיך שנשאר באוויר, ומוריד חיים שוב ושוב לכל מי שלא יוצא ממנו.' },
     super: { name: 'קורקינט', description: 'נוסע בקורקינט בתוך ענן עשן, ממש מהר, ודורס את כל מי שבדרך.', shout: 'עוד אחד נגנב!' },
     gadget: { name: 'בעיטה עם שתי רגליים', description: 'עף עם הרגליים קדימה ובועט בכל מי שבדרך.' },
+    secondGadget: { name: 'שרשרת פרחים', description: 'זורק את שרשרת הפרחים שלו. היא קופצת לעוד שני אויבים.' },
   },
 };

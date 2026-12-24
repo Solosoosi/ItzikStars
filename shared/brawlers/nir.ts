@@ -53,6 +53,7 @@ export const nir: BrawlerDef = {
   },
   gadget: {
     kind: 'punch',
+    logo: 'lightning',
     name: 'Lightning',
     description: 'Lightning strikes everybody close by, and they freeze for a moment.',
     damage: 700,
@@ -61,6 +62,18 @@ export const nir: BrawlerDef = {
     style: 'lightning',
     effects: { stun: 0.5 },
     color: '#7fd4ff',
+  },
+  secondGadget: {
+    kind: 'punch',
+    logo: 'hammer',
+    name: 'Hammer',
+    description: 'A really big hammer. That is all, and it is enough.',
+    damage: 1150,
+    range: 2.7,
+    angle: 110,
+    holds: { shape: 'hammer', color: '#9aa6b8' },
+    effects: { knockback: 1.2 },
+    color: '#cfd8e6',
   },
   stars: [
     {
@@ -120,5 +133,6 @@ export const nir: BrawlerDef = {
     attack: { name: 'חלדייץ', description: "ג'לי בשר דביק שקופץ דרך כל האויבים בדרך, וכל פעם משפריץ יותר רחוק." },
     super: { name: 'שני עינדורניקים!', description: "שניים בוקעים מהאדמה, רצים אחרי יריבים וזורקים עליהם ג'לי." },
     gadget: { name: 'ברק', description: 'ברק פוגע בכל מי שקרוב, והם קופאים לרגע.' },
+    secondGadget: { name: 'פטיש', description: 'פטיש ממש גדול. זה הכול, וזה מספיק.' },
   },
 };

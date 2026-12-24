@@ -36,10 +36,25 @@ export const rotem: BrawlerDef = {
   },
   gadget: {
     kind: 'buff',
+    logo: 'undo',
     name: 'Ctrl + Z',
     description: 'Takes back the last 2.5 seconds: the same place, and the same health.',
     rewinds: { seconds: 2.5 },
     color: '#4dff9a',
+  },
+  secondGadget: {
+    kind: 'throw',
+    logo: 'firewall',
+    name: 'Firewall',
+    description: 'A row of fire right across the way. Good code, and very hot.',
+    damage: 250,
+    range: 5.5,
+    radius: 0.75,
+    count: 5,
+    scatter: 1.1,
+    row: true,
+    pool: { radius: 0.7, seconds: 3.5, damage: 350, color: '#ff7a1a' },
+    look: { shape: 'flame', color: '#ff8a2b' },
   },
   stars: [
     {
@@ -110,5 +125,6 @@ export const rotem: BrawlerDef = {
     attack: { name: 'סופת גזר', description: 'ארבעה גזרים בוערים. מי שמפספס נתקע באדמה ושורף את מי שדורך עליו.' },
     super: { name: 'פריצה למערכת', description: 'מתכנת, ואז מי שקרוב קופא לשנייה, ואף יריב לא יכול להשתמש באולטי 7.5 שניות.' },
     gadget: { name: 'Ctrl + Z', description: 'מבטל את 2.5 השניות האחרונות: חוזר לאותו מקום ולאותם חיים.' },
+    secondGadget: { name: 'חומת אש', description: 'שורה של אש לרוחב כל הדרך. קוד טוב, וגם מאוד חם.' },
   },
 };

@@ -42,6 +42,7 @@ export const yam: BrawlerDef = {
   },
   gadget: {
     kind: 'dash',
+    logo: 'leap',
     name: 'Psycho Jump',
     description: 'A crazy jump that lands in a pile of snow. Everybody there gets cold.',
     damage: 700,
@@ -51,6 +52,21 @@ export const yam: BrawlerDef = {
     radius: 2,
     effects: { slow: { percent: 45, seconds: 2 } },
     color: '#dff1ff',
+  },
+  secondGadget: {
+    kind: 'shoot',
+    logo: 'avalanche',
+    name: 'Avalanche',
+    description: 'A giant snowball. The farther it rolls, the bigger and stronger it gets.',
+    cooldown: 0.6,
+    damage: 600,
+    farDamage: 1300,
+    range: 8,
+    speed: 8,
+    size: 0.6,
+    pierce: true,
+    effects: { knockback: 0.8, slow: { percent: 30, seconds: 1.5 } },
+    look: { shape: 'snowball', color: '#ffffff' },
   },
   stars: [
     {
@@ -123,5 +139,6 @@ export const yam: BrawlerDef = {
     attack: { name: 'כדור שלג', description: 'כדור שלג אחד גדול. איפה שהוא פוגע הוא מתפוצץ לעיגול של כדורים קטנים וקרים.' },
     super: { name: 'סנובורד', description: 'עולה על סנובורד: הרבה יותר מהיר, וזורק פי 2 כדורי שלג.' },
     gadget: { name: 'קפיצת פסיכו', description: 'קפיצה מטורפת לתוך ערימת שלג. מי ששם קופא ונהיה איטי.' },
+    secondGadget: { name: 'מפולת', description: 'כדור שלג ענק. ככל שהוא מתגלגל רחוק, הוא גדל ומכה חזק יותר.' },
   },
 };
