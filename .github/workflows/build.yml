@@ -63,13 +63,17 @@ jobs:
         if: steps.pages.outputs.on
         env:
           VITE_PAGES: '1'
+      # Every try has its own name: when this job runs again, the files of the last try are still there.
       - uses: actions/upload-pages-artifact@v5
         if: steps.pages.outputs.on
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: dist
       - uses: actions/deploy-pages@v5
         id: publish
         if: steps.pages.outputs.on
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   app:
     name: Build the Android app
