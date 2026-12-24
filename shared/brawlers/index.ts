@@ -21,6 +21,7 @@ import { rotem } from './rotem.ts';
 import { shabota } from './shabota.ts';
 import { shaglil } from './shaglil.ts';
 import { tima } from './tima.ts';
+import { tomi } from './tomi.ts';
 import type { BrawlerDef } from './types.ts';
 import { yam } from './yam.ts';
 import { yotkay } from './yotkay.ts';
@@ -49,6 +50,7 @@ export const BRAWLERS: BrawlerDef[] = [
   shabota,
   asif,
   dolev,
+  tomi,
   rotem,
 ];
 

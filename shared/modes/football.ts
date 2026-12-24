@@ -50,6 +50,7 @@ const match = (words: Pick<ModeDef, 'id' | 'name' | 'size'>, hebrewName: string)
     };
 
     const kickoff = () => {
+      world.clearWalls();
       for (const f of world.fighters) {
         f.hasBall = false;
         f.motion = null;

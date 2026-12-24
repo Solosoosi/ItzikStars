@@ -477,6 +477,53 @@ describe('supers', () => {
   });
 });
 
+describe('a wall', () => {
+  const wall = { kind: 'summon', name: '', description: '', range: 5, hp: 1000, seconds: 5, color: '#ffffff', charge: 1000, wall: true, count: 3 } as SuperAbility;
+
+  test('stops the shots of the others, but not ours, and is gone after a while', () => {
+    const { world, me, foe } = duel(OPEN, { super: wall, attack: shot() }, { attack: shot() });
+    me.charge = 1;
+    world.command(me, superAttack(0, 2));
+    expect(world.structures.map((s) => [s.x, s.y])).toEqual([[3.5, 1.5], [3.5, 2.5], [3.5, 3.5]]);
+    run(world, 0.7);
+    world.command(me, attack(0));
+    run(world, 0.7);
+    expect(foe.hp).toBe(foe.maxHp - 1000);
+    world.command(foe, attack(180));
+    run(world, 0.7);
+    expect(me.hp).toBe(me.maxHp);
+    // That was all one block can take.
+    expect(world.structures).toHaveLength(2);
+    expect(world.grid.tileAt(3.5, 2.5)).toBe(Tile.Floor);
+    expect(world.grid.tileAt(3.5, 1.5)).toBe(Tile.Box);
+    run(world, 4);
+    expect(world.structures).toHaveLength(0);
+    expect(world.grid.tileAt(3.5, 1.5)).toBe(Tile.Floor);
+  });
+
+  test('stops people, and shots that fly through people', () => {
+    const { world, me, foe } = duel(OPEN, { super: wall }, { attack: shot({ pierce: true, damage: 400 }) });
+    me.charge = 1;
+    world.command(me, superAttack(0, 2));
+    run(world, 1.5, () => world.command(foe, press({ move: 180 })));
+    expect(foe.x).toBeCloseTo(4 + BODY_RADIUS, 1);
+    world.command(foe, attack(180));
+    run(world, 0.7);
+    expect(me.hp).toBe(me.maxHp);
+    expect(world.structures).toHaveLength(3);
+  });
+
+  test('breaks when something comes that breaks walls', () => {
+    const { world, me, foe } = duel(OPEN, { super: wall }, { attack: shot({ breaksWalls: true, damage: 100 }) });
+    me.charge = 1;
+    world.command(me, superAttack(0, 2));
+    world.command(foe, attack(180));
+    run(world, 0.7);
+    expect(world.structures).toHaveLength(2);
+    expect(me.hp).toBe(me.maxHp - 100);
+  });
+});
+
 describe('staying alive', () => {
   test('health comes back after a quiet moment', () => {
     const { world, me, foe } = duel(OPEN);

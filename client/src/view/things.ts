@@ -28,6 +28,35 @@ export const powerModel = (): BufferGeometry =>
     .add(0, cutOut(BOLT, 0.05, 0.015), '#ffd84a', { at: [0, 0, -0.28], turn: [0, 180, 0], size: 0.85 })
     .build();
 
+/** What a wall is made of. */
+export const BRICK = '#c9694a';
+
+/** One block of a wall, as big as a tile, with a stripe of the team on top. `cracked`: bricks are missing. */
+export function wallModel(color: string, cracked: boolean): BufferGeometry {
+  const model = new Sculpture();
+  const mortar = '#e6d6bd';
+  const tints = [BRICK, lighter(BRICK, 0.12), darker(BRICK, 0.12)];
+  model.add(0, block(0.94, cracked ? 0.62 : 0.94, 0.88, 0.03), mortar, { at: [0, cracked ? 0.31 : 0.47, 0] });
+  for (let row = 0; row < 4; row++) {
+    const y = 0.13 + row * 0.235;
+    // Every other row starts with half a brick.
+    const bricks: [x: number, wide: number][] = row % 2 ? [[-0.25, 0.47], [0.25, 0.47]] : [[-0.375, 0.22], [0, 0.47], [0.375, 0.22]];
+    for (const [i, [x, wide]] of bricks.entries()) {
+      if (cracked && (row === 3 || (row === 2 && i !== 0))) continue;
+      model.add(0, block(wide, 0.2, 0.99, 0.045), tints[(row * 2 + i) % 3], { at: [x, y, 0], shine: 0.1 });
+    }
+  }
+  if (cracked) {
+    // Pieces that fell out lie on top.
+    for (const [x, z, turn] of [[0.12, 0.2, 28], [0.3, -0.18, -40], [-0.02, -0.2, 75]]) model.add(0, block(0.2, 0.13, 0.24, 0.04), tints[2], { at: [x, 0.68, z], turn: [0, turn, 14], shine: 0.1 });
+    return model.build();
+  }
+  // Flat stones on top, in the color of the team, held by two big nails.
+  model.add(0, block(1.0, 0.13, 1.02, 0.045), color, { at: [0, 1.01, 0], shine: 0.35 });
+  for (const x of [-0.3, 0.3]) model.add(0, tube(0.075, 0.075, 0.05, 14), '#dfe6f2', { at: [x, 1.09, 0.2], shine: 0.9 });
+  return model.build();
+}
+
 /** A big old safe on short legs, with its door in front (+z). */
 export function safeModel(color: string): BufferGeometry {
   const model = new Sculpture();

@@ -213,6 +213,8 @@ export class Bot {
       const helpers = this.mates.filter((m) => m.foe?.unit === unit && world.tick - m.foe.at < ticks(HELPING)).length;
       // Every box counts for the whole team, so everybody takes another one.
       if (unit.kind === 'box') score += 6 + helpers * 3;
+      // Only when it is in the way.
+      else if (unit.kind === 'wall') score += 5;
       // It does not run away, so people come first.
       else if (unit.kind === 'safe') score = away * 0.6 + Math.max(0, away - reach) * 0.6 + 3.5;
       else if (unit.kind !== 'fighter') score += 2;
@@ -437,6 +439,7 @@ export class Bot {
     const { world, fighter: f, foes, target } = this;
     const ability = f.def.super;
     if (ability.kind === 'summon' && ability.heals) return this.camp(ability.heals.radius);
+    if (ability.kind === 'summon' && ability.wall) return this.wallOff();
     if (foes.length === 0) {
       if (ability.kind === 'dash' && ability.drops) return undefined;
       const helps = ability.kind !== 'buff' || ability.pump || ability.double;
@@ -484,6 +487,16 @@ export class Bot {
     if (hurt === 0 && !(near < 8 && here.length > 1)) return undefined;
     const angle = foes.length > 0 ? wrapDeg(headingTo(foes[0].x, foes[0].y, f.x, f.y)) : f.facing;
     return { slot: 1, angle, distance: near < 6 ? 1.6 : 0.8 };
+  }
+
+  /** Puts a wall between us and whoever comes closer, when they are stronger or shoot at us. */
+  private wallOff(): Fire | undefined {
+    const { fighter: f, foes } = this;
+    if (foes.length === 0) return undefined;
+    const near = distance(f.x, f.y, foes[0].x, foes[0].y);
+    if (near < 3 || near > 8) return undefined;
+    const pressed = f.hp < f.maxHp * 0.6 || foes.length > 1 || this.odds < 0.9 || this.notice().bullets.length > 0;
+    return pressed ? { slot: 1, angle: wrapDeg(headingTo(f.x, f.y, foes[0].x, foes[0].y)), distance: 2 } : undefined;
   }
 
   private shootNow(fire: Fire): Fire {

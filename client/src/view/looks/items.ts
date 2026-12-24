@@ -159,6 +159,15 @@ export function buildItem(body: Body): void {
       put(block(0.2, 0.03, 0.03, 0.01), color, { at: [0, 0.6, 0.05] });
       for (const x of [-0.09, 0, 0.09]) put(tube(0.006, 0.014, 0.22, 8), color, { at: [x, 0.71, 0.05], shine: 1 });
       break;
+    case 'hammer':
+      // A heavy head with a flat face in front and a claw behind, on a wooden handle.
+      put(tube(0.024, 0.03, 0.46, 12), accent, { at: [0, 0.17, 0.03], turn: [8, 0, 0], shine: 0.2 });
+      put(tube(0.034, 0.036, 0.17, 12), darker(accent, 0.45), { at: [0, 0.01, 0.01], turn: [8, 0, 0], shine: 0.1 });
+      put(block(0.085, 0.095, 0.15, 0.025), color, { at: [0, 0.42, 0.075], turn: [8, 0, 0], shine: 0.9 });
+      put(tube(0.05, 0.05, 0.07, 14), darker(color, 0.12), { at: [0, 0.408, 0.175], turn: [98, 0, 0], shine: 0.9 });
+      put(tube(0.068, 0.068, 0.045, 16), lighter(color, 0.15), { at: [0, 0.4, 0.225], turn: [98, 0, 0], shine: 1 });
+      for (const side of [-1, 1]) put(sweep([[side * 0.022, 0.43, 0.01], [side * 0.03, 0.44, -0.06], [side * 0.036, 0.41, -0.13]], [0.03, 0.024, 0.012]), color, { shine: 0.9 });
+      break;
     case 'cart':
       buildCart(body, color, accent);
       return;
@@ -306,6 +315,13 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
         put(block(1.84, 0.3, 0.3, 0.06), darker(color, 0.28), { at: [0, -0.68, side * 0.76] });
       }
       put(block(1.9, 0.12, 0.3, 0.04), lighter(color, 0.2), { at: [0, 0.76, 0], turn: [0, 45, 0] });
+      break;
+    case 'nail':
+      // A flat head, a long body and a sharp tip.
+      put(tube(0.62, 0.62, 0.26, 18), color, { at: [0, 0, -1.5], turn: [90, 0, 0], shine: 1 });
+      put(tube(0.24, 0.24, 2.3, 14), lighter(color, 0.12), { at: [0, 0, -0.25], turn: [90, 0, 0], shine: 1 });
+      for (const z of [-1.1, -0.85, -0.6]) put(tube(0.275, 0.275, 0.09, 14), darker(color, 0.25), { at: [0, 0, z], turn: [90, 0, 0], shine: 0.7, line: 0 });
+      put(cone(0.25, 0.9, 14), lighter(color, 0.3), { at: [0, 0, 1.3], turn: [90, 0, 0], shine: 1 });
       break;
     case 'carrot':
       put(cone(0.6, 2.3, 12), color, { at: [0, 0, 0.35], turn: [90, 0, 0] });

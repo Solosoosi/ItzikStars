@@ -2,9 +2,10 @@
 
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three';
 import type { Ability, ShootAbility } from '../../../shared/brawlers/types.ts';
+import { WALL_AWAY } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import { blocksShots, blocksWalking, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce, glide, splashOf } from '../../../shared/sim/world.ts';
+import { bounce, glide, splashOf, wallTiles } from '../../../shared/sim/world.ts';
 import { type Particles, Shape } from './particles.ts';
 
 const TRIANGLES = 96;
@@ -99,6 +100,14 @@ export class AimView {
           this.target(x, y, heading, distance, ability.range, ability.radius + ((ability.count ?? 1) > 1 ? (ability.scatter ?? 1.5) : 0), color, strength);
           break;
         case 'summon':
+          if (ability.wall) {
+            const away = Math.min(Math.max(distance, WALL_AWAY), ability.range);
+            this.particles.draw({ shape: Shape.Ring, flat: true, param: 0.012, x, y, z: FLOOR, size: ability.range, color, alpha: 0.4 * strength });
+            for (const { column, row } of wallTiles(x + Math.cos(heading) * away, y + Math.sin(heading) * away, heading, ability.count)) {
+              if (!blocksWalking(this.grid.tile(column, row))) this.lane(column + 0.05, row + 0.5, 0, 0.9, 0.45, far, far);
+            }
+            break;
+          }
           this.target(x, y, heading, distance, ability.range, ability.heals?.radius ?? 0.6, color, strength);
           break;
         case 'buff':

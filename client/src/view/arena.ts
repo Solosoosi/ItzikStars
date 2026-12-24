@@ -705,6 +705,19 @@ export class Arena {
     return kind;
   }
 
+  /** A block of a wall blocks its tile for as long as it stands. Returns what was there before. */
+  block(x: number, y: number): number {
+    const index = Math.floor(y) * this.map.width + Math.floor(x);
+    const before = this.grid.tiles[index];
+    this.grid.set(index, Tile.Box);
+    return before;
+  }
+
+  /** The block is gone, and what was there is back. */
+  unblock(x: number, y: number, tile: number): void {
+    this.grid.set(Math.floor(y) * this.map.width + Math.floor(x), tile);
+  }
+
   /** `eyes` are the spots where bushes should be see-through. */
   update(dt: number, eyes: { x: number; y: number }[]): void {
     this.wind.value += dt;

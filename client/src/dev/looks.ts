@@ -117,10 +117,10 @@ const PARTS: Part[] = [
     view: 'person',
     shots: all<ShirtStyle>({
       tshirt: '#e5484d', polo: '#ffffff', 'long sleeves': '#2fa36b', 'tank top': '#ff8a3d', hoodie: '#7a42ea',
-      jacket: '#33405e', jersey: '#2f7bff', suit: '#2b2b38', apron: '#ffffff', sweater: '#23232d',
+      jacket: '#33405e', jersey: '#2f7bff', suit: '#2b2b38', apron: '#ffffff', sweater: '#23232d', flannel: '#b8612e',
     }).map(([style, color]) => ({
       name: style,
-      look: { ...plain, item: DOWN, shirt: { style, color, accent: style === 'apron' ? '#e5484d' : '#ffffff', text: style === 'jersey' ? '10' : undefined } },
+      look: { ...plain, item: DOWN, shirt: { style, color, accent: style === 'apron' ? '#e5484d' : style === 'flannel' ? '#2f3a5c' : '#ffffff', text: style === 'jersey' ? '10' : undefined } },
     })),
   },
   {
@@ -151,7 +151,7 @@ const PARTS: Part[] = [
     shots: all<Exclude<ItemStyle, 'none'>>({
       blaster: '#ff8a3d', shotgun: '#8a5a33', sniper: '#2fa36b', gloves: '#e5484d', bat: '#c98f4e', bottle: '#2fa36b', pan: '#3b4152', guitar: '#c8502b',
       microphone: '#2b2b38', speaker: '#2b2b38', wrench: '#9aa6b8', phone: '#2b2b38', gamepad: '#ffffff', football: '#ffffff', book: '#e5484d',
-      cart: '#9aa6b8', megaphone: '#e5484d', dumbbell: '#2b2b38', crate: '#c98f4e', cup: '#e5484d', sandwich: '#e0a860', paddle: '#e5484d', pitchfork: '#9aa6b8',
+      cart: '#9aa6b8', megaphone: '#e5484d', dumbbell: '#2b2b38', crate: '#c98f4e', cup: '#e5484d', sandwich: '#e0a860', paddle: '#e5484d', pitchfork: '#9aa6b8', hammer: '#9aa6b8',
     }).map(([style, color]) => ({ name: style, look: { ...plain, item: { style, color } } })),
   },
   {
@@ -176,7 +176,7 @@ const PARTS: Part[] = [
     shots: all<ProjectileShape>({
       bullet: '#ffd23f', laser: '#ff4d6d', ball: '#2f7bff', football: '#ffffff', star: '#ffd23f', wave: '#b06bff', note: '#7a42ea',
       bottle: '#2fa36b', bomb: '#2b2b38', rocket: '#e5484d', card: '#ffffff', pizza: '#ffb347', book: '#e5484d',
-      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#7a3f1d', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', javelin: '#6d3fc4', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', hand: '#e3b08a', snowball: '#f2f8ff', barrel: '#a8672f', flame: '#ff6a1f', friend: '#ffb3a7',
+      cloud: '#9fcf4a', head: '#8a6a42', sandal: '#b5763a', crate: '#c98f4e', carrot: '#ff8a2b', melon: '#4caf50', heart: '#ff4f7d', cup: '#e5484d', sandwich: '#e0a860', drop: '#3fa7e8', jelly: '#f0b340', milk: '#dbe39a', boulder: '#7d4e2a', rootbeer: '#7a3f1d', headphones: '#e5484d', shirt: '#ff7ab8', jeans: '#4f7fc4', sock: '#ffd84a', sunshine: '#ffc928', javelin: '#6d3fc4', pistol: '#4b5263', water: '#c4e9ff', laptop: '#9aa6b8', snot: '#b6d93a', dumbbell: '#2b2b38', nail: '#aeb8cc', hand: '#e3b08a', snowball: '#f2f8ff', barrel: '#a8672f', flame: '#ff6a1f', friend: '#ffb3a7',
     }).map(([thing, color]) => ({ name: thing, thing, color })),
   },
 ];

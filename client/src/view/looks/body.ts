@@ -200,6 +200,40 @@ function buildShirt(body: Body, { torso, up }: Forms): void {
       }
       break;
     }
+    case 'flannel': {
+      // Warm and open over a white T-shirt, with squares: wide bands around, wide ones down, and thin light ones between them.
+      const neck = round(0.9);
+      const white = '#f6f3ec';
+      main(0.012, neck, white);
+      collar(neck, darker(white, 0.12), 0.028, 0.018);
+      const edge = (t: number): number => 0.36 + t * 0.12;
+      const top = (a: number): number => up(0.99 - 0.1 * max(0, cos(a)));
+      const share = (y: number): number => (y - hem) / (up(0.97) - hem);
+      const cloth = (a: number, t: number): number => 0.026 + (1 - t) * 0.012 + drape(0)(a, t);
+      // The dark lining looks out along the edges.
+      wear(model, torso, { color: darker(color, 0.55), from: hem - 0.006, to: top, arc: (t) => [edge(t) - 0.07, PI * 2 - edge(t) + 0.07], out: (a, t) => cloth(a, t) - 0.008, thick: 0.014, dark: chin, fade: 0.2, shine: 0.02, fine: 1.2 });
+      wear(model, torso, { color, from: hem - 0.012, to: top, arc: (t) => [edge(t), PI * 2 - edge(t)], out: cloth, thick: 0.02, creases: folds, dark: chin, fade: 0.26, shine: 0.05, fine: 1.2 });
+      for (const y of [0.08, 0.4, 0.72]) {
+        const at = share(up(y));
+        wear(model, torso, { color: accent, from: up(y), to: up(y + 0.12), arc: [edge(at) + 0.02, PI * 2 - edge(at) - 0.02], out: (a) => cloth(a, at) + 0.0045, thick: 0.004, fade: 0.1, line: 0 });
+        const thin = share(up(y + 0.2));
+        wear(model, torso, { color: lighter(color, 0.45), from: up(y + 0.2), to: up(y + 0.222), arc: [edge(thin) + 0.02, PI * 2 - edge(thin) - 0.02], out: (a) => cloth(a, thin) + 0.0042, thick: 0.003, fade: 0, line: 0 });
+      }
+      const down = (a: number, tint: ColorRepresentation, wide: number, more: number) =>
+        trace(model, torso, [0.02, 0.25, 0.5, 0.75, 0.94].map((t): [number, number, number] => [a, hem + (up(0.97) - hem) * t, cloth(a, t) + more]), { color: tint, wide, thick: 0.003 });
+      for (const a of [0.78, 1.5, 2.22, 2.94]) for (const s of SIDES) {
+        down(s * a, mix(accent, color, 0.3), 0.015, 0.0062);
+        down(s * (a + 0.3), lighter(color, 0.45), 0.0026, 0.0056);
+      }
+      wear(model, torso, { color: darker(color, 0.1), from: up(0.9), to: (a) => up(1.13 - 0.08 * max(0, cos(a))), arc: [0.5, PI * 2 - 0.5], out: (_a, t) => 0.034 + t * 0.024, thick: 0.014, fade: 0.05, line: 0.8 });
+      for (const s of SIDES) {
+        // A pocket with a flap and a button.
+        piece(model, spotOn(torso, s * 0.9, up(0.62), s * -4), outline.shield(0.082, 0.08), { color: lighter(color, 0.08), out: 0.034, thick: 0.009, bind: torso.bind });
+        piece(model, spotOn(torso, s * 0.9, up(0.62) + 0.032, s * -4), outline.box(0.09, 0.03, 5), { color: darker(color, 0.12), out: 0.041, thick: 0.009, bind: torso.bind });
+        piece(model, spotOn(torso, s * 0.9, up(0.62) + 0.026, 0), outline.box(0.013, 0.013, 2), { color: white, out: 0.05, thick: 0.005, line: 0, fine: 0.5, bind: torso.bind });
+      }
+      break;
+    }
     case 'suit': {
       const neck = round(0.94);
       main(0.012, neck, '#ffffff');
@@ -272,7 +306,7 @@ function buildArms(body: Body, { arms }: Forms): void {
   const wrist = elbow - arm * 0.98;
   const short = ['tshirt', 'polo', 'jersey', 'apron'].includes(shirt.style);
   const bare = shirt.style === 'tank top';
-  const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, suit: 0.018 }[shirt.style as string] ?? 0.016;
+  const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, flannel: 0.024, suit: 0.018 }[shirt.style as string] ?? 0.016;
 
   for (const s of SIDES) {
     const form = arms[s];
@@ -297,6 +331,16 @@ function buildArms(body: Body, { arms }: Forms): void {
         wear(model, form, { color: '#ffffff', from: end - 0.018, to: end + 0.01, out: 0.014, thick: 0.012, fade: 0, line: 0.6 });
         for (const y of [0.018, 0.036]) piece(model, spotOn(form, s * 1.9, end + y), outline.box(0.013, 0.013, 2), { color: GOLD, out: 0.026, thick: 0.006, shine: METAL, line: 0, fine: 0.5, bind: form.bind });
       } else wear(model, form, { color: shirt.style === 'long sleeves' ? trim : darker(color, 0.12), from: end - 0.026, to: end + 0.012, out: thick + 0.004, thick: 0.02, knit: shirt.style === 'long sleeves' ? 0 : 14, fade: 0.05, line: 0.8 });
+      if (shirt.style === 'flannel') {
+        // The squares go on down the sleeves.
+        const high = top + reach * 1.11;
+        const off = (y: number): number => loose(0, (y - end) / (high - end)) + 0.004;
+        for (const y of [0.34, 0.78, 1.22, 1.62]) {
+          wear(model, form, { color: trim, from: top - arm * y, to: top - arm * (y - 0.13), out: off(top - arm * (y - 0.065)) + 0.001, thick: 0.004, fade: 0, line: 0 });
+          if (y < 1.6) wear(model, form, { color: lighter(color, 0.45), from: top - arm * (y + 0.24), to: top - arm * (y + 0.218), out: off(top - arm * (y + 0.23)), thick: 0.003, fade: 0, line: 0 });
+        }
+        for (const a of [s * 0.35, s * 1.6, s * 2.8]) trace(model, form, [0.16, 0.6, 1, 1.4, 1.7].map((y): [number, number, number] => [a, top - arm * y, off(top - arm * y) + 0.0025]), { color: mix(trim, color, 0.3), wide: 0.012, thick: 0.003 });
+      }
       if (shirt.style === 'jacket') {
         // Stripes on the sleeve and a patch.
         for (const y of [0.6, 0.72]) wear(model, form, { color: trim, from: top - arm * y, to: top - arm * (y - 0.06), out: thick + 0.0075, thick: 0.005, fade: 0, line: 0 });
@@ -633,7 +677,7 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
   const C = only(Bone.Chest);
   /** A spot on the upper body. */
   const p = (a: number, t: number, out = 0): Triple => torso.at(a, up(t), out).toArray() as Triple;
-  const loose = look.shirt.style === 'hoodie' || look.shirt.style === 'sweater' || look.shirt.style === 'jacket' ? 0.03 : 0.018;
+  const loose = look.shirt.style === 'hoodie' || look.shirt.style === 'sweater' || look.shirt.style === 'jacket' || look.shirt.style === 'flannel' ? 0.03 : 0.018;
 
   if (extras.includes('backpack')) {
     const [, by, bz] = p(PI, 0.52, 0);

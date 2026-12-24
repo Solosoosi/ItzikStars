@@ -40,7 +40,7 @@ import {
   sharpen,
   walkingSpeed,
 } from './fighter.ts';
-import { blocksShots, Grid, isBreakable, slide, Tile } from './grid.ts';
+import { blocksShots, blocksWalking, Grid, isBreakable, slide, Tile } from './grid.ts';
 import { connect, landingOf, PAD_FLIGHT, STEP_ON, TRAIN, trainOn } from './machines.ts';
 import { walk } from './walk.ts';
 
@@ -51,9 +51,22 @@ const SAFE_CHARGE = 0.4;
 /** Something that comes back is caught from this far away, in tiles. */
 const CATCH = 0.35;
 
-/** A power box, a helper of a brawler, the house where the helpers come from, or the safe of a team. */
+/** So many blocks stand in a wall when the brawler does not say how many. */
+const WALL_LENGTH = 5;
+
+/** The tiles of a wall around a spot, right across the way somebody looks. One step is always a whole tile, so nobody slips through. */
+export function wallTiles(x: number, y: number, heading: number, count = WALL_LENGTH): { column: number; row: number }[] {
+  const [sideX, sideY] = [-Math.sin(heading), Math.cos(heading)];
+  const long = Math.max(Math.abs(sideX), Math.abs(sideY));
+  return Array.from({ length: count }, (_, i) => {
+    const step = i - Math.floor(count / 2);
+    return { column: Math.floor(x + (sideX / long) * step), row: Math.floor(y + (sideY / long) * step) };
+  });
+}
+
+/** A power box, a helper of a brawler, the house where the helpers come from, the safe of a team, or one block of a wall. */
 export interface Structure {
-  kind: 'box' | 'helper' | 'house' | 'safe';
+  kind: 'box' | 'helper' | 'house' | 'safe' | 'wall';
   id: number;
   team: number;
   x: number;
@@ -73,6 +86,8 @@ export interface Structure {
   inside: number;
   /** Digs itself out of the ground until then. */
   buriedUntil: number;
+  /** The tile that comes back when a block of a wall is gone. */
+  floor: number;
 }
 
 export type Unit = Fighter | Structure;
@@ -467,7 +482,7 @@ export class World {
       const off = (rail.across ? f.y : f.x) >= rail.at ? 1 : -1;
       this.push(f, rail.across ? way * 0.8 : off, rail.across ? off : way * 0.8, 2.6);
     }
-    for (const s of this.structures) if (s.alive && s.kind !== 'box' && s.kind !== 'safe' && under(s.x, s.y, s.radius)) this.hurt(s, 99999, null, false);
+    for (const s of this.structures) if (s.alive && s.kind !== 'box' && s.kind !== 'safe' && s.kind !== 'wall' && under(s.x, s.y, s.radius)) this.hurt(s, 99999, null, false);
   }
 
   private stepMotion(f: Fighter): void {
@@ -492,7 +507,7 @@ export class World {
     }
 
     if (motion.kind === 'dash' && motion.ability.breaksWalls) {
-      this.breakAround(f.x + motion.dx * 2, f.y + motion.dy * 2, BODY_RADIUS + 0.35);
+      this.breakAround(f.x + motion.dx * 2, f.y + motion.dy * 2, BODY_RADIUS + 0.35, f);
     }
     const next = slide(this.grid, f.x, f.y, motion.dx, motion.dy, BODY_RADIUS);
     const moved = distance(f.x, f.y, next.x, next.y);
@@ -643,7 +658,7 @@ export class World {
     if (by && by !== target) {
       if (target.kind === 'fighter') by.stats.damage += dealt;
       by.foe = { unit: target, at: this.tick };
-      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (target.kind === 'safe' ? SAFE_CHARGE : 1) * (1 + by.edge.charge)) / by.def.super.charge);
+      if (charges && target.kind !== 'box') by.charge = Math.min(1, by.charge + (dealt * (target.kind === 'safe' || target.kind === 'wall' ? SAFE_CHARGE : 1) * (1 + by.edge.charge)) / by.def.super.charge);
     }
     if (target.hp <= 0) this.knockOut(target, by === target ? null : by);
     else if (target.kind === 'fighter' && !target.snacked) this.snack(target);
@@ -760,7 +775,7 @@ export class World {
     breaksWalls?: boolean,
   ): void {
     this.events.push({ t: 'boom', by: by.id, src, x: round(x), y: round(y), r: radius });
-    if (breaksWalls) this.breakAround(x, y, radius);
+    if (breaksWalls) this.breakAround(x, y, radius, by);
     if (damage <= 0 && !effects) return;
     for (const enemy of [...this.enemiesOf(by.team)]) {
       if (distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * 0.6) continue;
@@ -788,6 +803,7 @@ export class World {
       const slack = Math.atan2(enemy.radius, Math.max(away, 0.3));
       if (off > toRad(width) / 2 + slack) continue;
       if (!this.grid.clearShot(by.x, by.y, enemy.x, enemy.y)) continue;
+      if (enemy.kind !== 'wall' && this.wallBetween(by.team, by.x, by.y, enemy.x, enemy.y, -0.1)) continue;
       this.strike(by, slot, enemy, damage, effects, enemy.x - by.x, enemy.y - by.y);
     }
   }
@@ -799,6 +815,7 @@ export class World {
       this.version.structures++;
       this.events.push({ t: 'ko', id: target.id, by: by?.id ?? -1 });
       if (target.kind === 'box') this.openBox(target);
+      if (target.kind === 'wall') this.clearTile(target);
       this.structures = this.structures.filter((s) => s.alive);
       return;
     }
@@ -892,7 +909,7 @@ export class World {
       const fromY = b.y;
       glide(b, hop);
 
-      if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1);
+      if (b.spec.breaksWalls) this.breakAround(b.x, b.y, size + 0.1, b.owner);
       if (this.grid.stopsShot(b.x, b.y, b.dx, b.dy)) {
         if (b.spec.cloud) {
           [b.x, b.y, b.stopped] = [fromX, fromY, true];
@@ -922,12 +939,19 @@ export class World {
         const inTheWay = [...this.enemiesOf(b.owner.team)].some((o) => !b.hit.has(o.id) && distanceToSegment(o.x, o.y, fromX, fromY, b.x, b.y) <= o.radius + size);
         if (!inTheWay) continue;
         this.splat(b, b.x, b.y, hops);
-        if (!b.spec.pierce) return this.end(b, b.x, b.y, true);
+        if (!b.spec.pierce || this.wallBetween(b.owner.team, fromX, fromY, b.x, b.y, size)) return this.end(b, b.x, b.y, true);
         this.events.push({ t: 'splat', id: b.id, x: round(b.x), y: round(b.y) });
         continue;
       }
 
-      if (this.touch(b, fromX, fromY, size, travel) && !b.spec.pierce) {
+      const touched = this.touch(b, fromX, fromY, size, travel);
+      // Not even shots that fly through people get through a wall, unless that hit was its last one.
+      const walled = touched && this.wallBetween(b.owner.team, fromX, fromY, b.x, b.y, size);
+      if (walled && b.spec.cloud) {
+        [b.x, b.y, b.stopped] = [fromX, fromY, true];
+        break;
+      }
+      if (touched && (walled || !b.spec.pierce)) {
         if (b.leaps > 0) this.leap(b);
         return this.end(b, b.x, b.y, true);
       }
@@ -1120,6 +1144,7 @@ export class World {
       nextShot: Infinity,
       inside: 0,
       buriedUntil: 0,
+      floor: Tile.Floor,
     };
     this.structures.push(thing);
     this.version.structures++;
@@ -1133,10 +1158,11 @@ export class World {
 
   addHelper(owner: Fighter, spec: SummonAbility, x: number, y: number): void {
     // Only one call for help at a time: the new ones replace the old ones.
-    this.structures = this.structures.filter((s) => s.owner !== owner);
+    this.remove((s) => s.owner === owner);
     const { house } = spec;
     const until = this.tick + ticks(spec.seconds ?? Infinity);
-    if (house) this.place('house', owner, spec, x, y, until, house.count);
+    if (spec.wall) this.buildWall(owner, spec, x, y, until);
+    else if (house) this.place('house', owner, spec, x, y, until, house.count);
     else {
       // Side by side, seen from whoever called them.
       const [count, heading] = [spec.count ?? 1, toRad(owner.facing)];
@@ -1168,8 +1194,81 @@ export class World {
       nextShot: Math.max(awake, this.tick + ticks(0.6)),
       inside,
       buriedUntil: awake,
+      floor: Tile.Floor,
     });
     this.version.structures++;
+  }
+
+  /** A row of blocks across the way somebody looks. Where there is no room, there is a gap. */
+  private buildWall(owner: Fighter, spec: SummonAbility, x: number, y: number, until: number): void {
+    const { grid } = this;
+    const hp = Math.round(spec.hp * (1 + owner.power * POWER_DAMAGE));
+    for (const { column, row } of wallTiles(x, y, toRad(owner.facing), spec.count)) {
+      if (!this.hasRoom(column, row)) continue;
+      const tile = row * grid.width + column;
+      this.structures.push({
+        kind: 'wall',
+        id: this.newId(),
+        team: owner.team,
+        x: column + 0.5,
+        y: row + 0.5,
+        // A bit more than half a tile, so shots do not sneak through where two blocks only touch at a corner.
+        radius: 0.56,
+        hp,
+        maxHp: hp,
+        alive: true,
+        facing: 0,
+        owner,
+        spec,
+        until,
+        nextShot: Infinity,
+        inside: 0,
+        buriedUntil: 0,
+        floor: grid.tiles[tile],
+      });
+      grid.set(tile, Tile.Box);
+    }
+    this.version.structures++;
+  }
+
+  /** Can a block of a wall stand here? Not on people, machines or rails, and not right in front of a goal. */
+  private hasRoom(column: number, row: number): boolean {
+    const { grid, map } = this;
+    if (blocksWalking(grid.tile(column, row)) || grid.launches.has(row * grid.width + column)) return false;
+    const [x, y] = [column + 0.5, row + 0.5];
+    if (map.rails.some((rail) => Math.abs((rail.across ? y : x) - rail.at) < TRAIN.half + 0.5)) return false;
+    if ([...map.goals[0], ...map.goals[1]].some((goal) => distance(goal.x, goal.y, x, y) < 2)) return false;
+    const covers = (px: number, py: number, radius: number) => distance(px, py, clamp(px, column, column + 1), clamp(py, row, row + 1)) < radius;
+    const { ball } = this.rules;
+    if (ball && covers(ball.x, ball.y, 0.35)) return false;
+    if (this.structures.some((s) => s.alive && s.kind !== 'wall' && covers(s.x, s.y, s.radius))) return false;
+    return !this.fighters.some((f) => {
+      if (!f.alive) return false;
+      const { motion } = f;
+      // Whoever is in the air needs the place where they come down.
+      return motion?.kind === 'jump' ? covers(motion.toX, motion.toY, BODY_RADIUS) : covers(f.x, f.y, BODY_RADIUS);
+    });
+  }
+
+  /** Does something this wide run into a wall of another team on the way from a to b? */
+  private wallBetween(team: number, ax: number, ay: number, bx: number, by: number, wide: number): boolean {
+    return this.structures.some((s) => s.kind === 'wall' && s.alive && s.team !== team && distanceToSegment(s.x, s.y, ax, ay, bx, by) < s.radius + wide);
+  }
+
+  /** Gives back the floor under a block of a wall. */
+  private clearTile(block: Structure): void {
+    this.grid.set(Math.floor(block.y) * this.grid.width + Math.floor(block.x), block.floor);
+  }
+
+  private remove(which: (s: Structure) => boolean): void {
+    for (const s of this.structures) if (s.kind === 'wall' && which(s)) this.clearTile(s);
+    this.structures = this.structures.filter((s) => !which(s));
+    this.version.structures++;
+  }
+
+  /** For a fresh start, such as after a goal. */
+  clearWalls(): void {
+    if (this.structures.some((s) => s.kind === 'wall')) this.remove((s) => s.kind === 'wall');
   }
 
   /** Friends who fight together do not stand inside each other. */
@@ -1190,6 +1289,7 @@ export class World {
       if (!s.spec || !s.owner) continue;
       if (this.tick >= s.until) {
         s.alive = false;
+        if (s.kind === 'wall') this.clearTile(s);
         this.version.structures++;
         continue;
       }
@@ -1306,7 +1406,11 @@ export class World {
 
   // ------------------------------------------------------------------ walls
 
-  breakAround(x: number, y: number, radius: number): void {
+  /** Walls, crates and bushes fall apart, and so does a wall that the other team built. Without `by`, every wall does. */
+  breakAround(x: number, y: number, radius: number, by: Fighter | null = null): void {
+    for (const s of this.structures) {
+      if (s.kind === 'wall' && s.alive && s.team !== by?.team && distance(x, y, s.x, s.y) <= radius + 0.5) this.hurt(s, s.hp, by, false);
+    }
     for (let row = Math.floor(y - radius); row <= Math.floor(y + radius); row++) {
       for (let column = Math.floor(x - radius); column <= Math.floor(x + radius); column++) {
         if (!isBreakable(this.grid.tile(column, row))) continue;

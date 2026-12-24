@@ -50,7 +50,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { darker, FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { PORTAL_COLORS, TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, carriageModel, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wheelModel, WHEELS } from '../view/things.ts';
+import { boxModel, BRICK, carriageModel, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wallModel, wheelModel, WHEELS } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -89,6 +89,8 @@ interface ThingView {
   age: number;
   /** Still climbs out of the ground. */
   buried: boolean;
+  /** For a block of a wall: the tile that comes back when it is gone. */
+  floor?: number;
 }
 
 interface PickupView {
@@ -357,11 +359,13 @@ export class Game {
     for (const [id, thing] of this.things) {
       if (present.has(id)) continue;
       const spot = thing.track.newest;
-      if (spot && thing.wire[1] === 3) this.blowUp(spot.x, spot.y);
+      if (thing.wire[1] === 4) this.tearDown(thing);
+      else if (spot && thing.wire[1] === 3) this.blowUp(spot.x, spot.y);
       else if (spot && thing.wire[1]) this.effects.sparkle(spot.x, spot.y, thing.color, 8);
       this.forget(thing);
       this.things.delete(id);
     }
+    let built = false;
     for (const wire of wires) {
       const [id, kind, team, x, y, hp, maxHp, facing, owner] = wire;
       let thing = this.things.get(id);
@@ -374,7 +378,12 @@ export class Game {
         thing.plate.node.classList.add(kind === 0 ? 'box' : kind === 3 ? 'vault' : 'helper');
         thing.track.push(step - 1, x / 100, y / 100, facing);
         this.things.set(id, thing);
-        if (thing.buried) {
+        if (kind === 4) {
+          thing.floor = this.arena.block(x / 100, y / 100);
+          for (let i = 0; i < 4; i++) this.effects.dust(x / 100, y / 100, '#e8d8c0');
+          if (!built) this.noise('build', x / 100, y / 100);
+          built = true;
+        } else if (thing.buried) {
           this.effects.crack(x / 100, y / 100);
           this.noise('dig', x / 100, y / 100);
         } else if (kind && kind !== 3) this.effects.arrive(x / 100, y / 100, color);
@@ -383,6 +392,14 @@ export class Game {
       thing.track.push(step, x / 100, y / 100, facing);
       thing.plate.set({ hp, maxHp });
     }
+  }
+
+  /** One block of a wall falls apart. */
+  private tearDown({ wire, floor }: ThingView): void {
+    const [x, y] = [wire[3] / 100, wire[4] / 100];
+    if (floor !== undefined) this.arena.unblock(x, y, floor);
+    this.effects.crumble(x, y, [BRICK, darker(BRICK, 0.2)]);
+    this.noise('crumble', x, y, 0.7);
   }
 
   /** The end of a safe: coins everywhere. */
@@ -542,9 +559,9 @@ export class Game {
       if (view.relation === 'enemy' && view.present && !view.has(Flag.Immune)) list.push({ x: view.x, y: view.y, dx: view.dx, dy: view.dy });
     }
     for (const { wire, track } of this.things.values()) {
-      if (wire[1] === 1 && wire[2] === this.me.player.team) continue;
+      if (wire[1] && wire[2] === this.me.player.team) continue;
       const spot = track.newest;
-      if (spot) list.push({ x: spot.x, y: spot.y, dx: 0, dy: 0, minor: wire[1] === 0 });
+      if (spot) list.push({ x: spot.x, y: spot.y, dx: 0, dy: 0, minor: wire[1] === 0 || wire[1] === 4 });
     }
     return list;
   }
@@ -861,6 +878,10 @@ export class Game {
     const by = this.fighters[event.by];
     const shape = by && bulletOf(by.def, 0)?.look.shape;
     if (view?.present && shape === 'sunshine') view.plate.say('😄');
+    else if (view?.present && shape === 'nail') {
+      view.plate.say('🔨');
+      this.effects.stars(5, view.x, view.y, '#dfe6f2');
+    }
     else if (view?.present && shape === 'hand') {
       view.plate.say('✋');
       this.effects.clap(view.x, view.y);
@@ -1284,6 +1305,14 @@ export class Game {
         if (broken > 0.4 && Math.random() < dt * 9 * broken) particles.emit({ shape: Shape.Puff, x: spot.x + (Math.random() - 0.5) * 0.9, y: spot.y, z: 1.6, size: 0.12, grow: 0.42, color: broken > 0.75 ? '#4a4458' : '#8d879c', alpha: 0.8, life: 1.1, dz: 1.3 });
         continue;
       }
+      if (wire[1] === 4) {
+        // Grows out of the ground, one block a bit after the other. Half broken, it looks like that.
+        const t = clamp((thing.age - (id % 5) * 0.04) / 0.26, 0, 1);
+        const deep = 1.25 * (1 - t) ** 3 - Math.sin(t * Math.PI) * 0.1;
+        const cracked = wire[5] < wire[6] * 0.5;
+        this.batch(`wall ${color} ${cracked}`, () => wallModel(color, cracked), 0.03).put({ x: spot.x + shake, y: spot.y, z: -deep, size: 1, heading: (this.stage.side * Math.PI) / 2 });
+        continue;
+      }
       if (wire[1] === 2) {
         // Jumps out of the ground, a bit too high at first.
         const t = Math.min(1, thing.age / 0.4);
@@ -1436,6 +1465,9 @@ export class Game {
     for (const { plate, track, wire, body } of this.things.values()) {
       const spot = track.newest;
       if (spot && wire[1] === 0) this.plates.placeFixed(plate, spot.x, 1.4, spot.y);
+      // A whole wall of full bars would only be in the way.
+      else if (wire[1] === 4 && wire[5] === wire[6]) plate.show(false);
+      else if (spot && wire[1] === 4) this.plates.placeFixed(plate, spot.x, 1.35, spot.y);
       else if (spot) this.plates.place(plate, spot.x, wire[1] === 2 ? 2.3 : wire[1] === 3 ? 2 : body ? body.height * body.root.scale.y + 0.35 : 1.4, spot.y);
     }
   }

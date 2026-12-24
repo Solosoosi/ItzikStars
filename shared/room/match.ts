@@ -53,7 +53,7 @@ interface Sent {
 }
 
 /** What the numbers in the news mean: 0 is a box, 1 a helper, 2 a house, 3 a safe. */
-const KINDS: Structure['kind'][] = ['box', 'helper', 'house', 'safe'];
+const KINDS: Structure['kind'][] = ['box', 'helper', 'house', 'safe', 'wall'];
 
 const NOTHING_SENT: Sent = { structures: 0, pools: 0, pickups: 0, mode: '', ball: '' };
 

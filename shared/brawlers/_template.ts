@@ -11,7 +11,7 @@
 //   punch   omrezi, avner (wild), nitzan (scream)
 //   dash    tima (run), omrezi, odex (jump)
 //   buff    amon, yotkay, iftach, yam
-//   summon  nir, goni
+//   summon  nir, goni, yuval (heals), tomi (a wall)
 //
 // Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the
 // face somebody's own: a long or round face, big ears, thick eyebrows...

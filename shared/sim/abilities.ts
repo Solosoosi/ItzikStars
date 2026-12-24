@@ -2,7 +2,7 @@
 // ability: describe it in `brawlers/types.ts`, then teach the game what it does here.
 
 import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
-import { BODY_RADIUS, DT, POWER_DAMAGE, ticks } from '../config.ts';
+import { BODY_RADIUS, DT, POWER_DAMAGE, ticks, WALL_AWAY } from '../config.ts';
 import { distance, toDeg, toRad } from '../math.ts';
 import type { Fighter, Motion, Part } from './fighter.ts';
 import { blocksShots } from './grid.ts';
@@ -174,7 +174,7 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
     }
 
     case 'summon': {
-      const target = world.aimedSpot(f, angle, away, ability.range);
+      const target = world.aimedSpot(f, angle, ability.wall ? Math.max(away, WALL_AWAY) : away, ability.range);
       world.addHelper(f, ability, target.x, target.y);
       return;
     }

@@ -59,6 +59,11 @@ export function autoAim(
 ): Shot {
   const reach = reachOf(ability);
   const needsClearShot = ability.kind === 'shoot' || ability.kind === 'punch';
+  if (ability.kind === 'summon' && ability.wall) {
+    // Between you and whoever is closest.
+    const near = targets.filter((o) => !o.minor && distance(me.x, me.y, o.x, o.y) < 10).sort((a, b) => distance(me.x, me.y, a.x, a.y) - distance(me.x, me.y, b.x, b.y))[0];
+    return { angle: near ? headingTo(me.x, me.y, near.x, near.y) : me.facing, distance: 2 };
+  }
   // Something that helps the team goes right in front of you.
   if (ability.kind === 'summon' && !ability.weapon) return { angle: me.facing, distance: 1.7 };
   if (ability.kind === 'dash' && ability.drops) {

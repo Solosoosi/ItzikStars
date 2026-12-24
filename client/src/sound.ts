@@ -90,6 +90,14 @@ const RECIPES = {
     beeps: [{ from: 1400, to: 60, wave: 'sawtooth', seconds: 0.55, volume: 0.2 }, ...melody([24, 19, 24, 12, 17, 5], 0.06, 0.07, 'square', 0.1)],
     hisses: [{ from: 6000, to: 200, seconds: 0.6, volume: 0.35 }],
   },
+  /** Metal on metal: one hard knock that rings on. */
+  hammer: { beeps: [{ from: 2300, to: 1500, wave: 'triangle', seconds: 0.09, volume: 0.32 }, { from: 3400, to: 2900, wave: 'sine', seconds: 0.16, volume: 0.12 }, { from: 210, to: 90, wave: 'square', seconds: 0.05, volume: 0.22 }], hisses: [{ from: 4200, to: 1200, seconds: 0.04, volume: 0.4 }], vary: 0.1 },
+  /** Bricks on top of each other, and three knocks. */
+  build: {
+    hisses: Array.from({ length: 5 }, (_, i) => ({ from: 900 + (i % 2) * 400, to: 260, seconds: 0.07, volume: 0.55, delay: i * 0.055 })),
+    beeps: [0.02, 0.15, 0.28].map((delay, i) => ({ from: 1500 + i * 260, to: 800, wave: 'triangle' as const, seconds: 0.07, volume: 0.26, delay })),
+    vary: 0.06,
+  },
   summon: { beeps: [{ from: 300, to: 900, wave: 'square', seconds: 0.12, volume: 0.13 }, { from: 500, to: 1400, wave: 'square', seconds: 0.12, volume: 0.12, delay: 0.11 }] },
   super: {
     beeps: [{ from: 260, to: 1050, wave: 'sawtooth', seconds: 0.22, volume: 0.16 }, ...melody([12, 19], 0.08, 0.16, 'square', 0.09)],
@@ -158,6 +166,7 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'hand') return 'whoosh';
       if (shape === 'snowball' || shape === 'javelin') return 'throw';
       if (shape === 'football') return 'kick';
+      if (shape === 'nail') return 'hammer';
       if (shape === 'flame') return 'blaze';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';
       return ability.range >= 9 ? 'sniper' : 'shoot';
@@ -171,7 +180,7 @@ export function soundOf(ability: Ability): SoundName {
     case 'buff':
       return 'buff';
     case 'summon':
-      return 'summon';
+      return ability.wall ? 'build' : 'summon';
   }
 }
 

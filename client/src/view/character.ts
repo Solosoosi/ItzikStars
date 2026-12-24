@@ -123,6 +123,7 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'shoot' && ability.look.shape === 'hand') return 'slap';
   if (ability.kind === 'shoot' && ability.look.shape === 'snowball') return 'pelt';
   if (ability.kind === 'shoot' && ability.look.shape === 'football') return 'boot';
+  if (ability.kind === 'shoot' && ability.look.shape === 'nail') return 'swing';
   if (ability.kind === 'shoot' && ability.look.shape === 'flame') return 'raise';
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
   if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : ability.rage ? 'rage' : ability.dance ? 'raise' : ability.speed && !ability.radius ? 'flex' : 'raise';

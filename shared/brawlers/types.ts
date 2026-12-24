@@ -76,6 +76,8 @@ export type ProjectileShape =
   /** Rolls on the floor. */
   | 'barrel'
   | 'dumbbell'
+  /** As long as a finger, straight from the hammer. */
+  | 'nail'
   /** A giant open hand. `color` is the skin. */
   | 'hand'
   | 'snowball'
@@ -307,7 +309,7 @@ export interface BuffAbility extends AbilityText {
   color: Color;
 }
 
-/** Places a helper that fights for you: a turret that stays, or a pet that walks. Or a spot that heals. */
+/** Places a helper that fights for you: a turret that stays, or a pet that walks. Or a spot that heals, or a wall. */
 export interface SummonAbility extends AbilityText {
   kind: 'summon';
   /** How far away you can place it, in tiles. */
@@ -331,6 +333,11 @@ export interface SummonAbility extends AbilityText {
   weapon?: Bullet & { every: number };
   /** Everybody of your team this close (in tiles) gets so much health every second, you too. */
   heals?: { radius: number; amount: number };
+  /**
+   * A wall right across the way you aim, `count` blocks long (5 when you leave it out). Nobody walks through it,
+   * and shots of the other team stop at it, but your own team shoots over it. Every block has `hp` of its own.
+   */
+  wall?: boolean;
   color: Color;
 }
 
@@ -470,7 +477,19 @@ export type HatStyle =
   | 'bear hood'
   | 'bunny ears'
   | 'flower crown';
-export type ShirtStyle = 'tshirt' | 'polo' | 'long sleeves' | 'tank top' | 'hoodie' | 'jacket' | 'jersey' | 'suit' | 'apron' | 'sweater';
+export type ShirtStyle =
+  | 'tshirt'
+  | 'polo'
+  | 'long sleeves'
+  | 'tank top'
+  | 'hoodie'
+  | 'jacket'
+  | 'jersey'
+  | 'suit'
+  | 'apron'
+  | 'sweater'
+  /** Warm and with squares, open over a white T-shirt. `accent` is the color of the squares. */
+  | 'flannel';
 /** A small drawing on the shirt. */
 export type PrintStyle = 'hand' | 'tractor' | 'dancers' | 'badge' | 'scribble' | 'poster' | 'frame' | 'target';
 export type PantsStyle = 'long' | 'cargo' | 'shorts' | 'cargo shorts' | 'skirt';
@@ -498,7 +517,9 @@ export type ItemStyle =
   | 'cup'
   | 'sandwich'
   | 'paddle'
-  | 'pitchfork';
+  | 'pitchfork'
+  /** `accent` is the handle. */
+  | 'hammer';
 export type FaceStyle =
   | 'happy'
   | 'laugh'
