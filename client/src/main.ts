@@ -61,11 +61,7 @@ async function start(): Promise<void> {
   }
   paintPaper(find('paper'));
   const portraits = new Portraits();
-  // Until the pictures are ready the canvas is only a dark room for them.
-  const [view, waiting] = [find('view'), document.querySelector<HTMLElement>('.loading')];
-  view.style.visibility = 'hidden';
-  await portraits.shoot(screen, (done) => waiting?.style.setProperty('--done', String(done)));
-  view.style.visibility = '';
+  await portraits.open();
   const app = new App({
     root: find('app'),
     paper: find('paper'),
@@ -79,7 +75,7 @@ async function start(): Promise<void> {
   const frame = (now: number) => {
     const dt = Math.min(0.25, Math.max(0, now - last) / 1000);
     last = now;
-    app.frame(dt);
+    app.frame(dt, now / 1000);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

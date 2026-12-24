@@ -143,7 +143,8 @@ async function tour(shape: string): Promise<void> {
 
   await until("document.querySelector('.launch')", 15);
   await pause(0.5);
-  check(`${shape}: a match starts`, await press('.launch .btn.ink', "document.querySelector('.match')"));
+  check(`${shape}: a match starts`, await press('.launch .btn.ink', "document.querySelector('.match, .versus')"));
+  await until("document.querySelector('.match') && !document.querySelector('.versus')", 40);
   await pause(5);
   const [w, h] = await ask<[number, number]>('[innerWidth, innerHeight]');
   await finger(w * 0.2, h * 0.75, 0, -40, false);

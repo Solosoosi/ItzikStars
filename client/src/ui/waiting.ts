@@ -1,5 +1,6 @@
 // Shown while the game connects or looks for other players.
 
+import { findMode } from '../../../shared/modes/index.ts';
 import type { App } from '../app.ts';
 import { t, type Text } from '../lang/index.ts';
 import { gameServer } from '../net/address.ts';
@@ -56,7 +57,11 @@ export function waitingScreen(app: App): HTMLElement {
   };
   update();
   const timer = setInterval(() => (title.isConnected ? update() : clearInterval(timer)), 500);
-  const members = app.room?.members ?? [];
+  const { room } = app;
+  const members = room?.members ?? [];
+  const mode = findMode(room?.setup.mode ?? '');
+  // The places that nobody has yet. Bots will take them.
+  const places = room?.kind === 'public' && mode ? (mode.group ? mode.group.size * mode.group.teams : mode.teams ? 2 * (mode.size ?? 3) : 8) : 0;
   return el(
     'main',
     { class: 'waiting' },
@@ -66,7 +71,7 @@ export function waitingScreen(app: App): HTMLElement {
       { class: 'panel' },
       title,
       small,
-      members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler, m.skin))),
+      members.length > 0 && el('div', { class: 'faces' }, ...members.map((m) => face(app, m.brawler, m.skin)), ...Array.from({ length: Math.max(0, places - members.length) }, (_, n) => el('i', { vars: { n } }))),
       el('p', { class: 'hint' }, icon('star'), tip),
       button(t('Cancel'), { icon: 'close', look: 'red', tap: () => app.leave() }),
     ),

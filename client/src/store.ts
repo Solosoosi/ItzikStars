@@ -32,6 +32,8 @@ export interface Saved {
   /** Everything else that is counted, see `stats.ts`. */
   stats: Stats;
   quality: Quality;
+  /** How simple the picture had to be the last time, and on which day that was. */
+  simple: { level: number; day: number };
   /** On phones the matches take the whole screen, without the bars of the browser. */
   fullscreen: boolean;
   /** Missing until somebody chooses one: then it follows the phone. */
@@ -62,6 +64,7 @@ function load(): Saved {
     wins: 0,
     stats: noStats(Date.now()),
     quality: 'auto',
+    simple: { level: 0, day: 0 },
     fullscreen: true,
     server: '',
   };
@@ -91,6 +94,15 @@ export function save(change: Partial<Saved>): void {
     // Nothing to do: it stays for this visit only.
   }
 }
+
+const today = (): number => Math.floor(Date.now() / 86_400_000);
+
+/** How simple the picture should be when the game starts. On another day it tries something prettier again. */
+export const simpleBefore = (): number => (saved.simple.day === today() ? saved.simple.level : saved.simple.level - 1);
+
+export const keepSimple = (level: number): void => {
+  if (level !== saved.simple.level || saved.simple.day !== today()) save({ simple: { level, day: today() } });
+};
 
 // Keep a new token right away. With another one after a reload, the server would take you for somebody else.
 save({});

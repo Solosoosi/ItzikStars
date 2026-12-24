@@ -6,7 +6,7 @@ import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Bullet, GadgetAbility, Look, Pool, PunchAbility, SummonAbility } from '../../../shared/brawlers/types.ts';
-import { DIGGING, DT, GADGET_WAIT, MAX_AMMO, TICK_RATE, ticks } from '../../../shared/config.ts';
+import { DIGGING, DT, FIRE_BUFFER, GADGET_WAIT, MAX_AMMO, TICK_RATE, ticks } from '../../../shared/config.ts';
 import { withKit } from '../../../shared/kit.ts';
 import { dress } from '../../../shared/skins.ts';
 import { buildDrawing } from '../../../shared/maps/drawn.ts';
@@ -34,6 +34,7 @@ import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
 import { spotAt, throwTime } from '../../../shared/sim/world.ts';
 import { buzz } from '../buzz.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
+import { LONGEST, TINY } from '../net/link.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el, icon } from '../ui/dom.ts';
 import { Hud, type PracticePanel } from '../ui/hud.ts';
@@ -121,11 +122,15 @@ export interface GameOptions {
   portraits: Portraits;
   match: MatchView;
   send(message: ClientMessage): void;
+  /** The first pictures are drawn. */
+  ready(): void;
   leave(): void;
   /** Take the whole screen of the phone. */
   fill(): void;
   /** What you can change on the training ground. */
   practice?: PracticePanel;
+  /** For a match on this device: seconds since its last step, so both take the next one at the same moment. */
+  phase?: number;
 }
 
 export class Game {
@@ -157,13 +162,15 @@ export class Game {
   private readonly ball: { track: Track; holder: number; roll: number; x: number; y: number } | null;
 
   private now = performance.now() / 1000;
+  /** Seconds since your last step. Below zero when you took it early. */
   private waiting = 0;
+  private stepping = false;
   private started = false;
   private counted = 4;
   /** Pictures drawn so far, up to the moment when we tell the others that we are here. */
   private drawn = 0;
   private results: MatchResults | null = null;
-  private wanted: { slot: Slot; angle: number; distance: number } | null = null;
+  private wanted: { slot: Slot; angle: number; distance: number; since: number } | null = null;
   /** After attacking you keep looking at the target for a moment. */
   private look = { degrees: 0, until: 0 };
   /** Attacks shown right away, before the server said they happened. */
@@ -208,6 +215,7 @@ export class Game {
     const { match, screen } = options;
     this.options = options;
     this.match = match;
+    this.waiting = options.phase ?? 0;
     this.mode = findMode(match.mode) ?? MODES[0];
     const map = match.drawn ? buildDrawing(match.drawn) : (findMap(match.map) ?? MAPS[0]);
     this.map = map;
@@ -260,6 +268,7 @@ export class Game {
       logo: this.me.def.gadget?.logo,
       gadgetReady: () => this.started && !this.results && this.me.alive && this.self.gadgetReady,
       superReady: () => this.self.charge >= 1 && this.self.hacked <= 0 && this.me.alive,
+      refused: () => this.options.sound.play('empty'),
       stream: () => this.stream,
       onAttack: (request) => this.attack(request),
     });
@@ -287,13 +296,15 @@ export class Game {
     // On a phone your thumbs cover the lower corners, so nobody should stand there.
     if (this.controls.touch) this.stage.overlook = { side: 6, near: 3.4 };
     this.stage.follow(map.center.x, map.center.y, 0, true);
+    this.stage.warm();
   }
 
   // ------------------------------------------------------ from the server
 
-  receive(s: Snapshot): void {
-    const now = performance.now() / 1000;
-    this.clock.push(s.k, now);
+  /** `behind`: only for matches on this device, see `Link`. */
+  receive(s: Snapshot, behind?: number): void {
+    if (behind === undefined) this.clock.push(s.k, performance.now() / 1000);
+    else this.clock.push(s.k, this.now - behind, true);
     const seen = new Set<number>();
     for (const wire of s.f) {
       const view = this.fighters[wire[0]];
@@ -559,11 +570,22 @@ export class Game {
       shot = { angle: aim.angle, distance: aim.tiles ?? (aim.share ?? 1) * range };
     }
     if (slot === 4 && !this.self.gadgetReady) return;
-    this.wanted = { slot, ...shot };
+    this.wanted = { slot, ...shot, since: this.now };
     if (slot === 0 && this.self.ammo < 1 && !this.hasBall && !this.stream) {
       this.options.sound.play('empty');
       this.me.plate.refuse();
     }
+    // Don't wait for the next step: it leaves right now, and that step is taken early.
+    if (!this.stepping && this.waiting >= 0 && !this.tooSoon) {
+      this.waiting -= DT;
+      this.step();
+    }
+  }
+
+  /** You pressed a moment before the last attack was over. Then the next one goes as soon as it can. */
+  private get tooSoon(): boolean {
+    const { wanted } = this;
+    return wanted !== null && wanted.slot !== 4 && !this.stream && this.now < this.nextShot && this.nextShot < wanted.since + FIRE_BUFFER;
   }
 
   /** What belongs to an ability besides the movement: something in the hands, and a shout. */
@@ -630,13 +652,15 @@ export class Game {
 
   /** One game step of input: walk on your own screen right away and tell the server. */
   private step(): void {
+    this.stepping = true;
     this.controls.repeat(this.now);
+    this.stepping = false;
     const move = this.started && !this.results ? this.controls.move : -1;
     if (!this.me.alive || this.results) {
       this.wanted = null;
       return;
     }
-    if (!this.wanted) {
+    if (!this.wanted || this.tooSoon) {
       this.options.send({ t: 'in', c: [[this.self.walk(move), move]] });
       return;
     }
@@ -1200,17 +1224,20 @@ export class Game {
 
   // --------------------------------------------------------- every frame
 
-  frame(dt: number): void {
-    this.now = performance.now() / 1000;
-    const { me, self, clock, particles } = this;
-    this.countDown(clock.latest(this.now));
-
-    this.waiting = Math.min(this.waiting + dt, 0.25);
-    while (this.waiting >= DT) {
+  /** First what you do. `at` is the time of this picture, in seconds. A room on this device can answer before it is drawn. */
+  act(dt: number, at: number): void {
+    this.now = at;
+    this.countDown(this.clock.latest(at));
+    this.waiting = Math.min(this.waiting + dt, LONGEST);
+    while (this.waiting >= DT - TINY) {
       this.waiting -= DT;
       this.step();
     }
+  }
 
+  /** Then the picture. */
+  draw(dt: number): void {
+    const { me, self, clock, particles } = this;
     const step = clock.view(this.now);
     for (const view of this.fighters) if (view !== me) view.follow(step);
     this.placeMe(dt, step);
@@ -1269,7 +1296,7 @@ export class Game {
 
     this.stage.render();
     // The first pictures take the longest. After them, this device can keep up with the countdown.
-    if (this.drawn < 3 && ++this.drawn === 3) this.options.send({ t: 'ready' });
+    if (this.drawn < 3 && ++this.drawn === 3) this.options.ready();
   }
 
   private countDown(step: number): void {
@@ -1330,7 +1357,7 @@ export class Game {
     if (!this.mode.group) return;
     for (const mate of this.fighters) {
       if (mate === me || mate.relation === 'enemy') continue;
-      this.pointers.point(`mate ${mate.player.id}`, from, mate.present && mate !== from ? mate : null, () => el('img', { attrs: { src: this.options.portraits.get(mate.player.brawler, mate.player.skin), alt: '' } }));
+      this.pointers.point(`mate ${mate.player.id}`, from, mate.present && mate !== from ? mate : null, () => this.options.portraits.image(mate.player.brawler, mate.player.skin));
     }
   }
 

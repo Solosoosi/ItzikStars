@@ -8,7 +8,7 @@ import { MAX_TEAM_SIZE } from '../../../shared/room/room.ts';
 import type { App } from '../app.ts';
 import { brawlerName, t, type Text } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { mapOrSurprise } from './matches.ts';
+import { placeOf } from './matches.ts';
 import { choice, face, iconButton, matchCard } from './parts.ts';
 import { isBusy, kickButton, launchPad, ON_STAGE, ownMapWords, partyScreen, roomBar, sidesChoice, stateOf } from './party.ts';
 
@@ -97,7 +97,7 @@ function rules(app: App, room: RoomView): HTMLElement {
   const { setup } = room;
   const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(setup.mode) ?? MODES[0];
-  const card = matchCard(mode, mapOrSurprise(setup.map, setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
+  const card = matchCard(mode, placeOf(mode.id, setup.map, setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
   card.disabled = locked;
   const size = (by: number) => {
     const node = iconButton(by < 0 ? 'minus' : 'plus', t(by < 0 ? 'Fewer players' : 'More players'), () => app.changeSetup({ size: setup.size + by }));

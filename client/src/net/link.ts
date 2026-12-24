@@ -1,7 +1,7 @@
 // The line between your screen and the place where the match runs. For online play
 // that is a server. For a match against bots it is a room inside this very page.
 
-import { PROTOCOL_VERSION, TICK_RATE } from '../../../shared/config.ts';
+import { DT, PROTOCOL_VERSION } from '../../../shared/config.ts';
 import type { Kit } from '../../../shared/kit.ts';
 import type { ClientMessage, ServerMessage, Setup } from '../../../shared/protocol.ts';
 import type { Wire } from '../../../shared/room/host.ts';
@@ -16,6 +16,8 @@ export interface Link {
   close(): void;
   /** Seconds a message needs to the server and back. */
   readonly ping: number;
+  /** Only when the match runs in this very page: so many seconds ago was the step that you hear about right now. */
+  readonly behind?: number;
 }
 
 export type LinkState =
@@ -33,10 +35,15 @@ export interface Listener {
   state?(state: LinkState): void;
 }
 
+/** Most seconds that a match makes up for after a pause. */
+export const LONGEST = 0.25;
+/** So that rounding never costs a whole picture. */
+export const TINY = 1e-6;
+
 export class SoloLink implements Link {
   readonly ping = 0;
   private readonly room: Room;
-  private waiting = 0;
+  behind = 0;
 
   constructor(player: { name: string; brawler: string; kit: Kit }, setup: Partial<Setup>, listener: Listener) {
     this.room = new Room({ code: '', kind: 'solo', setup });
@@ -48,10 +55,10 @@ export class SoloLink implements Link {
   }
 
   tick(dt: number): void {
-    // After a long pause (another app was open) just go on from here.
-    this.waiting = Math.min(this.waiting + dt * TICK_RATE, 6);
-    while (this.waiting >= 1) {
-      this.waiting--;
+    // After a long pause (another app was open) just go on from here. The match on the screen counts in the same way.
+    this.behind = Math.min(this.behind + dt, LONGEST);
+    while (this.behind >= DT - TINY) {
+      this.behind -= DT;
       this.room.step();
     }
   }

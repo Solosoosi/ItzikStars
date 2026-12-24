@@ -10,6 +10,8 @@ import { USUAL_KIT } from '../shared/kit.ts';
 import { findMap } from '../shared/maps/index.ts';
 import { distance } from '../shared/math.ts';
 import type { ServerMessage, Snapshot, WireCommand } from '../shared/protocol.ts';
+import { findMode } from '../shared/modes/index.ts';
+import { Match } from '../shared/room/match.ts';
 import { Room } from '../shared/room/room.ts';
 import { Grid } from '../shared/sim/grid.ts';
 
@@ -38,6 +40,50 @@ function numbers(seed: number): () => number {
     return state / 2147483647;
   };
 }
+
+describe('the clock', () => {
+  /** How many steps in the past everybody else is shown, after ten seconds. */
+  const behind = (jitterMs: number, exact = false): number => {
+    const clock = new Clock();
+    const random = numbers(5);
+    let now = 0;
+    for (let step = 0; step < 10 / DT; step++) {
+      now = step * DT + (random() * jitterMs) / 1000;
+      clock.push(step, now, exact);
+    }
+    return clock.latest(now) - clock.view(now);
+  };
+
+  test('shows others as fresh as the connection allows', () => {
+    expect(behind(0, true)).toBe(1);
+    expect(behind(4)).toBeLessThan(1.6);
+    expect(behind(60)).toBeGreaterThan(behind(20));
+  });
+});
+
+test('steps that pile up in the room are used up, so nobody plays late for the rest of the match', () => {
+  const mode = findMode('knockout');
+  const map = findMap('star-square');
+  if (!mode || !map) throw new Error('gone');
+  const match = new Match({ mode, map, seats: [{ name: 'A', brawler: 'rotem', team: 0, bot: false }, { name: 'B', brawler: 'nir', team: 1, bot: false }], level: 'normal', seed: 1 });
+  let seq = 0;
+  const waiting = () => seq - match.snapshotFor(0).a;
+  const steps = (count: number, arrives = true) => {
+    for (let i = 0; i < count; i++) {
+      if (arrives) match.receive(0, [[++seq, -1]]);
+      match.step();
+    }
+  };
+  steps(30);
+  expect(waiting()).toBe(0);
+  // A hiccup: nothing comes for two steps, and then those two come together with the next one.
+  steps(2, false);
+  match.receive(0, [[++seq, -1], [++seq, -1]]);
+  steps(1);
+  expect(waiting()).toBe(2);
+  steps(100);
+  expect(waiting()).toBe(0);
+});
 
 interface Report {
   /** The biggest single-frame surprise for your own brawler, in tiles. */

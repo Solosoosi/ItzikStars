@@ -9,7 +9,7 @@ import type { App } from '../app.ts';
 import { adopt, isBookFull, isKept } from '../drawings.ts';
 import { brawlerName, t } from '../lang/index.ts';
 import { el, icon, nameOf } from './dom.ts';
-import { mapOrSurprise } from './matches.ts';
+import { placeOf } from './matches.ts';
 import { button, choice, face, iconButton, matchCard } from './parts.ts';
 
 /** You and two friends fit on the stage. With more, the room shows a list. */
@@ -22,7 +22,7 @@ export const isBusy = (room: RoomView): boolean => room.playing || room.found !=
 
 /** A place next to your brawler where nobody stands yet. */
 export const freeSpot = (side: Side, tap: () => void): HTMLElement =>
-  el('button', { class: `spot free ${side}`, tap, attrs: { 'aria-label': t('Invite friends') } }, icon('plus'));
+  el('button', { class: `spot free ${side}`, tap, attrs: { 'aria-label': t('Invite friends') } }, el('i', {}, icon('plus')), el('span', { text: t('Invite') }));
 
 /** What somebody in the room is doing. */
 export function stateOf(member: MemberView): HTMLElement {
@@ -57,12 +57,16 @@ export function sidesChoice(app: App, room: RoomView): HTMLElement {
   return node;
 }
 
+/** A light for everybody in the room. It turns green when they are ready. */
+const everybody = (room: RoomView): HTMLElement =>
+  el('span', { class: 'lights', attrs: { 'aria-hidden': 'true' } }, ...room.members.map((m) => el('i', { class: m.ready ? 'on' : m.playing ? 'busy' : '' })));
+
 /** The big button, and what everybody waits for. */
 export function launchPad(app: App, room: RoomView): HTMLElement {
   const me = room.members.find((m) => m.id === room.you);
   const others = room.members.filter((m) => m !== me && m.online);
   const names = (list: MemberView[]) => list.map((m) => m.name).join(', ');
-  const note = (text: string) => el('p', { class: 'note', text, attrs: { role: 'status', dir: 'auto' } });
+  const note = (text: string) => el('p', { class: 'note', attrs: { role: 'status', dir: 'auto' } }, others.length > 0 && everybody(room), el('span', { text }));
   const pad = (...parts: (HTMLElement | false)[]) => el('div', { class: 'pad' }, ...parts);
 
   if (room.found) {
@@ -104,7 +108,13 @@ export function roomBar(app: App, room: RoomView, middle: HTMLElement | false = 
     { class: 'bar' },
     iconButton('back', t('Leave the room'), () => app.leaveRoom(), 'flip'),
     friends
-      ? el('h1', { class: 'inked room-code' }, el('small', { text: t('Room') }), el('bdi', { text: room.code }))
+      ? el(
+          'button',
+          { class: 'room-code', tap: () => app.copyCode(), attrs: { 'aria-label': `${t('Room')} ${room.code}. ${t('Copy the code')}` } },
+          el('small', { text: t('Room') }),
+          el('b', { class: 'inked' }, el('bdi', { text: room.code })),
+          icon('copy'),
+        )
       : el('h1', { class: 'inked', text: t('Against bots') }),
     middle,
     friends && button(t('Invite'), { icon: 'share', look: 'green', tap: () => app.invite() }),
@@ -115,7 +125,7 @@ function sign(app: App, room: RoomView, member: MemberView, side: Side): HTMLEle
   const def = findBrawler(member.brawler);
   return el(
     'li',
-    { class: `spot ${side}${member.online ? '' : ' away'}` },
+    { class: `spot ${side}${member.online ? '' : ' away'}${member.ready && room.members.length > 1 ? ' set' : ''}` },
     el('div', { class: 'who' }, member.id === room.host && room.members.length > 1 && icon('crown', 'icon host'), nameOf(member.name), kickButton(app, room, member)),
     def && el('small', { class: 'as', text: brawlerName(def), attrs: { dir: 'auto' } }),
     room.members.length > 1 && stateOf(member),
@@ -147,7 +157,7 @@ export function partyScreen(app: App, room: RoomView): HTMLElement {
   const others = room.members.filter((m) => m !== me);
   const locked = room.you !== room.host || isBusy(room);
   const mode = findMode(room.setup.mode) ?? MODES[0];
-  const card = matchCard(mode, mapOrSurprise(room.setup.map, room.setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
+  const card = matchCard(mode, placeOf(mode.id, room.setup.map, room.setup.drawn), () => app.go('matches'), !locked && icon('swap', 'icon turn'));
   card.disabled = locked;
   const places = (['left', 'right'] as const).map((side, i) => {
     if (others[i]) return sign(app, room, others[i], side);

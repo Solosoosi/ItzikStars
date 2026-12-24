@@ -117,10 +117,10 @@ try {
   check('the one who made the room sees the friend', await until(dana, ...people(2)));
   await omer.screenshot({ path: `${folder}/1-room.png` });
 
-  const inMatch = () => document.querySelector('.match');
+  const inMatch = () => document.querySelector('.match') && !document.querySelector('.versus');
   await tap(dana, '.pad .btn', 'Ready!');
   check('the friend sees who is ready', await until(omer, () => document.querySelector('.pad .note'), 10), await omer.locator('.pad').textContent());
-  check('nothing starts before everybody is ready', !(await omer.evaluate(inMatch)));
+  check('nothing starts before everybody is ready', !(await omer.evaluate(() => document.querySelector('.match, .versus'))));
   await tap(omer, '.pad .btn', 'Ready!');
   check('both are in the match', (await until(dana, inMatch, 20)) && (await until(omer, inMatch, 20)));
   await omer.waitForTimeout(4000);

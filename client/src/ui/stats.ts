@@ -65,6 +65,7 @@ export function statsScreen(app: App): HTMLElement {
       'main',
       { class: 'stats empty' },
       header,
+      app.stand(),
       el(
         'section',
         { class: 'panel' },

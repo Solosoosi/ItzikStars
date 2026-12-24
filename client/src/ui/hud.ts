@@ -195,7 +195,7 @@ export class Hud {
   private faces(mine: boolean): HTMLElement {
     const team = this.match.players.filter((player) => (player.team === this.myTeam) === mine);
     for (const player of team) {
-      const head = el('span', { class: `head${player.id === this.match.you ? ' me' : ''}` }, el('img', { attrs: { src: this.portraits.get(player.brawler, player.skin), alt: '' } }), el('i'));
+      const head = el('span', { class: `head${player.id === this.match.you ? ' me' : ''}` }, this.portraits.image(player.brawler, player.skin), el('i'));
       this.heads.set(player.id, head);
     }
     return el('div', { class: `heads ${mine ? 'mine' : 'theirs'}${team.length > 3 ? ' many' : ''}` }, ...team.map((player) => this.heads.get(player.id) ?? ''));
@@ -227,7 +227,7 @@ export class Hud {
 
   private person(player: PlayerView): HTMLElement {
     const side = player.id === this.match.you ? 'me' : player.team === this.myTeam ? 'mate' : 'enemy';
-    return el('span', { class: `who ${side}` }, el('img', { attrs: { src: this.portraits.get(player.brawler, player.skin), alt: '' } }), nameOf(playerName(player)));
+    return el('span', { class: `who ${side}` }, this.portraits.image(player.brawler, player.skin), nameOf(playerName(player)));
   }
 
   /** Somebody is back in the match. */

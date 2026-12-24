@@ -8,7 +8,7 @@ import { dress, unlocked } from '../../shared/skins.ts';
 import type { Drawing } from '../../shared/maps/drawn.ts';
 import { findMode } from '../../shared/modes/index.ts';
 import type { ModeId, Practice } from '../../shared/modes/types.ts';
-import type { ClientMessage, ErrorCode, MatchResults, MatchView, MemberView, RoomView, ServerMessage, Setup } from '../../shared/protocol.ts';
+import type { ErrorCode, MatchResults, MatchView, MemberView, RoomView, ServerMessage, Setup, Snapshot } from '../../shared/protocol.ts';
 import { canFill, fillScreen, isFull, keepAwake, onFillChange } from './browser.ts';
 import { dropDrawing, findAnyMap, findDrawing, isBookFull, isReady } from './drawings.ts';
 import { Game } from './game/game.ts';
@@ -22,7 +22,7 @@ import { claimToken } from './net/token.ts';
 import { inApp, packed, phone, websiteFailed } from './phone.ts';
 import type { Sound, SoundName } from './sound.ts';
 import { addMatch } from './stats.ts';
-import { save, saved } from './store.ts';
+import { keepSimple, save, saved, simpleBefore } from './store.ts';
 import { brawlersScreen } from './ui/brawlers.ts';
 import { el } from './ui/dom.ts';
 import { friendsWindow, noServerWindow } from './ui/friends.ts';
@@ -36,6 +36,7 @@ import { ON_STAGE } from './ui/party.ts';
 import { practiceWindow } from './ui/practice.ts';
 import { resultsScreen } from './ui/results.ts';
 import { statsScreen } from './ui/stats.ts';
+import { OPENING, READING, versusScreen } from './ui/versus.ts';
 import { waitingScreen } from './ui/waiting.ts';
 import type { Portraits } from './view/portraits.ts';
 import type { Mood, Showcase } from './view/showcase.ts';
@@ -70,6 +71,8 @@ const PROBLEMS: Record<ErrorCode, Text> = {
 
 /** How long you see the winners dance before the results open. */
 const DANCE = 2600;
+/** So many steps of a match may wait for the arena to be drawn. */
+const PATIENCE = 150;
 
 /** Which version of the game this is. Set by the build, empty while making the game. */
 const BUILD = (import.meta.env.VITE_BUILD as string | undefined) ?? '';
@@ -95,6 +98,8 @@ export class App {
   private readonly showcase: Showcase;
   private readonly paper: HTMLElement;
   private readonly toasts = el('div', { class: 'toasts', attrs: { role: 'status' } });
+  /** Hides the arena until it is ready. */
+  private readonly curtain = el('div', { class: 'curtain' });
   private readonly windows = el('div', { class: 'windows' });
   private page: HTMLElement = el('main');
 
@@ -121,12 +126,16 @@ export class App {
   private picked: Pick<Setup, 'mode' | 'map'> | null = null;
   private link: Link | null = null;
   private game: Game | null = null;
+  /** The match that is about to start, and what the room said in the meantime. */
+  private arrival: { build(): void; link: Link | null; since: number; pictures: number; built: boolean; early: [Snapshot, number | undefined][] } | null = null;
   private token = '';
   private startAgain = false;
   /** Counts how often we looked for others, and which mode we want to play with them. */
   private search: { mode: ModeId; tries: number } | null = null;
   private searchTimer = 0;
   private resultsTimer = 0;
+  /** Until then somebody may be doing something. Work that can wait waits. In seconds. */
+  private calmFrom = performance.now() / 1000 + 1.5;
   /** A finger is on the screen, so the buttons must stay where they are. */
   private pressing = false;
   private stale = false;
@@ -141,13 +150,16 @@ export class App {
     this.portraits = options.portraits;
     this.showcase = options.showcase;
     this.sound.on = saved.sound;
-    this.screen.setQuality(saved.quality);
-    root.replaceChildren(this.page, this.windows, this.toasts);
+    this.screen.setQuality(saved.quality, simpleBefore());
+    root.replaceChildren(this.page, this.curtain, this.windows, this.toasts);
 
     root.addEventListener('click', (e) => {
       if ((e.target as Element).closest('button')) this.sound.play('tap');
     });
-    root.addEventListener('pointerdown', () => (this.pressing = true), { capture: true });
+    root.addEventListener('pointerdown', () => {
+      this.pressing = true;
+      this.calmFrom = performance.now() / 1000 + 0.8;
+    }, { capture: true });
     const release = () => setTimeout(() => this.released(), 60);
     for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, release, { capture: true });
     addEventListener('keydown', (e) => e.key === 'Escape' && this.closeWindow());
@@ -257,14 +269,22 @@ export class App {
     return true;
   }
 
-  frame(dt: number): void {
+  /** One picture. `at` is its time, in seconds. */
+  frame(dt: number, at: number): void {
+    this.arrive(at);
+    const game = this.place === 'match' ? this.game : null;
+    // First this: a new sharpness empties the picture, and drawing fills it again.
+    if (game) this.screen.watch(dt);
+    game?.act(dt, at);
     this.link?.tick(dt);
     this.practice?.link.tick(dt);
-    if (this.game && this.place === 'match') {
-      // First this: a new sharpness empties the picture, and drawing fills it again.
-      this.screen.watch(dt);
-      this.game.frame(dt);
-    } else this.showcase.frame(dt);
+    if (this.portraits.work(this.screen, !game && at > this.calmFrom)) {
+      this.showcase.redraw();
+      this.calmFrom = Math.max(this.calmFrom, at + 0.15);
+    }
+    if (!game) this.showcase.frame(dt);
+    // The match may have ended just now.
+    else if (game === this.game && this.place === 'match') game.draw(dt);
   }
 
   // --------------------------------------------------------------- screens
@@ -334,7 +354,7 @@ export class App {
     const { results } = this;
     if (this.place === 'lobby' && this.room?.kind === 'friends') {
       const others = this.room.members.filter((m) => m.id !== this.room?.you);
-      this.paint(this.dressed(), 'normal', others.slice(0, ON_STAGE - 1).map(drawn), true);
+      this.paint(this.dressed(), 'normal', others.slice(0, ON_STAGE - 1).map(drawn), true, others.length ? [this.me, ...others].map((m) => m?.ready ?? false) : []);
     } else if (this.place !== 'results' || !results) this.paint(this.dressed());
     else {
       const me = results.rows.find((r) => r.id === results.you);
@@ -351,8 +371,8 @@ export class App {
   }
 
   /** Puts this brawler on the stage. The paper behind takes on their color. */
-  paint(def: BrawlerDef, mood?: Mood, friends?: BrawlerDef[], wide?: boolean): void {
-    this.showcase.show(def, mood, friends, wide);
+  paint(def: BrawlerDef, mood?: Mood, friends?: BrawlerDef[], wide?: boolean, ready?: boolean[]): void {
+    this.showcase.show(def, mood, friends, wide, ready);
     this.paper.style.setProperty('--world', def.color);
   }
 
@@ -446,8 +466,8 @@ export class App {
     const player = { name: saved.name || t('You'), brawler: saved.brawler, kit: this.kitOf(this.brawler) };
     const link = new SoloLink(player, { mode: drawing.mode, map: drawing.id, drawn: drawing, bots: saved.bots }, {
       message: (message) => {
-        if (message.t === 's') this.game?.receive(message);
-        else if (message.t === 'match') this.startGame(message.match, (m) => link.send(m), () => this.leaveTraining());
+        if (message.t === 's') this.game?.receive(message, link.behind);
+        else if (message.t === 'match') this.startGame(message.match, link, () => this.leaveTraining());
         else if (message.t === 'end') {
           this.game?.finish(message.results);
           this.resultsTimer = window.setTimeout(() => this.leaveTraining(), DANCE);
@@ -582,9 +602,9 @@ export class App {
     this.tried = def;
     const link = new SoloLink({ name: saved.name || t('You'), brawler: def.id, kit: { ...this.kitOf(def), star: chosen.star, gadget: chosen.gadget } }, { mode: 'training' }, {
       message: (message) => {
-        if (message.t === 's') this.game?.receive(message);
+        if (message.t === 's') this.game?.receive(message, link.behind);
         else if (message.t === 'match') {
-          this.startGame(message.match, (m) => link.send(m), () => this.leaveTraining(), {
+          this.startGame(message.match, link, () => this.leaveTraining(), {
             wishes: this.wishes,
             change: (wishes) => link.send({ t: 'train', wishes: Object.assign(this.wishes, wishes) }),
             swap: () => this.open(practiceWindow(this, def, chosen)),
@@ -805,6 +825,18 @@ export class App {
     }
   }
 
+  /** Only the four numbers, for telling somebody. */
+  async copyCode(): Promise<void> {
+    if (!this.room) return;
+    try {
+      await navigator.clipboard.writeText(this.room.code);
+      this.toast(t('Code copied: {code}', { code: this.room.code }), 'good');
+    } catch {
+      // Not allowed here. Then the invite window shows the whole link.
+      await this.invite();
+    }
+  }
+
   /** Makes sure there is a line to the server. */
   private connect(): void {
     if (this.link instanceof OnlineLink) return;
@@ -862,7 +894,12 @@ export class App {
   private hear(message: ServerMessage): void {
     switch (message.t) {
       case 's':
-        if (!this.practice) this.game?.receive(message);
+        if (this.practice) return;
+        if (this.arrival && !this.game) {
+          this.arrival.early.push([message, this.link?.behind]);
+          // Nothing is drawn while the phone is locked, and the match does not wait forever.
+          if (this.arrival.early.length > PATIENCE) this.walkIn();
+        } else this.game?.receive(message, this.link?.behind);
         return;
       case 'welcome':
         // The website was updated while this page was open.
@@ -877,7 +914,7 @@ export class App {
         this.startAgain = false;
         this.results = null;
         clearTimeout(this.resultsTimer);
-        this.startGame(message.match, (m) => this.link?.send(m), () => this.askToLeave());
+        this.startGame(message.match, this.link, () => this.askToLeave());
         return;
       case 'end':
         this.results = message.results;
@@ -907,14 +944,54 @@ export class App {
   }
 
   /** Puts a match on the screen. */
-  private startGame(match: MatchView, send: (message: ClientMessage) => void, leave: () => void, practice?: PracticePanel): void {
+  private startGame(match: MatchView, link: Link | null, leave: () => void, practice?: PracticePanel): void {
     this.closeWindow();
     this.endGame();
     const { screen, sound, portraits } = this;
-    portraits.prepare(match.players);
-    this.game = new Game({ screen, sound, portraits, match, send, leave, fill: () => this.setFullscreen(true), practice });
+    const build = () => {
+      const ready = () => {
+        if (this.arrival) this.arrival.built = true;
+        else link?.send({ t: 'ready' });
+      };
+      this.game = new Game({ screen, sound, portraits, match, send: (m) => link?.send(m), ready, leave, fill: () => this.setFullscreen(true), practice, phase: link?.behind });
+    };
+    // On the training ground there is nobody to introduce, and a match that you come back to goes on without you.
+    if (practice || this.practice || match.tick >= match.begins) build();
+    else {
+      this.arrival = { build, link, since: performance.now() / 1000, pictures: 0, built: false, early: [] };
+      this.curtain.replaceChildren(versusScreen(this, match));
+      const empty = el('div');
+      this.page.replaceWith(empty);
+      this.page = empty;
+      this.sound.play('versus');
+    }
     this.go('match');
     keepAwake(true);
+  }
+
+  /** One step after the other, so the screen with both teams is there at once and never stands still for long. */
+  private arrive(at: number): void {
+    const { arrival } = this;
+    if (!arrival || ++arrival.pictures < 3) return;
+    if (!this.game) {
+      if (this.portraits.work(this.screen, false)) return;
+      this.walkIn();
+    } else if (arrival.built && at - arrival.since > READING) {
+      this.arrival = null;
+      arrival.link?.send({ t: 'ready' });
+      const doors = this.curtain.firstElementChild;
+      doors?.classList.add('open');
+      setTimeout(() => doors?.remove(), OPENING * 1000);
+    }
+  }
+
+  /** Makes the arena, and tells it what happened in the meantime. */
+  private walkIn(): void {
+    if (!this.arrival) return;
+    this.arrival.build();
+    this.draw(false);
+    for (const [message, behind] of this.arrival.early) (this.game as Game | null)?.receive(message, behind);
+    this.arrival.early = [];
   }
 
   private won({ mode, rows, you, winner }: MatchResults): boolean {
@@ -1032,8 +1109,11 @@ export class App {
 
   private endGame(): void {
     keepAwake(false);
+    if (this.game) keepSimple(this.screen.simple);
     this.game?.dispose();
     this.game = null;
+    this.arrival = null;
+    this.curtain.replaceChildren();
   }
 
   // ----------------------------------------------------------------- misc

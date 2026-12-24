@@ -67,6 +67,10 @@ export const HEBREW = {
   'New outfit!': 'תלבושת חדשה!',
   'Wear it': 'ללבוש',
   'Next outfit': 'התלבושת הבאה',
+  'You have every outfit': 'יש לך את כל התלבושות',
+  'Copy the code': 'העתקת הקוד',
+  'Code copied: {code}': 'הקוד הועתק: {code}',
+  VS: 'נגד',
 
   // The first screen
   Play: 'שחקו!',

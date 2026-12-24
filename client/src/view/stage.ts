@@ -71,6 +71,8 @@ export class Tuner {
     const pace = this.time / this.frames;
     this.time = this.frames = 0;
     const { from, level } = this;
+    // Far too slow: don't try every level on the way down.
+    const step = pace > 1 / 24 ? 2 : 1;
 
     if (from && pace < from.pace * 0.85) {
       // It helped. Stay, and look again.
@@ -89,7 +91,7 @@ export class Tuner {
     }
     if (level === LOWEST) return false;
     this.from ??= { level, pace };
-    this.level++;
+    this.level = Math.min(LOWEST, level + step);
     return true;
   }
 
@@ -121,10 +123,16 @@ export class Screen {
     return LEVELS[this.tuner.level].shadows;
   }
 
-  setQuality(quality: Quality): void {
+  /** `level`: what was right for this device the last time. */
+  setQuality(quality: Quality, level = 0): void {
     this.quality = quality;
-    this.tuner.reset(quality === 'low' ? LOWEST : 0);
+    this.tuner.reset(quality === 'low' ? LOWEST : quality === 'auto' ? clamp(level, 0, LOWEST) : 0);
     this.measure();
+  }
+
+  /** How simple the picture is right now, from 0 (the prettiest). Only when the game may choose. */
+  get simple(): number {
+    return this.quality === 'auto' ? this.tuner.level : 0;
   }
 
   /** Calls back whenever the size or the quality changes. Returns a function that stops it. */
@@ -249,7 +257,7 @@ export class Stage {
 
   /** Shows more of where you aim, this many tiles. Zeros bring it back. */
   lookTo(x: number, y: number, dt: number): void {
-    const pull = 1 - Math.exp(-dt * 5);
+    const pull = 1 - Math.exp(-dt * 7);
     this.ahead.x += (x - this.ahead.x) * pull;
     this.ahead.y += (y - this.ahead.y) * pull;
   }
@@ -264,7 +272,7 @@ export class Stage {
     // You stand a bit below the middle, so you see more of where the enemies come from.
     const [top, bottom] = this.side === 1 ? [EDGE_ABOVE, this.overlook.near] : [this.overlook.near, EDGE_ABOVE];
     const targetZ = keep(y - this.side * 0.3, before - top, this.mapHeight - after + bottom);
-    const pull = instantly ? 1 : 1 - Math.exp(-dt * 9);
+    const pull = instantly ? 1 : 1 - Math.exp(-dt * 13);
     this.focus.x += (targetX - this.focus.x) * pull;
     this.focus.z += (targetZ - this.focus.z) * pull;
 
@@ -324,6 +332,11 @@ export class Stage {
     );
     const hit = this.ray.ray.intersectPlane(this.floor, this.point);
     return hit ? { x: hit.x, y: hit.z } : { x: this.focus.x, y: this.focus.z };
+  }
+
+  /** Gets everything ready that is in the scene, also what nobody sees yet. Otherwise the first shot stops the picture for a moment. */
+  warm(): void {
+    this.screen.renderer.compile(this.scene, this.camera);
   }
 
   render(): void {

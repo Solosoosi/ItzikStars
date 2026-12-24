@@ -37,6 +37,13 @@ describe('sharpness of the picture', () => {
     expect(play((level) => [1 / 25, 1 / 32, 1 / 42, 1 / 58, 1 / 60][level])).toBe(3);
   });
 
+  test('a very slow phone does not try every level on the way', () => {
+    const tuner = new Tuner();
+    let seen = 0;
+    while (tuner.level === 0 && seen++ < 1000) tuner.frame(1 / 12);
+    expect(tuner.level).toBe(2);
+  });
+
   test('stays sharp when the phone never draws more than 30 pictures per second', () => {
     expect(play(() => 1 / 30)).toBe(0);
   });

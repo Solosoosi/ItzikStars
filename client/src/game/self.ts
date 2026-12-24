@@ -2,7 +2,7 @@
 // server. When the server's answer arrives, small differences are smoothed out.
 
 import type { GadgetAbility } from '../../../shared/brawlers/types.ts';
-import { BODY_RADIUS, GADGET_WAIT, ticks } from '../../../shared/config.ts';
+import { BODY_RADIUS, DT, GADGET_WAIT, ticks } from '../../../shared/config.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
 import { teleportSpot } from '../../../shared/sim/abilities.ts';
 import type { SuperPart } from '../../../shared/sim/fighter.ts';
@@ -55,6 +55,9 @@ export class Self {
   /** Where the last command took you. */
   atX = 0;
   atY = 0;
+  /** Where it began. */
+  private fromX = 0;
+  private fromY = 0;
   /** How fast, for the ice. */
   private vx = 0;
   private vy = 0;
@@ -95,6 +98,8 @@ export class Self {
   private apply({ move, use }: Step): void {
     this.hacked--;
     this.resting = Math.max(0, this.resting - 1);
+    this.fromX = this.atX;
+    this.fromY = this.atY;
     if (this.free) ({ x: this.atX, y: this.atY, vx: this.vx, vy: this.vy } = walk(this.grid, this.spot, move, this.speed, this.climbing > 0));
     if (this.climbing > 0 && --this.climbing === 0) this.settle(this.atX, this.atY);
     if (use && this.gadgetReady) this.useGadget(use);
@@ -118,11 +123,18 @@ export class Self {
     ({ x: this.atX, y: this.atY } = teleportSpot(this.grid, { x: this.atX, y: this.atY }, gadget, angle, away));
     this.vx = this.vy = 0;
     // No gliding: there at once.
+    this.fromX = this.atX;
+    this.fromY = this.atY;
     this.lastGoal = { x: this.atX, y: this.atY };
     this.gapX = this.gapY = 0;
   }
 
   private ahead(move: number, seconds: number): { x: number; y: number } {
+    if (seconds < 0) {
+      // The last step was taken early, so you are still on the way.
+      const missing = Math.min(1, -seconds / DT);
+      return { x: this.atX + (this.fromX - this.atX) * missing, y: this.atY + (this.fromY - this.atY) * missing };
+    }
     const { vx, vy } = pace(this.grid, this.spot, move, this.speed);
     if (vx === 0 && vy === 0) return { x: this.atX, y: this.atY };
     return slide(this.grid, this.atX, this.atY, vx * seconds, vy * seconds, BODY_RADIUS, this.climbing > 0 ? blocksClimbing : blocksWalking);
@@ -152,8 +164,8 @@ export class Self {
 
     // Go back to what the server knows, and walk the newer commands again from there.
     const { atX, atY } = this;
-    this.atX = x;
-    this.atY = y;
+    this.atX = this.fromX = x;
+    this.atY = this.fromY = y;
     this.vx = vx / 1000;
     this.vy = vy / 1000;
     for (const c of this.waiting) this.apply(c);
@@ -173,7 +185,7 @@ export class Self {
   private lastMove = -1;
   private lastGoal = { x: 0, y: 0 };
 
-  /** Works out where to draw you. `rest` is the time since the last step. */
+  /** Works out where to draw you. `rest` is the time since the last step, or below zero when it was taken early. */
   place(dt: number, move: number, rest: number, step: number): void {
     const goal = this.free ? this.ahead(move, rest) : this.track.at(step);
     if (this.placed && this.free !== this.lastFree) {

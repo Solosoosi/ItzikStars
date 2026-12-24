@@ -125,7 +125,6 @@ function outfits(app: App, def: BrawlerDef, shown: number, again: (shown: number
   const wins = saved.stats.brawlers[def.id]?.wins ?? 0;
   const names = [t('Normal'), ...skinsOf(def).map((skin) => (hebrew() ? skin.hebrew : skin.name))];
   const has = (skin: number) => wins >= WINS_FOR[skin];
-  app.portraits.prepare(names.map((_, skin) => ({ brawler: def.id, skin })));
   const card = (name: string, skin: number) =>
     el(
       'button',

@@ -2,24 +2,31 @@
 
 import {
   BufferAttribute,
+  BufferGeometry,
+  CanvasTexture,
   CircleGeometry,
+  CylinderGeometry,
   type DirectionalLight,
   Group,
+  type Material,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  Points,
+  PointsMaterial,
   type Scene,
   ShadowMaterial,
   Shape,
   ShapeGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import type { BrawlerDef } from '../../../shared/brawlers/types.ts';
 import { Character } from './character.ts';
 import { outlineMaterial, toon } from './materials.ts';
 import { studio } from './portraits.ts';
-import { lighter, Sculpture, tube } from './sculpt.ts';
+import { lighter, Sculpture } from './sculpt.ts';
 import type { Screen } from './stage.ts';
 
 const FRONT = Math.PI / 2;
@@ -50,11 +57,99 @@ function rays(): ShapeGeometry {
   return geometry;
 }
 
-/** Where the friends of the winner stand: a step behind, left and right. */
+/** Where the friends of the winner stand: a step behind, left and right. On tall phones they come closer. */
 const BESIDE = [
-  { x: -1.12, z: -0.7, turn: 0.22 },
-  { x: 1.12, z: -0.7, turn: -0.22 },
+  { side: -1, z: -0.7, turn: 0.22 },
+  { side: 1, z: -0.7, turn: -0.22 },
 ];
+const APART = { wide: 1.14, tall: 1 };
+/** With friends the stages are smaller. */
+const SMALLER = 0.84;
+
+/** How far behind everybody the rays are. */
+const BEHIND = 3;
+const NIGHT = '#2b3a9c';
+const READY = '#5dff72';
+
+/** A round stage for one: dark steps, a ring of light in the color of whoever stands there, and a star on the floor. */
+const step = (top: number, bottom: number, height: number) => new CylinderGeometry(top, bottom, height, 64);
+
+class Plinth {
+  readonly root = new Group();
+  private readonly ring = new MeshBasicMaterial();
+  private readonly glow = new MeshBasicMaterial({ transparent: true, opacity: 0.4, depthWrite: false });
+
+  constructor() {
+    const solid = new Sculpture()
+      .add(0, step(0.72, 0.74, 0.1), '#5b6fe0', { at: [0, -0.07, 0], shade: 0.05, shine: 0.3 })
+      .add(0, step(0.86, 0.92, 0.14), NIGHT, { at: [0, -0.2, 0], shine: 0.35 })
+      .add(0, step(0.98, 1.02, 0.08), '#1f2a78', { at: [0, -0.3, 0], shine: 0.2 })
+      .build();
+    const band = step(0.8, 0.8, 0.07);
+    const floor = new CircleGeometry(0.7, 64);
+    const star = new Shape(Array.from({ length: 10 }, (_, i) => {
+      const [angle, r] = [(i / 10) * Math.PI * 2 + Math.PI / 2, i % 2 ? 0.27 : 0.6];
+      return new Vector2(Math.cos(angle) * r, Math.sin(angle) * r);
+    }));
+    const emblem = new ShapeGeometry(star);
+    const flat = (geometry: BufferGeometry, material: Material, y: number) => {
+      const mesh = new Mesh(geometry, material);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = y;
+      return mesh;
+    };
+    const light = new Mesh(band, this.ring);
+    light.position.y = -0.115;
+    const shadow = flat(floor, new ShadowMaterial({ opacity: 0.38 }), -0.012);
+    shadow.receiveShadow = true;
+    this.root.add(new Mesh(solid, toon()), new Mesh(solid, outlineMaterial(0.014)), light, flat(emblem, this.glow, -0.016), shadow);
+  }
+
+  /** `color` of whoever stands here. An empty stage is dark. */
+  light(color: string | null, ready = false): void {
+    this.ring.color.set(ready ? READY : (color ?? '#46539f'));
+    this.glow.color.set(color ? lighter(color, 0.45) : '#8fa0ff');
+    this.glow.opacity = color ? 0.42 : 0.16;
+  }
+}
+
+/** Little lights that float up around the stage. */
+class Sparks {
+  readonly points: Points;
+  private readonly seeds: { x: number; z: number; speed: number; phase: number }[];
+
+  constructor(count = 26) {
+    this.seeds = Array.from({ length: count }, (_, i) => ({ x: ((i * 0.618) % 1) * 4.4 - 2.2, z: -1.6 + ((i * 0.377) % 1) * 1.9, speed: 0.1 + ((i * 0.271) % 1) * 0.16, phase: (i * 0.733) % 1 }));
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(count * 4), 4));
+    // A soft round dot.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const pen = canvas.getContext('2d');
+    if (pen) {
+      const dot = pen.createRadialGradient(16, 16, 2, 16, 16, 16);
+      dot.addColorStop(0, '#fff');
+      dot.addColorStop(0.35, 'rgb(255 255 255 / 0.75)');
+      dot.addColorStop(1, 'rgb(255 255 255 / 0)');
+      pen.fillStyle = dot;
+      pen.fillRect(0, 0, 32, 32);
+    }
+    const material = new PointsMaterial({ map: new CanvasTexture(canvas), size: 0.075, vertexColors: true, transparent: true, depthWrite: false });
+    this.points = new Points(geometry, material);
+    this.points.frustumCulled = false;
+  }
+
+  move(time: number, wide: number): void {
+    const { position, color } = this.points.geometry.attributes as Record<string, BufferAttribute>;
+    for (const [i, { x, z, speed, phase }] of this.seeds.entries()) {
+      const t = (phase + time * speed) % 1;
+      position.setXYZ(i, x * wide + Math.sin(time * 0.7 + i) * 0.08, -0.25 + t * 2.5, z);
+      color.setXYZW(i, 1, 1, 1, Math.sin(t * Math.PI) * 0.7);
+    }
+    position.needsUpdate = color.needsUpdate = true;
+  }
+}
 
 export class Showcase {
   private readonly screen: Screen;
@@ -62,14 +157,17 @@ export class Showcase {
   private readonly sun: DirectionalLight;
   private readonly camera = new PerspectiveCamera(24, 1, 0.1, 60);
   private readonly holder = new Group();
-  private readonly plinth = new Group();
+  private readonly plinths = [new Plinth(), new Plinth(), new Plinth()];
+  private readonly sparks = new Sparks();
+  private time = 0;
   private readonly backdrop = new Group();
-  private readonly light = new MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.34, depthTest: false, depthWrite: false });
+  private readonly light = new MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false });
   private character: Character | null = null;
   private friends: Character[] = [];
   private mood: Mood = 'normal';
   /** Keeps places for friends free, although nobody stands there yet. */
   private wide = false;
+  private apart = APART.wide;
   /** Where the feet are, in pixels of the page. Signs with names hang there. */
   private readonly spots = { beside: 0, feet: 0, 'feet-beside': 0 };
   private turn = RESTING;
@@ -101,22 +199,30 @@ export class Showcase {
     const beams = new Mesh(rays(), this.light);
     beams.renderOrder = -10;
     this.backdrop.add(beams);
-    this.scene.add(this.backdrop, this.holder, this.plinth);
+    this.scene.add(this.backdrop, this.sparks.points, this.holder, ...this.plinths.map((plinth) => plinth.root));
+  }
+
+  /** Somebody else used the screen. The next picture comes right now. */
+  redraw(): void {
+    this.stale = true;
   }
 
   /** Puts a brawler on the stage, and their team next to them. */
-  show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = [], wide = friends.length > 0): void {
+  show(def: BrawlerDef, mood: Mood = 'normal', friends: BrawlerDef[] = [], wide = friends.length > 0, ready: boolean[] = []): void {
     this.mood = mood;
     this.wide = wide;
-    // Everybody gets floor to stand on.
-    this.plinth.scale.set(wide ? 2.05 : 1, 1, wide ? 1.6 : 1);
+    // Everybody gets their own floor to stand on. It turns green when they are ready.
+    for (const [i, plinth] of this.plinths.entries()) {
+      plinth.root.visible = i === 0 || wide;
+      plinth.root.scale.set(wide ? SMALLER : 1, 1, wide ? SMALLER : 1);
+      plinth.light([def, ...friends][i]?.color ?? null, ready[i]);
+    }
     this.stale = true;
     const same = friends.length === this.friends.length && friends.every((f, i) => f === this.friends[i].def);
     if (!same) {
       for (const friend of this.friends) friend.dispose();
       this.friends = friends.map((friend, i) => {
         const character = new Character(friend, { shadow: true, outline: 0.013 });
-        character.root.position.set(BESIDE[i].x, 0, BESIDE[i].z);
         character.face(RESTING + BESIDE[i].turn);
         this.holder.add(character.root);
         return character;
@@ -132,26 +238,6 @@ export class Showcase {
     this.entry = 0;
     this.nextShow = 4;
     this.wantedTurn = RESTING;
-    this.buildPlinth(def.color);
-  }
-
-  private buildPlinth(color: string): void {
-    for (const part of [...this.plinth.children]) {
-      part.removeFromParent();
-      if (part instanceof Mesh) {
-        part.geometry.dispose();
-        part.material.dispose();
-      }
-    }
-    const disc = new Sculpture()
-      .add(0, tube(0.74, 0.8, 0.16, 44), lighter(color, 0.35), { at: [0, -0.1, 0] })
-      .add(0, tube(0.86, 0.9, 0.12, 44), '#ffffff', { at: [0, -0.22, 0] })
-      .build();
-    const shade = new Mesh(new CircleGeometry(0.73, 40), new ShadowMaterial({ opacity: 0.32 }));
-    shade.rotation.x = -Math.PI / 2;
-    shade.position.y = -0.015;
-    shade.receiveShadow = true;
-    this.plinth.add(new Mesh(disc, toon()), new Mesh(disc, outlineMaterial(0.016)), shade);
   }
 
   /** Shows the brawler inside this part of the page. */
@@ -233,18 +319,28 @@ export class Showcase {
     camera.setViewOffset(box.width, box.height, -box.left, -box.top, width, height);
     const tall = character.height + 0.7;
     const half = Math.tan(MathUtils.degToRad(camera.fov) / 2);
-    const distance = Math.max(tall / 2 / half, (this.wide ? 1.85 : 1) / half / camera.aspect);
+    // Friends stand closer together on a tall phone, so everybody is bigger there.
+    this.apart = this.wide && camera.aspect < 1.25 ? APART.tall : APART.wide;
+    for (const [i, { side, z }] of BESIDE.entries()) {
+      this.plinths[i + 1].root.position.set(side * this.apart, -0.06, z);
+      this.friends[i]?.root.position.set(side * this.apart, -0.06, z);
+    }
+    const distance = Math.max(tall / 2 / half, (this.wide ? this.apart + 0.7 : 1.04) / half / camera.aspect);
     const middle = character.height / 2 - 0.08;
     camera.position.set(0, middle + distance * 0.17, distance);
     camera.lookAt(0, middle, 0);
     camera.updateProjectionMatrix();
 
+    if (!calm.matches) this.time += dt;
+    this.sparks.move(this.time, this.wide ? 1.3 : 1);
     this.spin += calm.matches ? 0 : dt * 0.05;
     const pop = 1 + Math.sin(Math.min(1, t * 1.2) * Math.PI) * 0.1;
-    this.backdrop.position.set(0, middle + 0.04, 0);
+    // Far enough behind that nobody's stage is in the light.
+    const behind = 1 + BEHIND / distance;
+    this.backdrop.position.set(0, middle + 0.04, 0).sub(camera.position).multiplyScalar(behind).add(camera.position);
     this.backdrop.quaternion.copy(camera.quaternion);
     this.backdrop.rotateZ(this.spin);
-    this.backdrop.scale.setScalar(tall * 1.15 * pop);
+    this.backdrop.scale.setScalar(tall * 1.15 * pop * behind);
 
     renderer.render(this.scene, camera);
     this.tellSpots(box);
@@ -258,7 +354,7 @@ export class Showcase {
       return { x: ((spot.x + 1) / 2) * width - box.left, y: ((1 - spot.y) / 2) * height - box.top };
     };
     const middle = at(0, 0.3);
-    const side = at(BESIDE[1].x, BESIDE[1].z + 0.3);
+    const side = at(this.apart, BESIDE[1].z + 0.3);
     const now = { beside: side.x - box.width / 2, feet: middle.y, 'feet-beside': side.y };
     for (const [name, pixels] of Object.entries(now) as [keyof typeof now, number][]) {
       if (Math.abs(this.spots[name] - pixels) < 0.5) continue;

@@ -14,8 +14,11 @@ import { gadgetLogo } from '../ui/logos.ts';
 
 /** How far a stick can be pulled, compared to its size. */
 const PULL = 0.44;
-/** Smaller movements than this share of the way do not count. */
+/** Smaller movements than this share of the way do not count. For walking a little is enough. */
 const DEAD = 0.22;
+const DEAD_WALK = 0.12;
+/** A walking thumb that slides further than this takes the stick along, so turning around never takes a long way back. */
+const LEASH = 1.12;
 /** For attacks that keep coming: a tap gives this many, and holding the button this long (in seconds) does not count as one. */
 const TAP = 4;
 const PATIENCE = 0.16;
@@ -47,6 +50,8 @@ interface Options {
   logo?: GadgetLogo;
   /** Seconds between two attacks when holding the button keeps them coming, or 0. */
   stream(): number;
+  /** Somebody pressed a button that does not work yet. */
+  refused(): void;
   onAttack(request: Request): void;
 }
 
@@ -61,8 +66,12 @@ class Stick {
   private reach = 50;
   private startX = 0;
   private startY = 0;
+  private middle = { x: 0, y: 0 };
+  /** The base comes along when the thumb goes too far. */
+  private readonly loose: boolean;
 
   constructor(name: string, ...inside: HTMLElement[]) {
+    this.loose = name === 'walk';
     this.knob.append(...inside);
     this.node = el('div', { class: `stick ${name}` }, el('i', { class: 'base' }), this.knob);
   }
@@ -82,17 +91,31 @@ class Stick {
     this.reach = this.node.offsetWidth * PULL;
     this.pointer = event.pointerId;
     this.pulled = false;
+    this.middle = home;
     this.startX = jump ? event.clientX : home.x;
     this.startY = jump ? event.clientY : home.y;
-    this.node.style.transform = `translate(${this.startX - home.x}px, ${this.startY - home.y}px)`;
+    this.stand();
     this.node.classList.add('held');
     this.pull(event);
+  }
+
+  private stand(): void {
+    this.node.style.transform = `translate(${this.startX - this.middle.x}px, ${this.startY - this.middle.y}px)`;
   }
 
   pull(event: PointerEvent): void {
     this.x = (event.clientX - this.startX) / this.reach;
     this.y = (event.clientY - this.startY) / this.reach;
-    const long = Math.hypot(this.x, this.y);
+    let long = Math.hypot(this.x, this.y);
+    if (this.loose && long > LEASH) {
+      const extra = 1 - LEASH / long;
+      this.startX += (event.clientX - this.startX) * extra;
+      this.startY += (event.clientY - this.startY) * extra;
+      this.stand();
+      this.x /= long;
+      this.y /= long;
+      long = 1;
+    }
     if (long > 1) {
       this.x /= long;
       this.y /= long;
@@ -109,6 +132,11 @@ class Stick {
     this.node.append(ring);
     ring.animate([{ transform: 'scale(0.5)', opacity: 0.9 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => ring.remove();
     this.knob.animate([{ scale: '0.78' }, { scale: '1.12', offset: 0.55 }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
+  }
+
+  /** Not yet: the button shakes its head. */
+  refuse(): void {
+    this.node.animate([{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '-3px' }, { translate: '0' }], { duration: 240 });
   }
 
   release(): void {
@@ -169,7 +197,7 @@ export class Controls {
     let x = 0;
     let y = 0;
     if (this.walk.pointer >= 0) {
-      if (this.walk.strength > DEAD) ({ x, y } = this.walk);
+      if (this.walk.strength > DEAD_WALK) ({ x, y } = this.walk);
     } else {
       const on = (...codes: string[]) => (codes.some((code) => this.keys.has(code)) ? 1 : 0);
       x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft');
@@ -327,6 +355,10 @@ export class Controls {
       .sort((a, b) => a.off - b.off)[0];
     if (near) {
       if (this.ready(near.slot)) near.stick.grab(e, false);
+      else {
+        near.stick.refuse();
+        this.options.refused();
+      }
       return;
     }
     if (e.clientX < innerWidth * 0.45) {

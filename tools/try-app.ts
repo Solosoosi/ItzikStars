@@ -166,7 +166,7 @@ try {
   await ready();
   await pause(2);
   // Without a website the app has only one button, and it starts a match against bots.
-  check('a match against bots starts', await press('.launch .btn.ink, .launch .btn.sun', '', "document.querySelector('.match')", 40));
+  check('a match against bots starts', await press('.launch .btn.ink, .launch .btn.sun', '', "document.querySelector('.match') && !document.querySelector('.versus')", 40));
   await pause(5);
   // Walk with the left thumb, then attack with the right one.
   const [w, h] = (await ask<string>('[screen.width * devicePixelRatio, screen.height * devicePixelRatio].join()')).split(',').map(Number);

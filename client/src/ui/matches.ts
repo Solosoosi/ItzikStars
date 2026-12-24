@@ -33,13 +33,25 @@ function pictureOf(map: GameMap): HTMLElement {
   return copy;
 }
 
+/** What a match looks like, for behind the words. A surprise shows one of the maps that it may be. */
+export const artOf = (mode: ModeId, id: string, drawn?: Drawing): HTMLElement => {
+  const map = drawn ? mapOfDrawing(drawn) : (findAnyMap(id) ?? mapsFor(mode)[0]);
+  return el('span', { class: 'art', attrs: { 'aria-hidden': 'true' } }, map && pictureOf(map));
+};
+
 /** A question mark on the colors of the mode: another map every time. */
 const surprise = (): HTMLElement => el('div', { class: 'map-picture surprise', attrs: { 'aria-hidden': 'true' } }, el('b', { class: 'inked', text: '?' }));
 
-/** The map, or a question mark when it is a surprise. `drawn` is there when somebody in the room drew it. */
-export const mapOrSurprise = (id: string, drawn?: Drawing): { picture: HTMLElement; name: string } => {
-  const map = drawn ? mapOfDrawing(drawn) : findAnyMap(id);
+/** The map, or a question mark when it is a surprise. */
+const mapOrSurprise = (id: string): { picture: HTMLElement; name: string } => {
+  const map = findAnyMap(id);
   return map ? { picture: pictureOf(map), name: mapName(map) } : { picture: surprise(), name: t('Surprise map') };
+};
+
+/** For a card or a door: the art and the name. `drawn` is there when somebody in the room drew the map. */
+export const placeOf = (mode: ModeId, id: string, drawn?: Drawing): { art: HTMLElement; name: string } => {
+  const map = drawn ? mapOfDrawing(drawn) : findAnyMap(id);
+  return { art: artOf(mode, id, drawn), name: map ? mapName(map) : t('Surprise map') };
 };
 
 export function matchesScreen(app: App): HTMLElement {

@@ -2,7 +2,7 @@
 
 import { BRAWLERS, findBrawler } from '../../../shared/brawlers/index.ts';
 import { MAX_NAME_LENGTH } from '../../../shared/config.ts';
-import { dress } from '../../../shared/skins.ts';
+import { dress, WINS_FOR } from '../../../shared/skins.ts';
 import type { GearId } from '../../../shared/gears.ts';
 import type { GameMap } from '../../../shared/maps/types.ts';
 import { findMode } from '../../../shared/modes/index.ts';
@@ -58,7 +58,9 @@ export const iconButton = (name: IconName, label: string, tap: () => void, class
 
 export const face = (app: App, brawler: string, skin = 0): HTMLElement => {
   const def = dress(findBrawler(brawler) ?? BRAWLERS[0], skin);
-  return el('img', { class: 'face', vars: { card: def.color }, attrs: { src: app.portraits.get(brawler, skin), alt: '', draggable: 'false' } });
+  const node = app.portraits.image(brawler, skin, 'face');
+  node.style.setProperty('--card', def.color);
+  return node;
 };
 
 /** Runs something when Enter is pressed. (Forms do not work inside embedded pages.) */
@@ -99,21 +101,29 @@ export const sizeSign = (mode: ModeDef): HTMLElement => {
   return el('span', { class: 'size-sign', text: mode.teams ? `${size}v${size}` : mode.group ? `${mode.group.teams}×${size}` : '8×1', attrs: { dir: 'ltr' } });
 };
 
-/** What is played and where, on one wide card. A tap leads to the screen where you choose. */
-export const matchCard = (mode: ModeDef, map: { picture: HTMLElement; name: string }, tap: () => void, ...more: (HTMLElement | false)[]): HTMLButtonElement =>
+/** What is played and where, on one wide card with the map behind. A tap leads to the screen where you choose. */
+export const matchCard = (mode: ModeDef, map: { art: HTMLElement; name: string }, tap: () => void, ...more: (HTMLElement | false)[]): HTMLButtonElement =>
   el(
     'button',
-    { class: 'match-card', vars: { mode: MODE_COLORS[mode.id] }, tap },
-    map.picture,
+    { class: 'match-card', vars: { mode: MODE_COLORS[mode.id] }, tap, attrs: { title: modeGoal(mode) } },
+    map.art,
+    el('span', { class: 'badge' }, icon(MODE_ICONS[mode.id])),
     el(
       'span',
       { class: 'words' },
-      el('b', { class: 'inked' }, icon(MODE_ICONS[mode.id]), el('span', { text: plainName(mode) }), sizeSign(mode)),
-      el('small', { class: 'where' }, el('bdi', { text: map.name })),
-      el('small', { class: 'goal-line', text: modeGoal(mode) }),
+      el('b', { class: 'inked', text: plainName(mode) }),
+      el('small', { class: 'where' }, sizeSign(mode), el('bdi', { text: map.name })),
     ),
     ...more,
   );
+
+/** The next outfit of a brawler: how many wins you have, and how many you need. */
+export function nextOutfit(brawler: string): { wins: number; needed: number; share: number } | null {
+  const wins = saved.stats.brawlers[brawler]?.wins ?? 0;
+  const needed = WINS_FOR.find((n) => n > wins);
+  if (!needed) return null;
+  return { wins, needed, share: wins / needed };
+}
 
 /** Pick one of a few words. */
 export function choice<T extends string>(

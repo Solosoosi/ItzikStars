@@ -166,6 +166,7 @@ const RECIPES = {
   goal: { beeps: [...melody([0, 4, 7, 12, 16], 0.09, 0.3, 'square', 0.12), ...melody([12, 16, 19, 24], 0.09, 0.3, 'triangle', 0.2)], hisses: [{ from: 1200, to: 2600, filter: 'bandpass', sharp: 0.5, seconds: 1.4, volume: 0.5 }] },
   beep: { beeps: [{ from: note(0), wave: 'square', seconds: 0.12, volume: 0.17 }] },
   go: { beeps: [{ from: note(12), wave: 'square', seconds: 0.4, volume: 0.17 }, { from: note(7), wave: 'square', seconds: 0.4, volume: 0.12 }] },
+  versus: { beeps: [...melody([-12, -12, -5], 0.13, 0.22, 'sawtooth', 0.14), ...melody([0, 0, 7], 0.13, 0.26, 'square', 0.1)] },
   alarm: { beeps: melody([12, 7, 12, 7], 0.11, 0.11, 'square', 0.12) },
   win: { beeps: [...melody([0, 4, 7, 12, 7, 12, 16], 0.12, 0.28, 'square', 0.13), ...melody([-12, -8, -5, 0, -5, 0, 4], 0.12, 0.3, 'triangle', 0.3)] },
   lose: { beeps: [...melody([7, 5, 3, 0], 0.2, 0.34, 'square', 0.12), ...melody([-5, -7, -9, -12], 0.2, 0.4, 'triangle', 0.28)] },

@@ -36,6 +36,9 @@ interface Player {
   commands: Command[];
   /** Steps this player may still use up. Stops anyone from moving faster than time. */
   budget: number;
+  /** The fewest commands that were left over lately, and steps until we look at that number. */
+  fewest: number;
+  watch: number;
   /** What everybody has to know about their choice. */
   chosen: Pick<Kit, 'star' | 'gadget'>;
   /** Only there for somebody who dressed up. */
@@ -62,6 +65,8 @@ const NOTHING_SENT: Sent = { structures: 0, pools: 0, pickups: 0, mode: '', ball
 const MAX_SAVED_STEPS = 8;
 /** With more than this many waiting, use two per step to catch up. */
 const COMFORTABLE_QUEUE = 2;
+/** Commands that were left over during all of this time (in steps) only make everything late. Then one more is used. */
+const WATCH = 20;
 const MAX_QUEUE = 30;
 /** Nobody waits for others on the training ground. */
 const QUICK_INTRO = 0.5;
@@ -87,6 +92,8 @@ export class Match {
       bot: !fighter.bot ? null : dummies ? new DummyBot(this.world, fighter, dummies[i - 1] ?? 'stand') : new Bot(this.world, fighter, options.level),
       commands: [],
       budget: 0,
+      fewest: MAX_QUEUE,
+      watch: WATCH,
       chosen: { star: options.seats[i].kit?.star ?? 0, gadget: options.seats[i].kit?.gadget ?? 0 },
       outfit: options.seats[i].kit?.skin ? { skin: options.seats[i].kit?.skin } : {},
       lastSeq: 0,
@@ -143,14 +150,21 @@ export class Match {
         continue;
       }
       player.budget = Math.min(player.budget + 1, MAX_SAVED_STEPS);
+      let more = 0;
+      if (--player.watch <= 0) {
+        more = Math.min(player.fewest, 1);
+        player.fewest = MAX_QUEUE;
+        player.watch = WATCH;
+      }
       while (player.budget > 0) {
         const command = player.commands.shift();
         if (!command) break;
         player.budget--;
         player.lastSeq = command.seq;
         this.world.command(player.fighter, command);
-        if (player.commands.length <= COMFORTABLE_QUEUE) break;
+        if (player.commands.length <= COMFORTABLE_QUEUE && more-- <= 0) break;
       }
+      player.fewest = Math.min(player.fewest, player.commands.length);
     }
     this.world.step();
   }

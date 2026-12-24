@@ -100,10 +100,10 @@ function modelOf(def: BrawlerDef, detail: number): Model {
   return built;
 }
 
-/** Forget a model, so it is built again after its look changed. */
-export const forgetModel = (id: string): void => {
+/** Forget a model, so it is built again after its look changed. With a `detail` only that one, not the rounder or simpler ones. */
+export const forgetModel = (id: string, detail?: number): void => {
   for (const [key, model] of models) {
-    if (!key.startsWith(`${id} `)) continue;
+    if (detail === undefined ? !key.startsWith(`${id} `) : key !== `${id} ${detail}`) continue;
     model.geometry.dispose();
     models.delete(key);
   }

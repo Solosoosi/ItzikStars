@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { WEBSITE } from './shared/config.ts';
 
-/** A short code that changes whenever something in the game changes. */
-function fingerprint(): string {
+/** A short code that changes whenever something in these folders changes. */
+function fingerprint(...folders: string[]): string {
   const hash = createHash('sha256');
-  for (const folder of ['client', 'shared']) {
+  for (const folder of folders) {
     const files = readdirSync(join(import.meta.dirname, folder), { recursive: true, withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name))
@@ -19,8 +19,10 @@ function fingerprint(): string {
 
 export default defineConfig(({ command }) => {
   // The page and the server compare this, so an old page knows that it has to reload.
-  const build = command === 'build' ? fingerprint() : '';
+  const build = command === 'build' ? fingerprint('client', 'shared') : '';
   process.env.VITE_BUILD = build;
+  // Pictures of the brawlers stay on the device until the models are made in another way.
+  process.env.VITE_LOOKS = command === 'build' ? fingerprint('client/src/view') : '';
   return {
     root: 'client',
     // Relative addresses work everywhere: on a website, in a folder of a website and inside the app.
