@@ -64,6 +64,10 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     for (const words of [attack, special]) expect((words?.description ?? '').length, `"${words?.name}" needs a shorter description`).toBeLessThanOrEqual(90);
   });
 
+  test('has a grudge only against somebody who exists', () => {
+    if (b.grudge) expect(BRAWLERS.map((o) => o.id)).toContain(b.grudge.against);
+  });
+
   test('has two star powers with texts that fit', () => {
     for (const { name, description, hebrew, change, perk } of b.stars) {
       for (const words of [{ name, description }, hebrew]) {

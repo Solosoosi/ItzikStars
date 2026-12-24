@@ -101,6 +101,8 @@ meets: true,                                                 // several bullets 
 
 A jump with `drops: { count: 4, scatter: 0.9, damage: 480, radius: 1.25, look: { shape: 'boulder', color: '#7d4e2a' } }` leaves things behind that burst where it started: a way out. Give the jump itself `damage: 0`.
 
+A private joke between two friends: `grudge: { against: 'heiblum', percent: 200 }`, next to `super`, hurts only that one brawler three times as much.
+
 And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. With 6, every attack is about half as strong and comes back twice as fast. With a lot of them, `stream: true` in the attack keeps it coming for as long as the button is held.
 
 [`types.ts`](../shared/brawlers/types.ts) lists everything you can change, with a short note for each.

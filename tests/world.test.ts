@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { BRAWLERS } from '../shared/brawlers/index.ts';
 import { BODY_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
 import type { Ability, BrawlerDef, DashAbility, SuperAbility } from '../shared/brawlers/types.ts';
 import type { Point } from '../shared/maps/types.ts';
@@ -367,6 +368,20 @@ describe('supers', () => {
     run(world, 0.6);
     expect(me.x).toBeCloseTo(5.5, 1);
     expect(foe.hp).toBe(foe.maxHp - 500);
+  });
+
+  test('a grudge hurts that one brawler more, with attack and super, and nobody else', () => {
+    const omrezi = BRAWLERS.find((b) => b.id === 'omrezi')!;
+    const lost = (id: string, command: ReturnType<typeof attack>) => {
+      const { world, me, foe } = duel(['........', '.1.2....', '........'], omrezi, { id, hp: 50000 });
+      me.charge = 1;
+      world.command(me, command);
+      run(world, 2);
+      return foe.maxHp - foe.hp;
+    };
+    expect(lost('somebody', attack(0))).toBe(4 * 380);
+    expect(lost('heiblum', attack(0))).toBe(3 * 4 * 380);
+    expect(lost('heiblum', superAttack(0, 2))).toBe(3 * lost('somebody', superAttack(0, 2)));
   });
 
   test('a jump that drops something hurts whoever stood there, and nobody where it lands', () => {

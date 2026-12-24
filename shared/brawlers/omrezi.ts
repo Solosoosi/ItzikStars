@@ -40,6 +40,7 @@ export const omrezi: BrawlerDef = {
     effects: { stun: 0.5 },
     color: '#ff8fa0',
   },
+  grudge: { against: 'heiblum', percent: 200 },
   stars: [
     {
       name: 'The Crowd Goes Wild',

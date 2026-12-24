@@ -689,6 +689,8 @@ export class World {
   ): void {
     const wasImmune = target.kind === 'fighter' && target.immuneUntil > this.tick;
     if (target.kind === 'fighter' && this.dodges(target)) return;
+    const { grudge } = by.def;
+    if (grudge && target.kind === 'fighter' && target.def.id === grudge.against) damage *= 1 + grudge.percent / 100;
     const dealt = this.hurt(target, damage * this.strength(by), by, src === 0 || src === 3);
     if (target.kind === 'fighter' && target.alive && !wasImmune) {
       for (const { sight } of by.perks) if (sight) target.revealedUntil = Math.max(target.revealedUntil, this.tick + ticks(REVEAL_SECONDS + sight));

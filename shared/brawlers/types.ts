@@ -673,6 +673,8 @@ export interface BrawlerDef {
   /** Takes turns with `attack`: first that one, then this one, and so on. */
   secondAttack?: Ability;
   super: SuperAbility;
+  /** A private joke: hurts only this one brawler (an `id`) so much more. `percent: 200` is three times as much. */
+  grudge?: { against: string; percent: number };
   /** Players choose one of the two. Never swap them later: saved choices count on the order. */
   stars: [StarPower, StarPower];
   look: Look;
