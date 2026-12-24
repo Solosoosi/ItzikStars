@@ -569,6 +569,30 @@ describe('bushes', () => {
   });
 });
 
+test('somebody invisible is only seen up close, or for a moment after an attack', () => {
+  const hides = { kind: 'buff', name: '', description: '', hides: { seconds: 4 }, color: '#ffffff', charge: 1000 } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: hides, attack: shot() });
+  world.command(me, attack(90));
+  me.charge = 1;
+  run(world, 0.6);
+  expect(world.isVisible(1, me)).toBe(true);
+  world.command(me, superAttack(0));
+  expect(world.isVisible(1, me)).toBe(false);
+  expect(world.isVisible(0, me)).toBe(true);
+  world.command(me, attack(90));
+  run(world, 0.5);
+  world.command(me, attack(90));
+  expect(world.isVisible(1, me)).toBe(true);
+  run(world, 1.2);
+  expect(world.isVisible(1, me)).toBe(false);
+  [foe.x, foe.y] = [me.x + 1.5, me.y];
+  expect(world.isVisible(1, me)).toBe(true);
+  foe.x = me.x + 5;
+  expect(world.isVisible(1, me)).toBe(false);
+  run(world, 2.5);
+  expect(world.isVisible(1, me)).toBe(true);
+});
+
 test('power-ups make you stronger', () => {
   const { world, me, foe } = duel(OPEN, { attack: shot() });
   world.dropPickup('power', me.x, me.y, 0);

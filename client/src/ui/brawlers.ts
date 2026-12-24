@@ -31,7 +31,7 @@ const move = (def: BrawlerDef, ability: Ability, name: IconName, kind: string): 
 
 /** What one attack does when all of it hits. */
 const fullDamage = (attack: Ability): number =>
-  attack.kind === 'shoot' && !attack.cloud ? Math.max(attack.damage, attack.farDamage ?? 0) * (attack.bullets ?? 1) * (attack.bursts ?? 1) : attack.kind === 'punch' ? attack.damage * (attack.hits ?? 1) : attack.kind === 'throw' ? attack.damage : damageOf(attack);
+  attack.kind === 'shoot' && !attack.cloud ? Math.max(attack.damage, attack.farDamage ?? 0) * (attack.bullets ?? 1) * (attack.bursts ?? 1) : attack.kind === 'punch' ? attack.damage * (attack.hits ?? 1) : attack.kind === 'throw' ? attack.damage * (attack.count ?? 1) : damageOf(attack);
 
 type Page = 'powers' | 'star' | 'gears' | 'outfits';
 

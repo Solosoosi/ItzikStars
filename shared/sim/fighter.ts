@@ -110,6 +110,8 @@ export interface Fighter {
   busyUntil: number;
   queued: (Fire & { until: number }) | null;
   revealedUntil: number;
+  /** Hidden everywhere until then, not only in bushes. */
+  unseenUntil: number;
   immuneUntil: number;
   stunUntil: number;
   slow: { share: number; until: number } | null;
@@ -183,6 +185,7 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     busyUntil: 0,
     queued: null,
     revealedUntil: 0,
+    unseenUntil: 0,
     immuneUntil: 0,
     stunUntil: 0,
     slow: null,

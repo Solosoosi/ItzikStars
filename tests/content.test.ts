@@ -21,7 +21,7 @@ function fullDamage(ability: Ability): number {
       if (ability.cloud) return ability.damage * (1 + Math.ceil(ability.cloud.stays / ability.cloud.every)) + burn;
       return (ability.farDamage ?? ability.damage) * (ability.bullets ?? 1) * (ability.bursts ?? 1) + burn;
     case 'throw':
-      return ability.damage + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);
+      return ability.damage * (ability.count ?? 1) + burn + (ability.pool?.damage ?? 0) * Math.min(1, ability.pool?.seconds ?? 0);
     case 'punch':
       return ability.damage * (ability.hits ?? 1) + burn;
     case 'dash':

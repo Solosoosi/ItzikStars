@@ -2,7 +2,7 @@
 // every shirt, pair of pants and shoe has hems, seams, folds, pockets and trims.
 
 import { BufferAttribute, type BufferGeometry, Color, type ColorRepresentation, Vector3 } from 'three';
-import { ball, bend, type Bind, block, close, darker, ease, lighter, lump, mix, paint, ring, sheet, steps, sweep, type Triple, tube } from '../sculpt.ts';
+import { ball, bend, type Bind, block, close, cone, darker, ease, lighter, lump, mix, paint, ring, sheet, steps, sweep, type Triple, tube } from '../sculpt.ts';
 import { type Crease, type Form, only, outline, piece, spotOn, stitch, tone, trace, turnOver, wear } from './form.ts';
 import { armForm, type Body, Bone, type Frame, legForm, torsoForm, widthAt } from './parts.ts';
 
@@ -234,6 +234,33 @@ function buildShirt(body: Body, { torso, up }: Forms): void {
       }
       break;
     }
+    case 'fleece': {
+      // Thick and soft, open over a dark shirt, with a high collar and a zip along both edges.
+      const neck = round(0.9);
+      main(0.012, neck, accent);
+      collar(neck, lighter(accent, 0.08), 0.028, 0.018);
+      const edge = (t: number): number => 0.3 + (1 - t) ** 2 * 0.12 + t * 0.14;
+      const top = (a: number): number => up(0.99 - 0.1 * max(0, cos(a)));
+      const cloth = (a: number, t: number): number => 0.03 + (1 - t) * 0.014 + drape(0)(a, t);
+      wear(model, torso, { color: darker(color, 0.5), from: hem - 0.004, to: top, arc: (t) => [edge(t) - 0.09, PI * 2 - edge(t) + 0.09], out: (a, t) => cloth(a, t) - 0.01, thick: 0.014, dark: chin, fade: 0.2, shine: 0.02, fine: 1.2 });
+      wear(model, torso, { color, from: hem - 0.014, to: top, arc: (t) => [edge(t), PI * 2 - edge(t)], out: cloth, thick: 0.024, creases: folds, dark: chin, fade: 0.28, shine: 0.02, fine: 1.2 });
+      wear(model, torso, { color: darker(color, 0.16), from: hem - 0.018, to: hem + 0.018, arc: [edge(0), PI * 2 - edge(0)], out: 0.047, thick: 0.012, fade: 0.05, line: 0.5 });
+      wear(model, torso, { color: lighter(color, 0.04), from: up(0.9), to: (a) => up(1.18 - 0.09 * max(0, cos(a))), arc: [0.46, PI * 2 - 0.46], out: (_a, t) => 0.036 + t * 0.026, thick: 0.02, fade: 0.05, shine: 0.02, line: 0.8 });
+      for (const s of SIDES) {
+        const along = [0.02, 0.25, 0.5, 0.75, 0.96].map((t): [number, number, number] => [s * (edge(t) + 0.02), hem + (up(0.97) - hem) * t, cloth(edge(t), t) + 0.003]);
+        trace(model, torso, along, { color: darker(color, 0.45), wide: 0.011, thick: 0.004 });
+        trace(model, torso, along.map(([a, y, out]): [number, number, number] => [a - s * 0.012, y, out + 0.0035]), { color: '#b9bec6', wide: 0.0035, thick: 0.002, shine: METAL, line: 0 });
+        trace(model, torso, [[s * 0.78, up(0.12)], [s * 1.02, up(0.36)]], { color: darker(color, 0.45), wide: 0.006, thick: 0.003, out: 0.05 });
+      }
+      piece(model, spotOn(torso, edge(0) + 0.03, hem + 0.012), outline.box(0.012, 0.026, 4), { color: '#b9bec6', out: 0.056, thick: 0.005, shine: METAL, line: 0.3, fine: 0.5, bind: torso.bind });
+      // Light and dark threads, only for whoever stands close.
+      for (let i = 0; i < (close() ? 84 : 0); i++) {
+        const [a, t] = [0.62 + ((i * 0.7549) % 1) * (PI * 2 - 1.24), 0.08 + ((i * 0.5698) % 1) * 0.82];
+        const y = hem + (up(0.97) - hem) * t;
+        trace(model, torso, [[a, y, cloth(a, t) + 0.0015], [a + 0.09, y + 0.003, cloth(a + 0.09, t) + 0.0015]], { color: i % 3 ? lighter(color, 0.2) : darker(color, 0.22), wide: 0.0032, thick: 0.002, line: 0 });
+      }
+      break;
+    }
     case 'suit': {
       const neck = round(0.94);
       main(0.012, neck, '#ffffff');
@@ -306,7 +333,7 @@ function buildArms(body: Body, { arms }: Forms): void {
   const wrist = elbow - arm * 0.98;
   const short = ['tshirt', 'polo', 'jersey', 'apron'].includes(shirt.style);
   const bare = shirt.style === 'tank top';
-  const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, flannel: 0.024, suit: 0.018 }[shirt.style as string] ?? 0.016;
+  const thick = { hoodie: 0.024, sweater: 0.024, jacket: 0.026, flannel: 0.024, fleece: 0.03, suit: 0.018 }[shirt.style as string] ?? 0.016;
 
   for (const s of SIDES) {
     const form = arms[s];
@@ -340,6 +367,13 @@ function buildArms(body: Body, { arms }: Forms): void {
           if (y < 1.6) wear(model, form, { color: lighter(color, 0.45), from: top - arm * (y + 0.24), to: top - arm * (y + 0.218), out: off(top - arm * (y + 0.23)), thick: 0.003, fade: 0, line: 0 });
         }
         for (const a of [s * 0.35, s * 1.6, s * 2.8]) trace(model, form, [0.16, 0.6, 1, 1.4, 1.7].map((y): [number, number, number] => [a, top - arm * y, off(top - arm * y) + 0.0025]), { color: mix(trim, color, 0.3), wide: 0.012, thick: 0.003 });
+      }
+      if (shirt.style === 'fleece' && close()) {
+        for (let i = 0; i < 34; i++) {
+          const [a, y] = [((i * 0.7549) % 1) * PI * 2, top - arm * (0.15 + ((i * 0.5698) % 1) * 1.45)];
+          const off = loose(0, (y - end) / (top + reach * 1.11 - end)) + 0.0015;
+          trace(model, form, [[a, y, off], [a + 0.24, y + 0.003, off]], { color: i % 3 ? lighter(color, 0.2) : darker(color, 0.22), wide: 0.0032, thick: 0.002, line: 0 });
+        }
       }
       if (shirt.style === 'jacket') {
         // Stripes on the sleeve and a patch.
@@ -677,7 +711,7 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
   const C = only(Bone.Chest);
   /** A spot on the upper body. */
   const p = (a: number, t: number, out = 0): Triple => torso.at(a, up(t), out).toArray() as Triple;
-  const loose = look.shirt.style === 'hoodie' || look.shirt.style === 'sweater' || look.shirt.style === 'jacket' || look.shirt.style === 'flannel' ? 0.03 : 0.018;
+  const loose = look.shirt.style === 'hoodie' || look.shirt.style === 'sweater' || look.shirt.style === 'jacket' || look.shirt.style === 'flannel' || look.shirt.style === 'fleece' ? 0.03 : 0.018;
 
   if (extras.includes('backpack')) {
     const [, by, bz] = p(PI, 0.52, 0);
@@ -768,6 +802,19 @@ function buildExtras(body: Body, { torso, up }: Forms): void {
     model.add(0, lump(0.075, 0.15, 0.19, 3), strap, { at: [x, y, z - 0.01], turn: [0, 0, 6], bind: C, shine: 0.14, shade: 0.3 });
     model.add(0, lump(0.03, 0.085, 0.16, 3), lighter(strap, 0.14), { at: [x + 0.034, y + 0.026, z - 0.01], turn: [0, 0, 6], bind: C, shine: 0.14 });
     model.add(0, lump(0.016, 0.026, 0.034, 3), GOLD, { at: [x + 0.052, y - 0.008, z - 0.01], turn: [0, 0, 6], bind: C, shine: METAL, line: 0.4 });
+  }
+
+  if (extras.includes('balloon')) {
+    // Tied to the back, and floats next to the head.
+    const rubber = look.extrasColor ?? '#ff3f5e';
+    const [kx, ky, kz] = p(PI * 0.86, 0.28, loose + 0.01);
+    const at: Triple = [half + 0.27, up(1) + 0.5, -0.24];
+    const end: Triple = [at[0], at[1] - 0.24, at[2]];
+    model.add(0, ball(0.022, 8), '#ffffff', { at: [kx, ky, kz], bind: C, line: 0.6 });
+    model.add(0, sweep([[kx, ky, kz], [half * 0.7, up(0.8), -0.26], [end[0] - 0.05, end[1] - 0.16, end[2] - 0.03], end], [0.005, 0.005, 0.005, 0.005]), '#ffffff', { bind: C, line: 0.4 });
+    model.add(0, cone(0.04, 0.05, 10), darker(rubber, 0.15), { at: [end[0], end[1] + 0.02, end[2]], bind: C, shine: 0.8 });
+    model.add(0, bend(ball(0.19, 18), (q) => { if (q.y < 0) q.set(q.x * (1 + q.y * 1.1), q.y * 1.12, q.z * (1 + q.y * 1.1)); }), rubber, { at, bind: C, shine: 1, shade: 0.3 });
+    model.add(0, ball(0.036, 10), '#ffffff', { at: [at[0] - 0.075, at[1] + 0.09, at[2] + 0.135], size: [0.8, 1.4, 0.5], turn: [0, 0, -30], bind: C, shine: 1, line: 0 });
   }
 
   if (extras.includes('pouch')) {

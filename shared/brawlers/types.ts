@@ -80,6 +80,10 @@ export type ProjectileShape =
   | 'nail'
   /** A lump of rock with flat sides, thrown with the free hand. */
   | 'stone'
+  /** A big balloon with a knot. It swells on the way and goes off with a bang. */
+  | 'balloon'
+  /** A small striped tube that bursts into a colorful cloud. */
+  | 'cloud stick'
   /** A giant open hand. `color` is the skin. */
   | 'hand'
   | 'snowball'
@@ -205,6 +209,8 @@ export interface Thrown {
   speed?: number;
   /** Seconds to shake it over the head first, with the face to the camera. Give the ability a longer `cooldown` as well. */
   shake?: number;
+  /** Not shaken for those seconds, but blown up with the mouth, bigger with every breath. */
+  inflates?: boolean;
   /** Throw several, landing around the target. Default 1. */
   count?: number;
   /** How far apart several throws land, in tiles. */
@@ -308,6 +314,11 @@ export interface BuffAbility extends AbilityText {
   dance?: { seconds: number; every: number; damage: number; radius: number; effects?: HitEffects };
   /** Shoots twice as many bullets as usual. */
   double?: { seconds: number };
+  /**
+   * Nobody on the other team sees them, wherever they walk. It works like a bush: attacking or getting
+   * hurt shows them for a moment, and so does standing very close to somebody.
+   */
+  hides?: { seconds: number };
   color: Color;
 }
 
@@ -490,6 +501,8 @@ export type ShirtStyle =
   | 'suit'
   | 'apron'
   | 'sweater'
+  /** A soft fleece jacket with a zip, open over a shirt in the accent color. */
+  | 'fleece'
   /** Warm and with squares, open over a white T-shirt. `accent` is the color of the squares. */
   | 'flannel';
 /** A small drawing on the shirt. */
@@ -549,6 +562,8 @@ export type ExtraStyle =
   | 'strap'
   /** A small bag on a strap, in front of the hip. */
   | 'pouch'
+  /** On a string, tied to the back. */
+  | 'balloon'
   | 'watch'
   | 'gold watch'
   | 'earrings'
@@ -655,7 +670,7 @@ export interface Look {
   extras?: ExtraStyle[];
   /** What the hands do while standing still. */
   pose?: 'thinking';
-  /** Color for the scarf, cape, backpack, strap, wraps, beads or flowers. */
+  /** Color for the scarf, cape, backpack, strap, wraps, beads, flowers or balloon. */
   extrasColor?: Color;
 }
 

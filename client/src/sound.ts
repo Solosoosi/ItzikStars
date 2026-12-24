@@ -98,6 +98,17 @@ const RECIPES = {
     beeps: [0.02, 0.15, 0.28].map((delay, i) => ({ from: 1500 + i * 260, to: 800, wave: 'triangle' as const, seconds: 0.07, volume: 0.26, delay })),
     vary: 0.06,
   },
+  /** Three big breaths into a balloon, and the rubber squeaks. */
+  inflate: {
+    hisses: [0, 1, 2].map((i) => ({ from: 700 + i * 260, to: 2300 + i * 420, filter: 'bandpass' as const, sharp: 1.3, seconds: 0.2, volume: 0.6, delay: 0.13 + i * 0.33 })),
+    beeps: [0, 1, 2].map((i) => ({ from: 340 + i * 130, to: 520 + i * 190, wave: 'triangle' as const, seconds: 0.19, volume: 0.16, delay: 0.14 + i * 0.33 })),
+  },
+  /** A balloon is no more. */
+  bang: { hisses: [{ from: 7000, to: 1400, filter: 'highpass', seconds: 0.07, volume: 1 }, { from: 2600, to: 160, seconds: 0.3, volume: 0.8 }], beeps: [{ from: 520, to: 45, wave: 'square', seconds: 0.09, volume: 0.42 }, { from: 150, to: 34, wave: 'sine', seconds: 0.34, volume: 0.65 }], vary: 0.08 },
+  /** A small cloud comes out all at once. */
+  puff: { hisses: [{ from: 3400, to: 700, filter: 'bandpass', sharp: 0.7, seconds: 0.2, volume: 0.6 }], beeps: [{ from: 560, to: 260, wave: 'sine', seconds: 0.07, volume: 0.22 }], vary: 0.2 },
+  /** Going, going, gone. */
+  vanish: { beeps: [{ from: 1500, to: 260, wave: 'sine', seconds: 0.4, volume: 0.24 }, { from: 2250, to: 390, wave: 'sine', seconds: 0.36, volume: 0.12, delay: 0.05 }], hisses: [{ from: 4200, to: 500, filter: 'bandpass', sharp: 1.1, seconds: 0.45, volume: 0.35 }] },
   summon: { beeps: [{ from: 300, to: 900, wave: 'square', seconds: 0.12, volume: 0.13 }, { from: 500, to: 1400, wave: 'square', seconds: 0.12, volume: 0.12, delay: 0.11 }] },
   super: {
     beeps: [{ from: 260, to: 1050, wave: 'sawtooth', seconds: 0.22, volume: 0.16 }, ...melody([12, 19], 0.08, 0.16, 'square', 0.09)],

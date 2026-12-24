@@ -277,7 +277,9 @@ function packFighter(world: World, f: Fighter): WireFighter {
   if (f.haste && f.haste.until > tick) flags |= Flag.Hasted;
   if (f.guard && f.guard.until > tick) flags |= Flag.Guarded;
   if (f.burn) flags |= f.burn.poison ? Flag.Poisoned : f.burn.smoke ? Flag.Smoked : Flag.Burning;
-  if (f.alive && f.revealedUntil <= tick && world.grid.inBush(f.x, f.y)) flags |= Flag.Hidden;
+  const unseen = f.unseenUntil > tick;
+  if (unseen) flags |= Flag.Unseen;
+  if (f.alive && f.revealedUntil <= tick && ((unseen && !f.hasBall) || world.grid.inBush(f.x, f.y))) flags |= Flag.Hidden;
   if (f.charge >= 1) flags |= Flag.SuperReady;
   if (f.hasBall) flags |= Flag.HasBall;
   if (f.ride) flags |= Flag.Riding;

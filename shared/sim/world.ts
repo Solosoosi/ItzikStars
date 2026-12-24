@@ -614,10 +614,10 @@ export class World {
     if (!first) this.events.push({ t: 'spawn', id: f.id });
   }
 
-  /** Can this team see the fighter, or do bushes hide them? */
+  /** Can this team see the fighter, or does a bush or a super hide them? */
   isVisible(team: number, f: Fighter): boolean {
     if (f.team === team || f.revealedUntil > this.tick || f.hasBall) return true;
-    if (!this.grid.inBush(f.x, f.y) || isAirborne(f)) return true;
+    if (f.unseenUntil <= this.tick && (!this.grid.inBush(f.x, f.y) || isAirborne(f))) return true;
     return this.fighters.some((o) => o.team === team && o.alive && distance(o.x, o.y, f.x, f.y) < BUSH_SIGHT);
   }
 
@@ -829,7 +829,7 @@ export class World {
     target.queued = null;
     target.burn = target.slow = target.haste = target.guard = target.pump = null;
     target.stunUntil = 0;
-    target.revealedUntil = 0;
+    target.revealedUntil = target.unseenUntil = 0;
     const { respawn, group } = this.mode;
     if (respawn !== null) target.respawnAt = this.tick + ticks(respawn);
     else if (group) {

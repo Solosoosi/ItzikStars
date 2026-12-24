@@ -1,6 +1,7 @@
 // Every brawler in the game, in the order players see them.
 // Made a new one? Import it here and add it to the list.
 
+import { alon } from './alon.ts';
 import { amon } from './amon.ts';
 import { asif } from './asif.ts';
 import { avinoam } from './avinoam.ts';
@@ -51,6 +52,7 @@ export const BRAWLERS: BrawlerDef[] = [
   asif,
   dolev,
   tomi,
+  alon,
   rotem,
 ];
 

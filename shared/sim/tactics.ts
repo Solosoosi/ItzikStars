@@ -60,7 +60,8 @@ export function damageOf(ability: Ability): number {
       return more + (ability.cloud ? ability.damage * 2 : isWide(ability) ? all * 0.7 : all);
     }
     case 'throw':
-      return ability.damage + (ability.pool?.damage ?? 0) * 0.5;
+      // Of several at once, about half of the others land on somebody who moves.
+      return ability.damage * (1 + ((ability.count ?? 1) - 1) * 0.5) + (ability.pool?.damage ?? 0) * 0.5;
     case 'punch':
       return ability.damage * (ability.hits ?? 1) * (ability.wild ? 0.75 : 1);
     case 'dash':

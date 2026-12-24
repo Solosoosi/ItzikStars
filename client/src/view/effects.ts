@@ -324,6 +324,30 @@ export class Effects {
     this.stars(6, x, y, '#ffd84a');
   }
 
+  /** Somebody lets one go, and is gone when the cloud is. */
+  vanish(x: number, y: number, color: ColorRepresentation): void {
+    this.smoke(18, x, y, 1.15, color, 0.36, 0.7);
+    this.smoke(8, x, y, 0.6, '#ffffff', 0.26, 0.5);
+    this.particles.emit({ shape: Shape.Ring, flat: true, param: 0.14, x, y, z: 0.06, size: 1.3, grow: 0.2, color, life: 0.35 });
+    this.stars(5, x, y, '#f4ffd8');
+  }
+
+  /** A little cloud in a happy color, that rises and falls apart. */
+  mist(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.particles.emit({ shape: Shape.Area, flat: true, param: 0.1, x, y, z: 0.05, size: radius * 0.4, grow: radius, color, life: 0.35 });
+    this.smoke(9, x, y, radius * 0.95, color, 0.3, 0.6);
+    this.smoke(4, x, y, radius * 0.5, '#ffffff', 0.2, 0.5);
+    this.scatter(5, x, y, 0.4, color, 3.4, 0.07);
+  }
+
+  /** A giant balloon goes off: rags and paper everywhere. */
+  bang(x: number, y: number, radius: number, color: ColorRepresentation): void {
+    this.boom(x, y, radius, color);
+    this.particles.emit({ shape: Shape.Burst, param: 15, x, y, z: 0.9, size: radius * 0.35, grow: radius * 0.8, color: '#ffffff', life: 0.12, turn: Math.random() * 6 });
+    this.scatter(16, x, y, 1, color, 7, 0.17);
+    this.confetti(x, y, 34);
+  }
+
   /** The end of a somersault. Lighter than an explosion. */
   touchdown(x: number, y: number, radius: number, color: ColorRepresentation): void {
     this.wave(x, y, radius, color);
@@ -367,6 +391,11 @@ export class Effects {
   /** Steam out of an ear. `side` is 1 or -1. */
   steam(x: number, y: number, z: number, side: number): void {
     this.particles.emit({ shape: Shape.Puff, x: x + side * 0.3, y, z, size: 0.07, grow: between(0.17, 0.26), color: any(['#ffffff', '#ffe3dd']), alpha: 0.9, life: between(0.35, 0.55), dx: side * between(1.6, 2.6), dz: between(0.7, 1.5), drag: 2.5 });
+  }
+
+  /** Something twinkles where nobody is. */
+  glimmer(x: number, y: number): void {
+    this.particles.emit({ shape: Shape.Twinkle, x: x + between(-0.38, 0.38), y: y + between(-0.2, 0.2), z: between(0.2, 1.2), size: between(0.07, 0.13), color: any(['#ffffff', '#d9ff9a']), life: between(0.3, 0.5), dz: between(0.2, 0.6), spin: between(-3, 3) });
   }
 
   /** A small light that rises around somebody very strong. */

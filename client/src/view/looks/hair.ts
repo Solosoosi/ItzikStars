@@ -86,6 +86,24 @@ const CUTS: Partial<Record<HairStyle, Cut>> = {
       ...row([150, -150, 180], (a) => ({ way: [[a, 34, 0.05], [a, 58, 0.12], [a, 84, 0.14]], wide: 0.26, thick: 0.3, blunt: 0.5 })),
     ],
   },
+  // Short and neat, with a parting: everything is combed over to one side.
+  side: {
+    ends: [0.62, 0.5, 0.4, 0.16],
+    skin: [0.58, 0.36, -0.04, -0.42],
+    mass: [0.15, 0.06, 0.07],
+    locks: [
+      { way: [[-50, 45, 0.05], [-18, 50, 0.2], [22, 48, 0.21], [58, 35, 0.05]], wide: 0.17, thick: 0.5, light: 0.05 },
+      { way: [[-60, 56, 0.06], [-22, 65, 0.25], [28, 62, 0.25], [72, 43, 0.06]], wide: 0.18, thick: 0.5, light: 0.1 },
+      { way: [[-72, 66, 0.07], [-28, 80, 0.25], [52, 74, 0.25], [86, 47, 0.06]], wide: 0.19, thick: 0.45 },
+      { way: [[-98, 66, 0.07], [-150, 84, 0.22], [96, 74, 0.22], [104, 45, 0.06]], wide: 0.2, thick: 0.42, light: 0.06 },
+      { way: [[-128, 62, 0.07], [180, 74, 0.18], [128, 62, 0.18], [122, 36, 0.05]], wide: 0.22, thick: 0.4, light: -0.03 },
+      { way: [[-156, 50, 0.06], [172, 54, 0.15], [148, 38, 0.13], [142, 16, 0.04]], wide: 0.22, thick: 0.38 },
+      // The other side of the parting goes straight down.
+      { way: [[-66, 54, 0.06], [-80, 40, 0.12], [-86, 18, 0.03]], wide: 0.19, thick: 0.38, light: -0.05 },
+      { way: [[-108, 56, 0.07], [-116, 38, 0.13], [-116, 14, 0.03]], wide: 0.22, thick: 0.36, light: -0.03 },
+      { way: [[-152, 42, 0.06], [-158, 22, 0.11], [-158, 0, 0.03]], wide: 0.23, thick: 0.34, light: -0.05 },
+    ],
+  },
   // Short, thick, in all directions.
   short: {
     ends: [0.56, 0.4, 0.2, -0.08],
@@ -491,16 +509,6 @@ export function buildHair(style: HairStyle, skull: Skull, color: ColorRepresenta
           tuft(sin(angle) * reach, y + (z > 0.5 ? 0.17 : 0), z - 0.18, 0.14, i % 2 ? shade : color);
         }
       }
-      return;
-
-    case 'side':
-      base(0.05, 0.46);
-      if (covered) return;
-      // One big wave over the forehead.
-      lock([[-0.72, 0.72, 0.1], [-0.35, 1.18, 0.42], [0.3, 1.12, 0.66], [0.86, 0.6, 0.56]], 0.135, color, 0.62, undefined, 0.2);
-      lock([[-0.66, 0.6, 0.36], [-0.3, 0.94, 0.72], [0.26, 0.86, 0.86], [0.74, 0.46, 0.72]], 0.09, glow, 0.6);
-      lock([[-0.5, 0.92, -0.42], [0, 1.2, -0.1], [0.62, 0.98, 0.1]], 0.12, shade, 0.6, undefined, 0.3);
-      lock([[-0.3, 0.86, -0.75], [0.1, 1.1, -0.45], [0.6, 0.9, -0.3]], 0.11, color, 0.6, undefined, 0.3);
       return;
 
     case 'long':

@@ -7,10 +7,10 @@
 //
 // Swap `attack` and `super` for any other kind. Look at these for examples:
 //   shoot   yotkay (fan), rotem (burst), shaglil (sniper), iftach (rolls), heiblum (misses a lot)
-//   throw   avinoam, yuval
+//   throw   avinoam, yuval, alon (three at once, and a balloon)
 //   punch   omrezi, avner (wild), nitzan (scream)
 //   dash    tima (run), omrezi, odex (jump)
-//   buff    amon, yotkay, iftach, yam
+//   buff    amon, yotkay, iftach, yam, halias (nobody sees him)
 //   summon  nir, goni, yuval (heals), tomi (a wall)
 //
 // Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the

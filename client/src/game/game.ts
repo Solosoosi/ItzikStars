@@ -525,6 +525,12 @@ export class Game {
       this.coding.push({ view, left: ability.hack.typing, seconds: ability.hack.typing, reach: ability.hack.stun?.radius ?? 0 });
       this.noise('typing', view.x, view.y);
     }
+    if (ability.kind === 'throw' && ability.inflates) this.noise('inflate', view.x, view.y);
+    if (ability.kind === 'buff' && ability.hides && view.present) {
+      this.effects.vanish(view.x, view.y, ability.color);
+      this.noise('toot', view.x, view.y, 0.7);
+      this.noise('vanish', view.x, view.y);
+    }
     if (ability.kind === 'buff' && ability.rage && view.present) {
       this.effects.rage(view.x, view.y);
       this.noise('rage', view.x, view.y);
@@ -743,10 +749,18 @@ export class Game {
           this.noise('kick', event.x, event.y, 0.7);
           return;
         }
-        effects.boom(event.x, event.y, event.r, this.colorOf(view.def, event.src));
+        const thrown = this.flights.landed(event.x, event.y);
+        if (thrown?.shape === 'cloud stick') {
+          effects.mist(event.x, event.y, event.r, thrown.color);
+          this.noise('puff', event.x, event.y, 0.8);
+          return;
+        }
+        const popped = thrown?.shape === 'balloon';
+        if (popped) effects.bang(event.x, event.y, event.r, thrown.color);
+        else effects.boom(event.x, event.y, event.r, this.colorOf(view.def, event.src));
         const away = distance(event.x, event.y, this.me.x, this.me.y);
         stage.bump((0.35 + event.r * 0.18) * clamp(1.2 - away / 9, 0, 1));
-        this.noise('boom', event.x, event.y, 0.55 + event.r * 0.15);
+        this.noise(popped ? 'bang' : 'boom', event.x, event.y, 0.55 + event.r * 0.15);
         return;
       }
       case 'jump': {

@@ -220,7 +220,8 @@ export class FighterView {
     } else if (this.fallen < 0 && this.fade > 0.4) this.fallen = 0;
     const falling = this.fallen >= 0 && this.fallen < 1;
     if (falling) this.fallen = Math.min(1, this.fallen + dt / FALL);
-    const goal = falling ? 1 : !this.present ? 0 : hidden ? 0.5 : 1;
+    const unseen = this.has(Flag.Unseen);
+    const goal = falling ? 1 : !this.present ? 0 : hidden ? (unseen ? 0.36 : 0.5) : 1;
     this.fade += (goal - this.fade) * (1 - Math.exp(-dt * 16));
     if (Math.abs(this.fade - goal) < 0.01) this.fade = goal;
     const visible = this.fade > 0.03;
@@ -307,6 +308,14 @@ export class FighterView {
       particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 * this.size + lift, size: 1.02 * this.size, color: '#dff6ff', alpha: (0.7 + Math.sin(this.time * 16) * 0.25) * fade });
     } else if (this.has(Flag.Guarded)) {
       particles.draw({ shape: Shape.Bubble, x, y, z: 0.75 * this.size + lift, size: 1.04 * this.size, color: '#ffc93c', alpha: 0.95 * fade });
+    }
+    if (unseen) {
+      // Only their own team sees this, and whoever is very close.
+      particles.draw({ shape: Shape.Dashes, flat: true, param: 0.08, x, y, z: 0.032, size: 0.82 * this.size + Math.sin(this.time * 5) * 0.04, color: '#d9ff9a', alpha: 0.9 });
+      if (this.time > this.nextSpark) {
+        this.nextSpark = this.time + 0.16;
+        this.effects.glimmer(x, y);
+      }
     }
     if (this.raging) {
       const pulse = Math.sin(this.time * 14);

@@ -139,6 +139,8 @@ export const Flag = {
   Dancing: 65536,
   /** Grey and full of smoke, instead of burning. */
   Smoked: 131072,
+  /** Nobody on the other team sees them, thanks to a super. */
+  Unseen: 262144,
 } as const;
 
 /** [id, x × 100, y × 100, facing, health, full health, flags, stars, power-ups, blue shield] */

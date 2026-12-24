@@ -333,7 +333,7 @@ function buildMouth(look: Look, mouth: Mood['mouth'], skull: Skull, put: Put): v
 }
 
 function buildBeard(body: Body, skull: Skull, put: Put): void {
-  const { beard, hair, skin } = body.look;
+  const { beard, hair } = body.look;
   if (!beard) return;
   const color = beard.color ?? hair?.color ?? '#4a3020';
   const direction = new Vector3();
@@ -377,7 +377,7 @@ function buildBeard(body: Body, skull: Skull, put: Put): void {
   };
   switch (beard.style) {
     case 'stubble':
-      jaw(1.006, mix(skin, color, 0.2), 0.1);
+      // Too short to stick out: `skinOf` paints it.
       return;
     case 'mustache':
       mustache();

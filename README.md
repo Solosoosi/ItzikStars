@@ -4,7 +4,7 @@
 
 A fast arena game for you and your friends, in the browser and on Android. Two teams of three or five, or everybody against everybody. Make a room, send the link, play. Bots fill the empty places.
 
-- **24 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
+- **25 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
 - **11 game modes**: Safe Breakers, King of the Hill, Star Grab, Football and Team Fight (the last three also 5 against 5), and Last One Standing alone, in duos or in trios
 - A **training ground** with wooden dummies, to try every brawler before a match
 - **2 star powers for everybody** and **8 blue add-ons**, like a shield that grows back. Choose them on the page of a brawler

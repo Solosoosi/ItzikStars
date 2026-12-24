@@ -10,7 +10,7 @@ import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
 import { bounce, glide, paceOf, sizeOf, skipsDone, splashOf } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
-import { DRINKING } from '../view/character.ts';
+import { DRINKING, PUFFS } from '../view/character.ts';
 import { flyingThing } from '../view/flying.ts';
 import { FAR } from '../view/sculpt.ts';
 import { type Particles, Shape } from '../view/particles.ts';
@@ -42,6 +42,7 @@ interface FlyingBullet {
 
 interface FlyingLob {
   spec: Thrown;
+  look: ProjectileLook;
   fromX: number;
   fromY: number;
   toX: number;
@@ -107,8 +108,10 @@ export class Flights {
   private readonly particles: Particles;
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
-  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; shots: number; use?: 'drink' | 'type' }[] = [];
+  private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' }[] = [];
   private readonly batches = new Map<string, Batch>();
+  /** What comes down at which spot, for the explosion there. */
+  private readonly landings = new Map<string, ProjectileLook>();
   /** Something bouncy touched the floor here. */
   onSplash: (x: number, y: number, radius: number, color: string) => void = () => {};
   /** 1, or -1 when the camera looks from the other end of the map. */
@@ -172,8 +175,12 @@ export class Flights {
   }
 
   throw(event: Lob, spec: Thrown, tint: string): void {
+    const { others = [] } = spec.look;
+    const look = [spec.look, ...others][event.id % (others.length + 1)];
+    this.landings.set(`${event.tx} ${event.ty}`, look);
     this.lobs.push({
       spec,
+      look,
       fromX: event.x,
       fromY: event.y,
       toX: event.tx,
@@ -184,9 +191,17 @@ export class Flights {
     });
   }
 
+  /** What was thrown at this spot, now that it is there. */
+  landed(x: number, y: number): ProjectileLook | undefined {
+    const key = `${x} ${y}`;
+    const look = this.landings.get(key);
+    this.landings.delete(key);
+    return look;
+  }
+
   /** Something that is in the hands only for this ability: shaken before it flies, or to shoot with. */
   hold(ability: Ability, hands: Hands, heading: number): void {
-    if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0 });
+    if (ability.kind === 'throw' && ability.shake) this.held.push({ look: ability.look, hands, heading, left: ability.shake, shots: 0, ...(ability.inflates && { use: 'inflate', seconds: ability.shake }) });
     if (ability.kind === 'buff' && ability.drinks) this.held.push({ look: ability.drinks, hands, heading, left: DRINKING, shots: 0, use: 'drink' });
     if (ability.kind === 'buff' && ability.hack) this.held.push({ look: ability.hack.look, hands, heading, left: ability.hack.typing, shots: 0, use: 'type' });
     if (ability.kind === 'shoot' && ability.holds) {
@@ -260,6 +275,13 @@ export class Flights {
         // Upside down, with the top at the mouth.
         const [dx, dy] = [Math.cos(spot.heading) * 0.1, Math.sin(spot.heading) * 0.1];
         this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + 0.08, size: 0.16, heading: spot.heading + Math.PI, roll: 0.45 + Math.sin(held.left * 16) * 0.06 });
+      }
+      else if (spot && held.use === 'inflate') {
+        // A bit bigger with every breath, and the knot stays at the mouth.
+        const breath = Math.max(0, 1 - held.left / (held.seconds ?? 1)) * PUFFS;
+        const size = 0.09 + (0.5 * (Math.floor(breath) + Math.min(1, Math.max(0, (breath % 1) - 0.38) / 0.5))) / PUFFS;
+        const [dx, dy] = [Math.cos(spot.heading) * size * 1.15, Math.sin(spot.heading) * size * 1.15];
+        this.batchFor(held.look).put({ x: spot.x + dx, y: spot.y + dy, z: spot.z + size * 0.5, size, heading: spot.heading, roll: -0.4 + Math.sin(held.left * 30) * 0.03 });
       }
       // Standing up, with the top above the hands.
       else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
@@ -392,8 +414,11 @@ export class Flights {
     const away = Math.hypot(l.toX - l.fromX, l.toY - l.fromY);
     const height = HAND + Math.sin(t * Math.PI) * (1.3 + away * 0.24);
     const heading = Math.atan2(l.toY - l.fromY, l.toX - l.fromX);
-    this.batchFor(l.spec.look).put({ x, y, z: height, size: 0.26, heading, roll: l.age * 11 });
-    this.particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.24, color: '#1b1430', alpha: 0.3 });
+    // A balloon floats, swells on the way, and does not turn over.
+    const floats = l.look.shape === 'balloon';
+    const size = floats ? 0.6 + 0.3 * t : 0.26;
+    this.batchFor(l.look).put({ x, y, z: height + (floats ? 0.3 : 0), size, heading, roll: floats ? -0.4 + Math.sin(l.age * 6) * 0.15 : l.age * 11, tilt: floats ? Math.sin(l.age * 8) * 0.18 : 0 });
+    this.particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: size * 0.92, color: '#1b1430', alpha: 0.3 });
     this.particles.draw({ shape: Shape.Dashes, flat: true, x: l.toX, y: l.toY, z: 0.04, size: l.spec.radius, param: 0.08, color: l.tint, alpha: 0.9 });
     this.particles.draw({ shape: Shape.Area, flat: true, x: l.toX, y: l.toY, z: 0.035, size: l.spec.radius * t, param: 0.02, color: l.tint, alpha: 0.5 });
   }

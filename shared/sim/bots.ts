@@ -3,7 +3,7 @@
 // `objective`. Numbers about fighting are in `tactics.ts`, the way around walls in `paths.ts`.
 
 import type { Ability } from '../brawlers/types.ts';
-import { BODY_RADIUS, DT, MAX_AMMO, POWER_DAMAGE, ticks } from '../config.ts';
+import { BODY_RADIUS, BUSH_SIGHT, DT, MAX_AMMO, POWER_DAMAGE, ticks } from '../config.ts';
 import type { Point } from '../maps/types.ts';
 import { distance, distanceToSegment, headingTo, toRad, wrapDeg } from '../math.ts';
 import type { Objective } from '../modes/types.ts';
@@ -450,7 +450,7 @@ export class Bot {
 
     if (this.mood === 'hide' && this.retreating) {
       // Some supers are a good way out. The others that bring you closer have to wait.
-      if (ability.kind === 'buff') return ability.speed && near < 7 ? now : undefined;
+      if (ability.kind === 'buff') return (ability.speed || ability.hides) && near < 7 ? now : undefined;
       if (ability.kind === 'dash') {
         if (ability.hugs || ability.hunts || near > 4.5 || !this.goal) return undefined;
         return { slot: 1, angle: headingTo(f.x, f.y, this.goal.x, this.goal.y), distance: ability.range };
@@ -460,6 +460,8 @@ export class Bot {
     if (ability.kind === 'buff') {
       // Taking away supers is only worth it when somebody has one.
       if (ability.hack) return foes.length > 1 || foes[0].charge > 0.7 ? now : undefined;
+      // Gone before they are in range, and then right next to them.
+      if (ability.hides) return near > BUSH_SIGHT && near < reach + 4 ? now : undefined;
       if (ability.pump || ability.double) return near < reach + 1.5 && f.hp > f.maxHp * 0.4 ? now : undefined;
     }
     // One normal attack is enough for this one.

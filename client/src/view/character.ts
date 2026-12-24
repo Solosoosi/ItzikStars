@@ -126,12 +126,16 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   if (ability.kind === 'shoot' && ability.look.shape === 'nail') return 'swing';
   if (ability.kind === 'shoot' && ability.look.shape === 'flame') return 'raise';
   if (ability.kind === 'shoot') return grip === 'aim' || grip === 'carry' ? 'recoil' : ability.look.shape === 'laser' ? 'flex' : 'throw';
+  if (ability.kind === 'buff' && ability.hides) return 'toot';
   if (ability.kind === 'buff') return ability.drinks ? 'drink' : ability.hack ? 'type' : ability.rage ? 'rage' : ability.dance ? 'raise' : ability.speed && !ability.radius ? 'flex' : 'raise';
   return 'raise';
 };
 
 /** Seconds to drink a whole bottle. */
 export const DRINKING = 0.8;
+
+/** Breaths until a balloon is as big as it gets. */
+export const PUFFS = 3;
 
 /** The middle of the body, for somersaults. */
 const BELLY = 0.62;
@@ -330,8 +334,9 @@ export class Character {
   private embrace = 0;
   /** Seconds for one punch. */
   private jab = 0.12;
-  /** Seconds of shaking before the throw. */
+  /** Seconds of shaking before the throw, or of blowing something up. */
   private shaking = 0;
+  private inflating = false;
   /** From 0 to 1 while sitting down. */
   private seat = 0;
   /** 0 on foot, 1 in a carriage. */
@@ -442,6 +447,7 @@ export class Character {
               : 0;
     const shortest = { recoil: 0.24, punch: 0.24, throw: 0.36, swing: 0.32, raise: 0.42, dash: 0.2, kick: 0.36, flex: 0.4, drink: DRINKING, type: 0.4, embrace: 0.6, toot: 0.42, sneeze: 0.4, flail: 0.5, rage: 0.75, flip: 0.5, drill: 0.35, yell: 0.5, slap: 0.42, pelt: 0.3, boot: 0.36, rummage: 0.42 }[this.move];
     this.shaking = ability.kind === 'throw' ? (ability.shake ?? 0) : 0;
+    this.inflating = ability.kind === 'throw' && !!ability.inflates;
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one. Snowballs come as fast as they fly.
     this.flings = ability.kind === 'shoot' ? (ability.bursts ?? 1) : 1;
@@ -736,6 +742,16 @@ export class Character {
     const { chest: c } = this.model.frame;
     const out = MathUtils.clamp(1 - (age - length) / 0.14, 0, 1);
     const power = big ? 1.4 : 1;
+    if (age < 0 && this.inflating) {
+      // Both hands hold it at the mouth. Breathes in and leans back, then blows.
+      const breath = ((this.moveAge / this.shaking) * PUFFS) % 1;
+      const blow = ease(breath - 0.36, 0.2) * (1 - ease(breath - 0.88, 0.12));
+      for (const [hand, side] of [[right, -1], [left, 1]] as const) hand.aim(side * 0.07, c * 1.13, 0.3 + deep + blow * 0.03, -0.3, side * -0.5);
+      chest.rotation.x += -0.2 + blow * 0.3;
+      this.bones[Bone.Head].rotation.x += -0.16 + blow * 0.14;
+      hips.position.y += blow * 0.02;
+      return 0;
+    }
     if (age < 0) {
       // Both hands up next to the head, like somebody who mixes drinks.
       const beat = sin(this.moveAge * 34);

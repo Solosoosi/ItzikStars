@@ -154,6 +154,11 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
       const { dance } = ability;
       if (dance) f.dance = { ...dance, slot, until: tick + ticks(dance.seconds), next: tick + ticks(0.3) };
       if (ability.double) f.doubleUntil = tick + ticks(ability.double.seconds);
+      if (ability.hides) {
+        f.unseenUntil = tick + ticks(ability.hides.seconds);
+        // Using it is no attack: they are gone right away.
+        f.revealedUntil = 0;
+      }
       const { hack } = ability;
       if (hack) world.later(f, hack.typing, () => world.hack(f, hack.seconds, hack.stun));
       for (const mate of world.fighters) {
