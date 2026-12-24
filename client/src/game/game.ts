@@ -704,6 +704,7 @@ export class Game {
         const view = this.fighters[event.by];
         const spec = bulletOf(view.def, event.src, event.bit === 1);
         if (!spec) return;
+        if (event.src === 3 || event.src === 0) view.shot = spec.look.shape;
         this.flights.shoot(event, spec, view.color, () => (view.alive ? view : null));
         if (event.bit) return;
         if (spec.look.shape !== 'flame') effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
@@ -876,11 +877,15 @@ export class Game {
     if (view) view.character.hurt();
     // Nobody can stay angry after that.
     const by = this.fighters[event.by];
-    const shape = by && bulletOf(by.def, 0)?.look.shape;
+    const shape = by && (by.shot ?? bulletOf(by.def, 0)?.look.shape);
     if (view?.present && shape === 'sunshine') view.plate.say('😄');
     else if (view?.present && shape === 'nail') {
       view.plate.say('🔨');
       this.effects.stars(5, view.x, view.y, '#dfe6f2');
+    }
+    else if (view?.present && shape === 'stone') {
+      view.plate.say('💫');
+      this.effects.stars(5, view.x, view.y, '#ffe08a');
     }
     else if (view?.present && shape === 'hand') {
       view.plate.say('✋');

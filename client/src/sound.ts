@@ -164,7 +164,7 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'wave' || shape === 'note') return 'strum';
       if (shape === 'laser') return 'laser';
       if (shape === 'hand') return 'whoosh';
-      if (shape === 'snowball' || shape === 'javelin') return 'throw';
+      if (shape === 'snowball' || shape === 'javelin' || shape === 'stone') return 'throw';
       if (shape === 'football') return 'kick';
       if (shape === 'nail') return 'hammer';
       if (shape === 'flame') return 'blaze';

@@ -1,7 +1,7 @@
 // One player on your screen: the 3D character, the ring under the feet, the name
 // plate and everything that shows what state they are in.
 
-import type { Ability, BrawlerDef, DashAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, DashAbility, ProjectileShape } from '../../../shared/brawlers/types.ts';
 import { DT, TICK_RATE } from '../../../shared/config.ts';
 import { Flag, type PlayerView, type WireFighter } from '../../../shared/protocol.ts';
 import { Track } from '../game/track.ts';
@@ -47,6 +47,8 @@ export class FighterView {
   shield = 0;
   /** False while a bush hides them from you. */
   seen = false;
+  /** What flew out of their hands last. */
+  shot: ProjectileShape | null = null;
 
   // Where the character is drawn right now:
   x = 0;

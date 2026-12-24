@@ -53,7 +53,7 @@ interface FlyingLob {
 
 /** Bullets fly at about the height of a hand. */
 export const HAND = 0.55;
-const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell']);
+const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly', 'snot']);
 /** These drip on the way. */

@@ -78,6 +78,8 @@ export type ProjectileShape =
   | 'dumbbell'
   /** As long as a finger, straight from the hammer. */
   | 'nail'
+  /** A lump of rock with flat sides, thrown with the free hand. */
+  | 'stone'
   /** A giant open hand. `color` is the skin. */
   | 'hand'
   | 'snowball'

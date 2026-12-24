@@ -12,8 +12,8 @@ export const tomi: BrawlerDef = {
   reload: 1.5,
   attack: {
     kind: 'shoot',
-    name: 'Hit the Nail',
-    description: 'Hammers a big nail right into you. It holds you back for a moment.',
+    name: 'Nails and Stones',
+    description: 'First a big nail that slows you down. Next time a stone, and that hurts a bit more.',
     cooldown: 0.55,
     damage: 1290,
     range: 5.2,
@@ -21,6 +21,18 @@ export const tomi: BrawlerDef = {
     size: 0.3,
     effects: { slow: { percent: 35, seconds: 1 } },
     look: { shape: 'nail', color: '#aeb8cc' },
+  },
+  // As far and as wide as the nail, so aiming feels the same every time.
+  secondAttack: {
+    kind: 'shoot',
+    name: 'Stone from the Field',
+    description: 'The other hand throws whatever was lying around in the field.',
+    cooldown: 0.55,
+    damage: 1400,
+    range: 5.2,
+    speed: 13,
+    size: 0.3,
+    look: { shape: 'stone', color: '#9c9a94' },
   },
   super: {
     kind: 'summon',
@@ -88,7 +100,7 @@ export const tomi: BrawlerDef = {
   hebrew: {
     name: 'טומי',
     title: 'הקיבוצניק',
-    attack: { name: 'בול במסמר', description: 'דופק מסמר ענק ישר לתוך מי שעומד מולו, ומי שחטף הולך לאט לרגע.' },
+    attack: { name: 'מסמרים ואבנים', description: 'פעם מסמר ענק, ומי שחטף הולך לאט לרגע. ופעם אבן, שמורידה טיפה יותר.' },
     super: { name: 'לבנה על לבנה', description: 'בונה חומה. אף אחד לא עובר דרכה, ורק הקבוצה שלו יכולה לירות מעליה.' },
   },
 };

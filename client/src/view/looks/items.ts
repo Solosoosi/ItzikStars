@@ -323,6 +323,22 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       for (const z of [-1.1, -0.85, -0.6]) put(tube(0.275, 0.275, 0.09, 14), darker(color, 0.25), { at: [0, 0, z], turn: [90, 0, 0], shine: 0.7, line: 0 });
       put(cone(0.25, 0.9, 14), lighter(color, 0.3), { at: [0, 0, 1.3], turn: [90, 0, 0], shine: 1 });
       break;
+    case 'stone': {
+      // A ball that lost a slice on every side.
+      const cuts = [[0.2, 1, 0.1, 0.7], [1, 0.25, 0.3, 0.82], [-0.7, 0.5, 0.6, 0.78], [-0.5, 0.35, -0.9, 0.8], [0.6, 0.4, -0.8, 0.84], [0.3, -0.3, 1, 0.82], [-1, -0.4, -0.1, 0.84], [0.5, -1, 0.2, 0.74]];
+      const chipped = (p: Vector3) => {
+        for (const [x, y, z, reach] of cuts) {
+          const long = Math.hypot(x, y, z);
+          const over = (p.x * x + p.y * y + p.z * z) / long - reach;
+          if (over > 0) p.set(p.x - (x / long) * over, p.y - (y / long) * over, p.z - (z / long) * over);
+        }
+      };
+      put(bend(ball(1.05, 18), chipped), color, { size: [1.08, 0.9, 1.15], shine: 0.15, shade: 0.35 });
+      // Light specks, and a bit of the grass where it was lying.
+      for (const [x, y, z, size] of [[0.35, 0.58, 0.3, 0.13], [-0.25, 0.6, -0.35, 0.1], [0.78, 0.2, 0.05, 0.12]]) put(ball(size, 8), lighter(color, 0.3), { at: [x, y, z], shine: 0.1, line: 0 });
+      put(ball(0.36, 10), '#6fa84a', { at: [-0.62, 0.3, 0.45], size: [1, 0.7, 1], shine: 0.05, line: 0 });
+      break;
+    }
     case 'carrot':
       put(cone(0.6, 2.3, 12), color, { at: [0, 0, 0.35], turn: [90, 0, 0] });
       put(ball(0.6, 12), color, { at: [0, 0, -0.78], size: [1, 1, 0.5] });

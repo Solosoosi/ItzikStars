@@ -121,7 +121,7 @@ const moveFor = (ability: Ability, grip: Grip): Move => {
   // Without a gun, lasers come out of the muscles.
   if (ability.kind === 'shoot' && ability.from) return ability.from === 'nose' ? 'sneeze' : 'toot';
   if (ability.kind === 'shoot' && ability.look.shape === 'hand') return 'slap';
-  if (ability.kind === 'shoot' && ability.look.shape === 'snowball') return 'pelt';
+  if (ability.kind === 'shoot' && (ability.look.shape === 'snowball' || ability.look.shape === 'stone')) return 'pelt';
   if (ability.kind === 'shoot' && ability.look.shape === 'football') return 'boot';
   if (ability.kind === 'shoot' && ability.look.shape === 'nail') return 'swing';
   if (ability.kind === 'shoot' && ability.look.shape === 'flame') return 'raise';
@@ -308,6 +308,8 @@ export class Character {
   private moveLength = 0.3;
   /** How many things fly in one attack, one after the other. */
   private flings = 1;
+  /** Throws once with the left hand, because the right one holds something. */
+  private lefty = false;
   private nextBlink = 1 + Math.random() * 3;
   /** Seconds until a thrown head is back, and how big the head is right now. */
   private headless = 0;
@@ -443,6 +445,7 @@ export class Character {
     this.moveLength = max(shortest, seconds) + this.shaking;
     // A single punch is a big one. Snowballs come as fast as they fly.
     this.flings = ability.kind === 'shoot' ? (ability.bursts ?? 1) : 1;
+    this.lefty = shape === 'stone';
     this.jab = ability.kind === 'shoot' ? (ability.burstDelay ?? (this.flings > 1 ? 0.13 : 0.26)) : ability.kind === 'punch' && !ability.hits ? 0.24 : 0.12;
     this.bounce.kick(this.big ? 5 : 2.2);
   }
@@ -957,8 +960,8 @@ export class Character {
       }
       case 'pelt': {
         // One hand after the other, as fast as it goes.
-        const beat = age / this.jab;
-        const first = Math.floor(beat) % 2 === 0;
+        const beat = this.lefty ? Math.min(age / this.jab, 0.99) : age / this.jab;
+        const first = !this.lefty && Math.floor(beat) % 2 === 0;
         const t = beat % 1;
         const fling = ease(t, 0.45);
         const [throws, waits] = first ? [right, left] : [left, right];
