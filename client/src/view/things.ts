@@ -194,55 +194,57 @@ export function boxModel(): BufferGeometry {
   return box.add(0, cutOut(BOLT, 0.04, 0.015), '#ffd84a', { at: [0, 0.91, 0], turn: [-90, 0, 0], size: 0.85 }).build();
 }
 
-/** A carriage with a wooden horse in front. The driver looks out of the roof. The wheels are extra, because they turn. */
-export function carriageModel(): BufferGeometry {
+/** A cargo ship full of containers, with the bow at +z. The captain stands in the middle and looks over them. */
+export function shipModel(): BufferGeometry {
   const model = new Sculpture();
-  const [paint, gold, wood] = ['#2fa89a', '#ffc93c', '#9a5b2c'];
-  model.add(0, block(0.94, 0.56, 1, 0.13), paint, { at: [0, 0.68, -0.12], shine: 0.5 });
-  model.add(0, block(0.74, 0.2, 0.8, 0.09), darker(paint, 0.25), { at: [0, 0.36, -0.12] });
-  model.add(0, block(1, 0.07, 1.06, 0.03), gold, { at: [0, 0.96, -0.12], shine: 0.8 });
-  model.add(0, block(0.98, 0.05, 1.04, 0.02), gold, { at: [0, 0.44, -0.12], shine: 0.8 });
-  model.add(0, block(0.8, 0.02, 0.86, 0.008), '#a3203c', { at: [0, 0.995, -0.12] });
-  for (const side of [-1, 1]) {
-    // A door with a window and a golden knob.
-    model.add(0, block(0.03, 0.32, 0.42, 0.012), gold, { at: [side * 0.468, 0.75, -0.14], shine: 0.8 });
-    model.add(0, block(0.03, 0.25, 0.35, 0.012), '#2b2148', { at: [side * 0.476, 0.75, -0.14], shine: 0.9 });
-    model.add(0, block(0.03, 0.22, 0.09, 0.012), '#e5484d', { at: [side * 0.484, 0.755, 0], turn: [8, 0, 0] });
-    model.add(0, block(0.03, 0.22, 0.09, 0.012), '#e5484d', { at: [side * 0.484, 0.755, -0.28], turn: [-8, 0, 0] });
-    model.add(0, ball(0.03, 8), gold, { at: [side * 0.49, 0.53, 0.02], shine: 0.9 });
-    // A lantern on every corner in front.
-    model.add(0, tube(0.045, 0.06, 0.13, 8), '#fff3c4', { at: [side * 0.46, 0.8, 0.42], shine: 0.9 });
-    model.add(0, cone(0.075, 0.08, 8), gold, { at: [side * 0.46, 0.9, 0.42], shine: 0.8 });
+  const [side, red, white, dark] = ['#2b7f93', '#b8353c', '#f4f2ec', '#20303f'];
+  /** One layer of the hull. The bow gets narrow and rises, and everything is slimmer at the bottom. */
+  const layer = (y: number, tall: number, wide: number, color: string, under: number, shine = 0.4) => {
+    model.add(0, bend(block(wide, tall, 1.25, 0.05), (p) => p.setX(p.x * (p.y < 0 ? under : 1))), color, { at: [0, y, -0.36], shine });
+    model.add(0, bend(block(wide, tall, 0.82, 0.05), (p) => {
+      const ahead = (p.z + 0.41) / 0.82;
+      p.set(p.x * (p.y < 0 ? under : 1) * (1 - ahead ** 1.5 * 0.88), p.y + ahead ** 2 * 0.15, p.z + (p.y > 0 ? ahead * 0.12 : 0));
+    }), color, { at: [0, y, 0.6], shine });
+  };
+  layer(0.11, 0.2, 0.84, red, 0.72);
+  layer(0.34, 0.3, 0.98, side, 0.9);
+  layer(0.5, 0.05, 1.03, white, 1);
+  // The deck, a bit lower than the edge.
+  model.add(0, block(0.86, 0.03, 1.5, 0.01), '#7c5a3c', { at: [0, 0.52, -0.2], line: 0 });
+  // Containers: ribs on the sides, doors at the front.
+  const container = (x: number, y: number, z: number, color: string) => {
+    model.add(0, block(0.4, 0.2, 0.4, 0.015), color, { at: [x, y, z], shine: 0.25 });
+    for (const n of [-1.5, -0.5, 0.5, 1.5]) model.add(0, block(0.415, 0.16, 0.035, 0.008), darker(color, 0.16), { at: [x, y, z + n * 0.09], line: 0 });
+    for (const n of [-1, 1]) model.add(0, block(0.022, 0.15, 0.415, 0.006), lighter(color, 0.25), { at: [x + n * 0.06, y, z], line: 0 });
+  };
+  const colors = ['#e5484d', '#2f7bff', '#ffc93c', '#3fae5a', '#ff8a3d', '#8a5cff', '#2f7bff', '#3fae5a'];
+  for (const [i, [x, y, z]] of [[-0.21, 0.64, 0.42], [0.21, 0.64, 0.42], [-0.21, 0.85, 0.42], [0.31, 0.64, -0.32], [-0.31, 0.64, -0.32], [-0.31, 0.85, -0.32], [0.21, 0.64, 0.82], [-0.21, 0.64, 0.82]].entries()) {
+    // The two in the bow are smaller, or they would stick out.
+    if (i < 6) container(x, y, z, colors[i]);
+    else model.add(0, block(0.24, 0.17, 0.3, 0.015), colors[i], { at: [x * 0.62, y + 0.05, z - 0.04], shine: 0.25 });
   }
-  // The window at the back.
-  model.add(0, block(0.42, 0.28, 0.03, 0.012), gold, { at: [0, 0.75, -0.625], shine: 0.8 });
-  model.add(0, block(0.35, 0.21, 0.03, 0.012), '#2b2148', { at: [0, 0.75, -0.633], shine: 0.9 });
-  // The horse: neck, head, ears, mane and a golden bridle.
-  model.add(0, block(0.12, 0.09, 0.5, 0.03), darker(wood, 0.2), { at: [0, 0.4, 0.5] });
-  model.add(0, pill(0.15, 0.36), wood, { at: [0, 0.68, 0.6], turn: [24, 0, 0], size: [0.85, 1, 1.15] });
-  model.add(0, pill(0.125, 0.22), lighter(wood, 0.08), { at: [0, 0.93, 0.82], turn: [68, 0, 0], size: [0.95, 1, 1] });
-  model.add(0, ball(0.115, 12), '#f0d3a8', { at: [0, 0.86, 0.98], size: [1, 0.9, 0.9] });
-  for (const side of [-1, 1]) {
-    model.add(0, cone(0.05, 0.15, 8), wood, { at: [side * 0.075, 1.13, 0.68], turn: [-8, 0, side * -10] });
-    model.add(0, ball(0.035, 8), '#1b1430', { at: [side * 0.115, 0.98, 0.79], shine: 1 });
-    model.add(0, ball(0.017, 6), '#1b1430', { at: [side * 0.05, 0.89, 1.075] });
-    model.add(0, block(0.02, 0.03, 0.34, 0.008), gold, { at: [side * 0.128, 0.87, 0.74], turn: [20, 0, 0], shine: 0.8 });
+  // The bridge at the back, with windows all around and a chimney.
+  model.add(0, block(0.72, 0.42, 0.34, 0.04), white, { at: [0, 0.74, -0.74] });
+  model.add(0, block(0.86, 0.24, 0.38, 0.04), white, { at: [0, 1.04, -0.74] });
+  model.add(0, block(0.8, 0.12, 0.4, 0.02), '#2b2148', { at: [0, 1.05, -0.735], shine: 1, line: 0 });
+  model.add(0, block(0.9, 0.05, 0.42, 0.02), side, { at: [0, 1.18, -0.74] });
+  for (const x of [-0.22, 0, 0.22]) model.add(0, tube(0.05, 0.05, 0.02, 12), '#2b2148', { at: [x, 0.78, -0.565], turn: [90, 0, 0], shine: 1 });
+  model.add(0, tube(0.1, 0.12, 0.34, 14), red, { at: [0.2, 1.34, -0.8] });
+  model.add(0, tube(0.106, 0.11, 0.08, 14), white, { at: [0.2, 1.4, -0.8], line: 0 });
+  model.add(0, tube(0.08, 0.08, 0.03, 14), dark, { at: [0.2, 1.52, -0.8], line: 0 });
+  // A mast with a flag on the other side.
+  model.add(0, tube(0.014, 0.018, 0.42, 6), dark, { at: [-0.26, 1.4, -0.8] });
+  model.add(0, block(0.02, 0.13, 0.2, 0.006), '#3bb3a4', { at: [-0.26, 1.53, -0.91] });
+  // An anchor on each side of the bow, and round windows along the hull.
+  for (const s of [-1, 1]) {
+    const at = (x: number, y: number, z: number): [number, number, number] => [s * x, y, z];
+    const steel = { shine: 0.8, line: 0.5 };
+    model.add(0, tube(0.02, 0.02, 0.24, 8), '#ffc93c', { at: at(0.43, 0.4, 0.66), ...steel });
+    model.add(0, tube(0.016, 0.016, 0.15, 8), '#ffc93c', { at: at(0.435, 0.47, 0.66), turn: [90, 0, 0], ...steel });
+    model.add(0, ring(0.032, 0.013, 360, 12), '#ffc93c', { at: at(0.43, 0.55, 0.66), turn: [0, 90, 0], ...steel });
+    model.add(0, ring(0.1, 0.02, 180, 14), '#ffc93c', { at: at(0.42, 0.38, 0.66), turn: [180, 90, 0], ...steel });
+    for (const z of [-0.8, -0.55, -0.3, -0.05, 0.2]) model.add(0, tube(0.042, 0.042, 0.03, 12), '#ffe28a', { at: at(0.49, 0.38, z), turn: [0, 0, 90], shine: 0.9 });
   }
-  model.add(0, tube(0.128, 0.128, 0.035, 16), gold, { at: [0, 0.895, 0.9], turn: [68, 0, 0], shine: 0.8 });
-  for (const [y, z, size] of [[1.12, 0.74, 0.07], [1.08, 0.6, 0.095], [0.95, 0.5, 0.1], [0.8, 0.44, 0.1], [0.66, 0.4, 0.09]]) model.add(0, ball(size, 10), '#f4e9d2', { at: [0, y, z], size: [0.7, 1, 1] });
-  return model.build();
-}
-
-/** Where the wheels of the carriage are: to the side, forward, and how big. */
-export const WHEELS = [[-0.46, -0.48, 0.32], [0.46, -0.48, 0.32], [-0.44, 0.32, 0.24], [0.44, 0.32, 0.24]] as const;
-
-/** One wheel, 1 high in the middle. It turns around the side axis. */
-export function wheelModel(): BufferGeometry {
-  const model = new Sculpture();
-  model.add(0, tube(1, 1, 0.26, 24), '#5b3418', { turn: [0, 0, 90] });
-  model.add(0, tube(0.8, 0.8, 0.28, 24), '#2b1a30', { turn: [0, 0, 90] });
-  for (const turn of [0, 45, 90, 135]) model.add(0, block(0.31, 1.62, 0.17, 0.04), '#ffc93c', { turn: [turn, 0, 0] });
-  model.add(0, tube(0.26, 0.26, 0.42, 14), '#e5484d', { turn: [0, 0, 90], shine: 0.7 });
   return model.build();
 }
 

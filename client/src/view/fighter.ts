@@ -82,7 +82,7 @@ export class FighterView {
   /** Seconds left of flying like a screw. */
   private drilling = 0;
   private drove = false;
-  /** Tiles that the wheels of the carriage turned. */
+  /** Tiles that the ball at their feet rolled. */
   rolled = 0;
   /** Seconds left of flickering, right after a hack. */
   private glitch = 0;
@@ -151,9 +151,9 @@ export class FighterView {
     this.seen = true;
   }
 
-  /** Is a carriage right now, thanks to the super. */
-  get driving(): boolean {
-    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'carriage';
+  /** Is a cargo ship right now, thanks to the super. */
+  get sailing(): boolean {
+    return this.has(Flag.Riding) && this.def.super.kind === 'buff' && this.def.super.ride?.as === 'cargo ship';
   }
 
   /** On a snowboard right now, thanks to the super. */
@@ -248,7 +248,7 @@ export class FighterView {
     this.seated -= dt;
     // Getting up early to walk is fine.
     if (!this.hop && speed > 1) this.seated = 0;
-    const changed = this.driving || this.boarding;
+    const changed = this.sailing || this.boarding;
     if (changed !== this.drove) {
       this.drove = changed;
       this.effects.poof(this.x, this.y);
@@ -263,7 +263,7 @@ export class FighterView {
       riding: this.has(Flag.Riding) && !changed && !this.dribbling,
       dancing: this.has(Flag.Dancing),
       boarding: this.boarding,
-      driving: this.driving,
+      driving: this.sailing,
       flip: this.hop?.flip ? Math.min(1, this.hop.age / this.hop.seconds) : 0,
       hugging: this.has(Flag.Hugging),
       // A dance is for the audience, and so is the shaking before a big throw.

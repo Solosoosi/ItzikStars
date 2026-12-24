@@ -7,7 +7,7 @@ export const rotem: BrawlerDef = {
   title: 'King of the redheads',
   role: 'Fighter',
   color: '#ff6a2b',
-  hp: 5500,
+  hp: 5900,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -15,7 +15,7 @@ export const rotem: BrawlerDef = {
     name: 'Carrot Storm',
     description: 'Four burning carrots. Those that miss stay in the ground and burn whoever steps on them.',
     cooldown: 0.65,
-    damage: 410,
+    damage: 420,
     bursts: 4,
     burstDelay: 0.11,
     range: 6.2,
@@ -39,7 +39,7 @@ export const rotem: BrawlerDef = {
       name: 'Extra Hot',
       description: 'The carrots burn longer and much hotter.',
       hebrew: { name: 'חריף אש', description: 'הגזרים בוערים יותר זמן והרבה יותר חזק.' },
-      change: { attack: { effects: { burn: { damage: 560, seconds: 3 } }, sticks: { burns: { damage: 420, seconds: 3 } } } },
+      change: { attack: { effects: { burn: { damage: 480, seconds: 3 } }, sticks: { burns: { damage: 400, seconds: 3 } } } },
     },
     {
       name: 'Firewall',

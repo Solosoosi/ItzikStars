@@ -61,6 +61,8 @@ const WOBBLING = new Set(['friend', 'jelly', 'snot']);
 const SLIMY = new Set(['snot']);
 /** These roll on the floor. */
 const ROLLING = new Set(['barrel']);
+/** These fly in a high bow, turn over once, and roll the rest of the way on their own wheels. */
+const TOSSED = new Set(['cart']);
 /** These always show their face. */
 const FACING = new Set(['sunshine']);
 
@@ -68,7 +70,10 @@ const FACING = new Set(['sunshine']);
 export function bulletOf(def: BrawlerDef, src: Source, bit = false): Bullet | null {
   const ability = abilityOf(def, src);
   const whole = src === 2 ? (ability.kind === 'summon' ? (ability.weapon ?? null) : null) : ability.kind === 'shoot' ? ability : null;
-  return bit ? (whole?.splits ?? null) : whole;
+  if (bit) return whole?.splits ?? null;
+  const color = def.look.item?.color;
+  // The cart that flies is the one from their hands, also in another outfit.
+  return whole?.look.shape === 'cart' && color && color !== whole.look.color ? { ...whole, look: { ...whole.look, color } } : whole;
 }
 
 export function throwOf(def: BrawlerDef, src: Source): Thrown | null {
@@ -339,7 +344,7 @@ export class Flights {
     const key = `${look.shape} ${look.friend ?? look.color}`;
     let batch = this.batches.get(key);
     if (!batch) {
-      batch = new Batch(flyingThing(look, FAR), { capacity: 64, outline: look.friend ? 0.1 : 0.16 });
+      batch = new Batch(flyingThing(look, FAR), { capacity: 64, outline: look.friend ? 0.1 : look.shape === 'cart' ? 0.05 : 0.16 });
       this.batches.set(key, batch);
       this.layer.add(batch.root);
       batch.begin();
@@ -356,11 +361,13 @@ export class Flights {
     const scale = size * Math.min(1, 0.45 + b.age * 9);
     const facing = FACING.has(shape);
     const rolls = ROLLING.has(shape);
-    if (rolls && Math.random() < 0.45) this.particles.emit({ shape: Shape.Puff, x: b.x - b.dx * size, y: b.y - b.dy * size, z: 0.1, size: 0.16, grow: 0.02, color: '#efe4cf', alpha: 0.8, life: 0.4, dz: 0.8 });
+    // From 0 in the hands to 1 on the floor.
+    const down = TOSSED.has(shape) ? Math.min(1, (b.age * spec.speed) / (b.reach * 0.62)) : 0;
+    if ((rolls || down === 1) && Math.random() < 0.45) this.particles.emit({ shape: Shape.Puff, x: b.x - b.dx * size, y: b.y - b.dy * size, z: 0.1, size: 0.16, grow: 0.02, color: '#efe4cf', alpha: 0.8, life: 0.4, dz: 0.8 });
     // The camera looks down at it, so it looks up a little.
-    const roll = facing ? -0.75 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
+    const roll = facing ? -0.75 : down ? down * Math.PI * 2 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
     const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    const z = spec.skips ? size + skipping(b) : rolls ? size : HAND + (friend ? size * 0.5 : 0);
+    const z = down ? size + (1 - down) * 0.7 + Math.sin(down * Math.PI) * 0.75 : spec.skips ? size + skipping(b) : rolls ? size : HAND + (friend ? size * 0.5 : 0);
     this.batchFor(look).put({ x: b.x, y: b.y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
     // A straight line behind something that flies in a curve looks wrong when it is long.
     const length = Math.min(b.age * spec.speed, b.bend ? 0.7 : 0.5 + spec.speed * 0.085);

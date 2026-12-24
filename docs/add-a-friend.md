@@ -63,12 +63,12 @@ Every attack and every super has a `kind`. You can use any kind for both.
 
 | `kind` | What it does | Made for | Look at |
 | --- | --- | --- | --- |
-| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (a barrel that breaks in two), `ili.ts` (one giant hand), `nitzan.ts` (hold the button, and it keeps coming), `yam.ts` (a snowball that bursts), `nine.ts` (a dumbbell that comes back), `asif.ts` (six quick throws), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends, and they leap on!), `dolev.ts` (flames in all directions) |
+| `shoot` | Shoots one bullet or many | Bad jokes, footballs, sound waves | `yotkay.ts` (fan of smoke), `rotem.ts` (burst), `shaglil.ts` (sniper), `iftach.ts` (a shopping cart that breaks open), `ili.ts` (one giant hand), `nitzan.ts` (hold the button, and it keeps coming), `yam.ts` (a snowball that bursts), `nine.ts` (a dumbbell that comes back), `asif.ts` (six quick throws), `heiblum.ts` (misses a lot), `regevinho.ts` (shoots other friends, and they leap on!), `dolev.ts` (flames in all directions) |
 | `throw` | Throws something over walls. It can leave a puddle | Pizza, homework, stinky socks | `avinoam.ts` (shakes it first), `yuval.ts`, `alon.ts` (three at once, and a balloon that has to be blown up first) |
 | `punch` | Hits everybody close by | Boxers, drummers, somebody with a big bag | `omrezi.ts`, `avner.ts` (hits all over the place), `nitzan.ts` (screams everybody away) |
 | `dash` | Runs or jumps into enemies | The one who is always late | `tima.ts` (catches and hugs), `omrezi.ts` (jumps and sits down), `odex.ts` (backflip, and a corkscrew), `ili.ts` (four jumps in a row) |
-| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a carriage), `yam.ts` (snowboard, twice as many snowballs), `shabota.ts` (runs with a ball), `asif.ts` (dances, and hits everybody close by), `halias.ts` (nobody sees him) |
-| `summon` | Puts down a robot or a pet that fights along, or a place to heal | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a whole house of helpers), `yuval.ts` (a cool box that heals the team), `tomi.ts` (a wall) |
+| `buff` | Heals, protects or speeds up, alone or the whole team | The friend who brings snacks | `amon.ts` (stronger and faster), `nine.ts` (only faster), `avner.ts` (gets furious), `rotem.ts` (turns off the others' supers), `yotkay.ts` (rides a scooter), `iftach.ts` (turns into a cargo ship), `yam.ts` (snowboard, twice as many snowballs), `shabota.ts` (runs with a ball), `asif.ts` (dances, and hits everybody close by), `halias.ts` (nobody sees him) |
+| `summon` | Puts down a robot or a pet that fights along, or a place to heal | The dog, a drone, a little brother | `nir.ts` (two at once, out of the ground), `goni.ts` (a house, and helpers keep coming out of it), `yuval.ts` (a cool box that heals the team), `tomi.ts` (a wall) |
 
 Add `effects` to make it special:
 
@@ -106,6 +106,8 @@ A `throw` with `shake: 1` is shaken for a second before it flies, and with `infl
 A `buff` with `hides: { seconds: 6 }` makes somebody invisible. Attacking, getting hurt or standing very close to an enemy shows them for a moment.
 
 A `summon` with `wall: true, count: 5` builds a wall right across the way you aim, and `hp` is what every block of it can take. Nobody walks through it, and only your own team can shoot over it.
+
+A `summon` with `house: { hp: 3000, most: 7, every: 1.5, sign: 'Home' }` puts down a house, and every 1.5 seconds a helper comes out, until somebody breaks the house. `most` is how many there are at the same time. With `count: 3` it stops after three.
 
 A private joke between two friends: `grudge: { against: 'heiblum', percent: 200 }`, next to `super`, hurts only that one brawler three times as much.
 
@@ -157,7 +159,7 @@ Write only what is different. A part that you write (`shirt`, `hat`, `item`...) 
 | `reload` in seconds | 2.2 | 1.6 | 1 |
 | `charge` of the super | 8500 | 7000 | 6000 |
 
-A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends. The second best is `npm run balance`: bots play hundreds of matches, and it shows how often everybody wins, with each star power. Between 45 and 55% is fair.
+A brawler is fair when it is not strong in everything. Lots of health? Make it slow, or let it only hit from close up. The check stops only brawlers that are far too strong. The best test is to play against your friends. The second best is `npm run balance`. No bots: it works out how much of every attack lands on somebody who runs to the side, lets everybody fight everybody on paper, and shows how many fights they win, also with each star power. Between 45 and 55 is fair. `npm run balance -- iftach` shows one brawler against each of the others.
 
 ## A face that looks like your friend
 

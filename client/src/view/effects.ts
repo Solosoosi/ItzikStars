@@ -439,6 +439,21 @@ export class Effects {
     }
   }
 
+  /** The water around a ship: waves at the bow, foam behind it, and smoke from the chimney. */
+  sail(x: number, y: number, turn: number, moving: boolean, dt: number): void {
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    /** A spot seen from the ship: so far ahead, so far to the side. */
+    const at = (ahead: number, side: number) => ({ x: x + c * ahead - s * side, y: y + s * ahead + c * side });
+    this.particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.027, size: 1.5, color: '#3fb4e8', alpha: 0.6 });
+    this.particles.draw({ shape: Shape.Ring, flat: true, param: 0.05, x, y, z: 0.028, size: 1.5, color: '#d8f3ff', alpha: 0.9 });
+    for (let n = dt * (moving ? 30 : 9); n > Math.random(); n--) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      this.particles.emit({ shape: Shape.Puff, ...at(between(0.1, 1.15), side * between(0.45, 0.75)), z: 0.08, size: between(0.08, 0.15), grow: 0.1, color: any(['#ffffff', '#d8f3ff', '#8fd8f7']), life: between(0.3, 0.55), dx: -s * side * 1.1 - c * 0.5, dy: c * side * 1.1 - s * 0.5, dz: between(0.7, 1.6), gravity: 5 });
+    }
+    if (moving) for (let n = dt * 22; n > Math.random(); n--) this.particles.emit({ shape: Shape.Puff, flat: true, ...at(between(-1.5, -0.9), between(-0.5, 0.5)), z: 0.026, size: between(0.16, 0.3), grow: 0.25, color: any(['#7fd0f5', '#bfeaff', '#ffffff']), alpha: 0.75, life: between(0.6, 1.1) });
+    for (let n = dt * 11; n > Math.random(); n--) this.particles.emit({ shape: Shape.Fume, param: Math.random(), ...at(-1.1, 0.27), z: 2.1, size: 0.12, grow: 0.32, color: '#6d7480', alpha: 0.6, life: between(0.6, 0.9), dx: -c * 0.6, dy: -s * 0.6, dz: 0.8 });
+  }
+
   /** Thick smoke all around somebody, and a long trail of it behind them. `turn` is where they go. */
   fumes(x: number, y: number, turn: number, moving: boolean, color: string, dt: number): void {
     for (let n = dt * (moving ? 34 : 16); n > Math.random(); n--) {

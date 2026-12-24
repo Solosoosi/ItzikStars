@@ -75,6 +75,8 @@ export type ProjectileShape =
   | 'snot'
   /** Rolls on the floor. */
   | 'barrel'
+  /** A shopping cart full of food. It flies in a high bow, lands on its wheels and rolls on. */
+  | 'cart'
   | 'dumbbell'
   /** As long as a finger, straight from the hammer. */
   | 'nail'
@@ -305,11 +307,11 @@ export interface BuffAbility extends AbilityText {
   /** What they drink while doing it. */
   drinks?: ProjectileLook;
   /**
-   * Rides a scooter or a snowboard, turns into a carriage, or runs with a football at the feet, as long
+   * Rides a scooter or a snowboard, turns into a cargo ship, or runs with a football at the feet, as long
    * as `speed` lasts. With `damage` it runs over everybody in the way. `smoke` is the color of the
    * smoke that comes along.
    */
-  ride?: { damage?: number; effects?: HitEffects; smoke?: Color; as?: 'carriage' | 'snowboard' | 'dribble' };
+  ride?: { damage?: number; effects?: HitEffects; smoke?: Color; as?: 'cargo ship' | 'snowboard' | 'dribble' };
   /** Dances, and hits everybody inside `radius` (in tiles) every so many seconds. Walking while dancing is fine. */
   dance?: { seconds: number; every: number; damage: number; radius: number; effects?: HitEffects };
   /** Shoots twice as many bullets as usual. */
@@ -340,8 +342,11 @@ export interface SummonAbility extends AbilityText {
   digs?: boolean;
   /** Looks like a person instead of a machine. */
   body?: Look;
-  /** A house stands there first, and `count` helpers come out of it, one every `every` seconds. */
-  house?: { hp: number; count: number; every: number; sign: string };
+  /**
+   * A house stands there first, and helpers come out of it, one every `every` seconds. After `count` of
+   * them it is empty. Without `count` they never stop coming, but only `most` of them fight at the same time.
+   */
+  house?: { hp: number; count?: number; most?: number; every: number; sign: string };
   /** What it shoots, and how often (`every` is seconds between shots). */
   weapon?: Bullet & { every: number };
   /** Everybody of your team this close (in tiles) gets so much health every second, you too. */

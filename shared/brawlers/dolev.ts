@@ -21,7 +21,7 @@ export const dolev: BrawlerDef = {
   title: 'The javelin thrower',
   role: 'Fighter',
   color: '#8a4fd0',
-  hp: 4800,
+  hp: 5300,
   speed: 'normal',
   reload: 1.55,
   attack: {
@@ -31,7 +31,7 @@ export const dolev: BrawlerDef = {
     shout: "It's not you, it's me!",
     shoutsOften: 20,
     cooldown: 0.5,
-    damage: 1190,
+    damage: 1330,
     range: 6.4,
     speed: 12.5,
     size: 0.3,

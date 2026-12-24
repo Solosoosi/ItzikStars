@@ -82,8 +82,19 @@ const RECIPES = {
     beeps: [{ from: 90, to: 260, wave: 'sawtooth', seconds: 0.35, volume: 0.32 }, { from: 260, to: 120, wave: 'sawtooth', seconds: 0.4, volume: 0.3, delay: 0.33 }, { from: 62, to: 40, wave: 'square', seconds: 0.12, volume: 0.3, delay: 0.12 }, { from: 62, to: 40, wave: 'square', seconds: 0.12, volume: 0.3, delay: 0.38 }],
     hisses: [{ from: 2600, to: 5200, seconds: 0.7, volume: 0.22 }],
   },
-  /** Two hooves. */
-  clop: { beeps: [{ from: 900, to: 420, wave: 'triangle', seconds: 0.045, volume: 0.5 }, { from: 740, to: 340, wave: 'triangle', seconds: 0.045, volume: 0.45, delay: 0.09 }], hisses: [{ from: 1800, to: 700, seconds: 0.03, volume: 0.25 }], vary: 0.12 },
+  /** A big ship leaves the harbor. */
+  horn: {
+    beeps: [92, 116, 138.5].map((from, i) => ({ from, to: from * 0.98, wave: 'sawtooth' as const, seconds: 1.05, volume: 0.3 - i * 0.05, delay: i * 0.02 })),
+    hisses: [{ from: 420, to: 260, seconds: 0.95, volume: 0.3 }],
+  },
+  /** Water at the bow. */
+  waves: { hisses: [{ from: 700, to: 2600, filter: 'bandpass', sharp: 0.8, seconds: 0.2, volume: 0.34 }, { from: 2400, to: 500, filter: 'bandpass', sharp: 0.8, seconds: 0.3, volume: 0.28, delay: 0.16 }], vary: 0.2 },
+  /** A shopping cart in the air: metal that rattles. */
+  cart: {
+    hisses: [{ from: 420, to: 1900, filter: 'bandpass', sharp: 1.2, seconds: 0.22, volume: 0.5 }],
+    beeps: Array.from({ length: 6 }, (_, i) => ({ from: 1700 + ((i * 5) % 4) * 340, to: 1300, wave: 'triangle' as const, seconds: 0.04, volume: 0.15, delay: 0.03 + i * 0.055 })),
+    vary: 0.1,
+  },
   /** Fast keys, for a second. */
   typing: { beeps: Array.from({ length: 13 }, (_, i) => ({ from: 1500 + ((i * 7) % 5) * 260, to: 900, wave: 'square' as const, seconds: 0.025, volume: 0.09, delay: i * 0.072 })), hisses: Array.from({ length: 13 }, (_, i) => ({ from: 4200, to: 2600, seconds: 0.02, volume: 0.22, delay: i * 0.072 })) },
   hack: {
@@ -178,6 +189,7 @@ export function soundOf(ability: Ability): SoundName {
       if (shape === 'snowball' || shape === 'javelin' || shape === 'stone') return 'throw';
       if (shape === 'football') return 'kick';
       if (shape === 'nail') return 'hammer';
+      if (shape === 'cart') return 'cart';
       if (shape === 'flame') return 'blaze';
       if ((ability.bullets ?? 1) >= 4) return 'shotgun';
       return ability.range >= 9 ? 'sniper' : 'shoot';

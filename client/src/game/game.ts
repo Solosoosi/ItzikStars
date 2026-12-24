@@ -50,7 +50,7 @@ import type { Portraits } from '../view/portraits.ts';
 import { darker, FAR, withDetail } from '../view/sculpt.ts';
 import { type Screen, Stage } from '../view/stage.ts';
 import { PORTAL_COLORS, TEAM_COLORS, THEMES } from '../view/themes.ts';
-import { boxModel, BRICK, carriageModel, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wallModel, wheelModel, WHEELS } from '../view/things.ts';
+import { boxModel, BRICK, chillModel, engineModel, helperModel, houseModel, houseSign, padModel, portalModel, powerModel, safeModel, scooterModel, shipModel, SIGN, signalModel, snowboardModel, starModel, TRAIN_PARTS, wagonModel, wallModel } from '../view/things.ts';
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
@@ -530,6 +530,10 @@ export class Game {
       this.effects.vanish(view.x, view.y, ability.color);
       this.noise('toot', view.x, view.y, 0.7);
       this.noise('vanish', view.x, view.y);
+    }
+    if (ability.kind === 'buff' && ability.ride?.as === 'cargo ship' && view.present) {
+      this.noise('horn', view.x, view.y);
+      if (view === this.me) this.stage.bump(0.4);
     }
     if (ability.kind === 'buff' && ability.rage && view.present) {
       this.effects.rage(view.x, view.y);
@@ -1410,17 +1414,13 @@ export class Game {
 
     for (const view of this.fighters) {
       if (!view.present || !view.has(Flag.Riding)) continue;
-      if (view.driving) {
-        const [ahead, side] = [Math.cos(view.heading), Math.sin(view.heading)];
+      if (view.sailing) {
         const speed = Math.hypot(view.dx, view.dy);
-        // It shakes and nods like on a bumpy road.
-        const bump = speed > 1 ? Math.sin(now * 21) : 0;
-        this.batch('carriage', carriageModel, 0.03).put({ x: view.x, y: view.y, z: 0.03 + Math.abs(bump) * 0.035, size: 1, heading: view.heading, roll: bump * 0.035 });
+        // Up and down on waves that only this ship has.
+        this.batch('ship', shipModel, 0.03).put({ x: view.x, y: view.y, z: 0.04 + Math.sin(now * 3.4) * 0.04, size: 1.36, heading: view.heading, roll: Math.sin(now * 3.4 + 1) * 0.045, tilt: Math.sin(now * 2.6) * 0.05 });
+        this.effects.sail(view.x, view.y, view.heading, speed > 1, dt);
         view.rolled += speed * dt;
-        for (const [x, z, size] of WHEELS) {
-          this.batch('wheel', wheelModel, 0.07).put({ x: view.x + ahead * z - side * x, y: view.y + side * z + ahead * x, z: size, size, heading: view.heading, roll: view.rolled / size });
-        }
-        if (speed > 1 && Math.floor(view.rolled / 1.1) !== Math.floor((view.rolled - speed * dt) / 1.1)) this.noise('clop', view.x, view.y, 0.8);
+        if (speed > 1 && Math.floor(view.rolled / 2.2) !== Math.floor((view.rolled - speed * dt) / 2.2)) this.noise('waves', view.x, view.y, 0.7);
         continue;
       }
       if (view.boarding) {

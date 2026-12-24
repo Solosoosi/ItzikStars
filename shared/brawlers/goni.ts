@@ -28,14 +28,13 @@ export const goni: BrawlerDef = {
   super: {
     kind: 'summon',
     name: 'The Center',
-    description: 'Puts up a house. Three kids from the Center come out and fight for him.',
+    description: 'Puts up a house. Kids from the Center keep coming out until somebody breaks it.',
     charge: 6700,
     range: 2.4,
-    hp: 1300,
-    seconds: 15,
+    hp: 900,
     walks: 2.7,
-    weapon: { damage: 230, every: 0.8, range: 4.2, speed: 10.5, size: 0.2, look: { shape: 'heart', color: '#2a2433' } },
-    house: { hp: 2600, count: 3, every: 0.9, sign: 'הסנטר' },
+    weapon: { damage: 150, every: 0.9, range: 4.2, speed: 10.5, size: 0.2, look: { shape: 'heart', color: '#2a2433' } },
+    house: { hp: 3000, most: 7, every: 1.5, sign: 'הסנטר' },
     body: {
       skin: '#f6f4f7',
       height: 0.94,
@@ -63,7 +62,7 @@ export const goni: BrawlerDef = {
       name: 'Shawarma First',
       description: 'The kids ate before they came, so they have a lot more health.',
       hebrew: { name: 'קודם שווארמה', description: 'הילדים אכלו לפני שבאו, אז יש להם הרבה יותר חיים.' },
-      change: { super: { hp: 2200 } },
+      change: { super: { hp: 1500 } },
     },
   ],
   look: {
@@ -112,6 +111,6 @@ export const goni: BrawlerDef = {
     name: 'גוני',
     title: 'הילד סנטר',
     attack: { name: 'בגדים יד שנייה', description: "חולצה, ג'ינס וגרב עפים רחוק זה מזה ונפגשים בנקודה אחת. כדאי לכוון גם את המרחק!" },
-    super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. שלושה ילדי סנטר יוצאים ונלחמים בשבילו.' },
+    super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. ילדי סנטר יוצאים ממנו בלי הפסקה, עד שמישהו שובר אותו.' },
   },
 };

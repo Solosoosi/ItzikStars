@@ -7,9 +7,9 @@ export const asif: BrawlerDef = {
   title: 'Top quality',
   role: 'Fighter',
   color: '#e0a526',
-  hp: 5900,
+  hp: 6400,
   speed: 'normal',
-  reload: 0.75,
+  reload: 0.7,
   ammo: 6,
   attack: {
     kind: 'shoot',

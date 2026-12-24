@@ -7,7 +7,7 @@ export const odex: BrawlerDef = {
   title: 'The parkour kid',
   role: 'Assassin',
   color: '#3f7fd6',
-  hp: 5600,
+  hp: 6300,
   speed: 'very fast',
   reload: 1.75,
   attack: {
@@ -15,7 +15,7 @@ export const odex: BrawlerDef = {
     name: 'Backflip',
     description: 'A backflip over whatever is there, and down on top of somebody. Good for escaping, too.',
     cooldown: 0.75,
-    damage: 1430,
+    damage: 1620,
     range: 3,
     speed: 6,
     jump: true,

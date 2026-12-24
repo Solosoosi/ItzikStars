@@ -379,8 +379,9 @@ describe('supers', () => {
       run(world, 2);
       return foe.maxHp - foe.hp;
     };
-    expect(lost('somebody', attack(0))).toBe(4 * 380);
-    expect(lost('heiblum', attack(0))).toBe(3 * 4 * 380);
+    const usual = 'damage' in omrezi.attack ? 4 * omrezi.attack.damage : NaN;
+    expect(lost('somebody', attack(0))).toBe(usual);
+    expect(lost('heiblum', attack(0))).toBe(3 * usual);
     expect(lost('heiblum', superAttack(0, 2))).toBe(3 * lost('somebody', superAttack(0, 2)));
   });
 
@@ -869,6 +870,40 @@ test('helpers come out of their house one by one, and none when the house is gon
   const [a, b] = kids();
   expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0.4);
   run(world, 7);
+  expect(world.structures).toHaveLength(0);
+});
+
+test('kids never stop coming out of a house without a number, but only so many at once', () => {
+  const special = {
+    kind: 'summon', name: '', description: '', range: 3, hp: 500, color: '#ffffff', charge: 1000, walks: 2,
+    weapon: { damage: 1, every: 1, range: 4, speed: 10, look: { shape: 'heart', color: '#ffffff' } },
+    house: { hp: 1500, most: 4, every: 0.5, sign: 'Hi' },
+  } as SuperAbility;
+  const { world, me, foe } = duel(OPEN, { super: special });
+  const kids = () => world.structures.filter((s) => s.kind === 'helper');
+  const houses = () => world.structures.filter((s) => s.kind === 'house');
+  me.charge = 1;
+  world.command(me, superAttack(0, 2));
+  run(world, 5);
+  expect(kids()).toHaveLength(4);
+  // One is knocked out, and the next one comes.
+  for (let n = 0; n < 5; n++) {
+    world.hurt(kids()[0], 99999, foe, false);
+    run(world, 1);
+    expect(kids()).toHaveLength(4);
+  }
+  // The next house takes the place of this one, and the kids stay.
+  me.charge = 1;
+  world.command(me, superAttack(180, 2));
+  run(world, 0.2);
+  expect(houses()).toHaveLength(1);
+  expect(kids()).toHaveLength(4);
+  world.hurt(houses()[0], 99999, foe, false);
+  world.hurt(kids()[0], 99999, foe, false);
+  run(world, 3);
+  expect(kids()).toHaveLength(3);
+  // A goal starts everything again.
+  world.clearField();
   expect(world.structures).toHaveLength(0);
 });
 

@@ -1157,12 +1157,14 @@ export class World {
   }
 
   addHelper(owner: Fighter, spec: SummonAbility, x: number, y: number): void {
-    // Only one call for help at a time: the new ones replace the old ones.
-    this.remove((s) => s.owner === owner);
     const { house } = spec;
+    // Only one call for help at a time: the new ones replace the old ones. When they never stop coming,
+    // only the house moves, and those who are out already fight on.
+    const endless = house && !house.count;
+    this.remove((s) => s.owner === owner && !(endless && s.kind === 'helper'));
     const until = this.tick + ticks(spec.seconds ?? Infinity);
     if (spec.wall) this.buildWall(owner, spec, x, y, until);
-    else if (house) this.place('house', owner, spec, x, y, until, house.count);
+    else if (house) this.place('house', owner, spec, x, y, until, house.count ?? Infinity);
     else {
       // Side by side, seen from whoever called them.
       const [count, heading] = [spec.count ?? 1, toRad(owner.facing)];
@@ -1266,9 +1268,10 @@ export class World {
     this.version.structures++;
   }
 
-  /** For a fresh start, such as after a goal. */
-  clearWalls(): void {
-    if (this.structures.some((s) => s.kind === 'wall')) this.remove((s) => s.kind === 'wall');
+  /** For a fresh start, such as after a goal: walls go, and so does a house that never gets empty, with everybody from it. */
+  clearField(): void {
+    const old = (s: Structure) => s.kind === 'wall' || (s.until === Infinity && !!s.spec?.house);
+    if (this.structures.some(old)) this.remove(old);
   }
 
   /** Friends who fight together do not stand inside each other. */
@@ -1287,7 +1290,8 @@ export class World {
   private stepStructures(): void {
     for (const s of this.structures) {
       if (!s.spec || !s.owner) continue;
-      if (this.tick >= s.until) {
+      // What would stay for ever goes when its owner is out for good.
+      if (this.tick >= s.until || (s.until === Infinity && !s.owner.alive && s.owner.respawnAt < 0)) {
         s.alive = false;
         if (s.kind === 'wall') this.clearTile(s);
         this.version.structures++;
@@ -1295,6 +1299,8 @@ export class World {
       }
       if (s.kind === 'house') {
         if (s.inside < 1 || this.tick < s.nextShot) continue;
+        const { most = Infinity } = s.spec.house ?? {};
+        if (this.structures.filter((o) => o.alive && o.kind === 'helper' && o.owner === s.owner).length >= most) continue;
         s.inside--;
         s.nextShot = this.tick + ticks(s.spec.house?.every ?? 1);
         // Out of the door, which is on the side of the owner's team.

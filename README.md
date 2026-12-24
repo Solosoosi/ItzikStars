@@ -75,7 +75,7 @@ Then open <http://localhost:3000>. Friends on the same Wi-Fi can join with the o
 | draw a map | [docs/draw-a-map.md](docs/draw-a-map.md) |
 | change how long a match takes or how it is won | [shared/modes](shared/modes) |
 | change a blue add-on | [shared/gears.ts](shared/gears.ts) |
-| see who is too strong or too weak | `npm run balance` lets bots play hundreds of matches |
+| see who is too strong or too weak | `npm run balance` works out who wins against whom |
 | change how fast everybody walks or heals | [shared/config.ts](shared/config.ts) |
 | change a Hebrew text | [client/src/lang/he.ts](client/src/lang/he.ts) |
 
@@ -90,6 +90,6 @@ One language (TypeScript) and one set of rules for everything. Wherever a room r
 | `client` | The website: 3D with three.js, menus, sounds, controls |
 | `android` | The Android app. It carries the website and moves to the online one when that is newer |
 | `tests` | `npm run check` runs all of them |
-| `tools` | `balance.ts` lets bots play against each other and counts who wins, `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone, `try-safari.mjs` plays it in the engine of the iPhone without a Mac, `try-friends.mjs` plays with two browsers over the real internet |
+| `tools` | `balance.ts` works out who is too strong or too weak, `try-app.ts` plays the Android app on a simulated phone, `try-iphone.ts` plays the website on a simulated iPhone, `try-safari.mjs` plays it in the engine of the iPhone without a Mac, `try-friends.mjs` plays with two browsers over the real internet |
 
 `npm run build` makes the website, `npm start` runs it. There is a `Dockerfile` as well.

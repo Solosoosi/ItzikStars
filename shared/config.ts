@@ -38,7 +38,7 @@ export const DIGGING = 0.9;
 export const WALL_AWAY = 1.9;
 
 /** Raise this when an old app can no longer talk to a new server, or when it would walk at another speed. */
-export const PROTOCOL_VERSION = 23;
+export const PROTOCOL_VERSION = 24;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;

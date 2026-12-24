@@ -177,12 +177,16 @@ export function buildItem(body: Body): void {
   body.model.add(Bone.HandR, held.build(), null, item.style === 'sandwich' ? { at: [0, 0.07, 0.02], turn: [-52, 0, 0] } : {});
 }
 
-/** A shopping cart that is pushed in front, full of food. */
+/** The shopping cart that is pushed in front. */
 function buildCart({ model, chest, legs }: Body, color: ColorRepresentation, accent: ColorRepresentation): void {
   const floor = -legs - 0.07;
-  const put = (shape: BufferGeometry, tint: ColorRepresentation, [x, y, z]: [number, number, number], place: Placement = {}) =>
-    model.add(Bone.Cart, shape, tint, { shine: 0.6, ...place, at: [x, floor + y, z + 0.42] });
-  const handle = chest * 0.48 - floor;
+  model.add(Bone.Cart, cartModel(color, accent, chest * 0.48 - floor), null, { at: [0, floor, 0.42] });
+}
+
+/** A shopping cart full of food. It stands on the floor, and the handle is this high. */
+function cartModel(color: ColorRepresentation, accent: ColorRepresentation, handle: number): BufferGeometry {
+  const model = new Sculpture();
+  const put = (shape: BufferGeometry, tint: ColorRepresentation, at: [number, number, number], place: Placement = {}) => model.add(0, shape, tint, { shine: 0.6, ...place, at });
   put(tube(0.02, 0.02, 0.46, 8), accent, [0, handle, -0.08], { turn: [0, 0, 90] });
   // The basket gets wider to the top.
   for (const [y, wide, long] of [[0.24, 0.32, 0.42], [0.34, 0.36, 0.47], [0.45, 0.4, 0.52]]) {
@@ -204,6 +208,7 @@ function buildCart({ model, chest, legs }: Body, color: ColorRepresentation, acc
   put(pill(0.032, 0.3), '#d99a4e', [0.03, 0.48, 0.14], { turn: [24, 0, 30], shine: 0.1 });
   put(ball(0.055), '#e5484d', [-0.09, 0.42, 0.12], { shine: 0.7 });
   put(tube(0.04, 0.045, 0.2, 10), '#f4f8ff', [0.1, 0.4, 0.14], { shine: 0.5 });
+  return model.build();
 }
 
 /**
@@ -531,6 +536,10 @@ export function projectileShape(shape: string, color: ColorRepresentation): Buff
       }
       break;
     }
+    case 'cart':
+      // The wheels touch the floor when the middle is 1 high.
+      model.add(0, cartModel(color, '#e5484d', 0.62), null, { at: [0, -1, -0.62], size: 3.1 });
+      break;
     case 'laptop': {
       // The keys are on the side of +z, where the hands are.
       put(block(1.7, 0.12, 1.1, 0.05), color, { at: [0, 0, 0.5], shine: 0.6 });
