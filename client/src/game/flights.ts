@@ -4,14 +4,14 @@
 import type { Group } from 'three';
 import type { Ability, BrawlerDef, Bullet, DashAbility, Pool, ProjectileLook, SuperAbility, Thrown } from '../../../shared/brawlers/types.ts';
 import { DT } from '../../../shared/config.ts';
-import { toRad } from '../../../shared/math.ts';
+import { distanceToSegment, toRad } from '../../../shared/math.ts';
 import { abilityOf } from '../../../shared/sim/fighter.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
 import { blocksShots, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce, glide, paceOf, sizeOf, skipsDone, splashOf } from '../../../shared/sim/world.ts';
+import { bounce, glide, paceOf, sizeOf, skipsDone, splashOf, touchOf } from '../../../shared/sim/world.ts';
 import { Batch } from '../view/batch.ts';
 import { DRINKING, PUFFS } from '../view/character.ts';
-import { flyingThing } from '../view/flying.ts';
+import { flyingThing, measure } from '../view/flying.ts';
 import { FAR } from '../view/sculpt.ts';
 import { type Particles, Shape } from '../view/particles.ts';
 
@@ -38,6 +38,46 @@ interface FlyingBullet {
   /** Whose hand it flies back to, and whether it is on the way there. */
   home: Home;
   back: boolean;
+  /** Seconds it has flown, and which way it left. */
+  flown: number;
+  flownFrom: { dx: number; dy: number };
+  /** Seconds that it is behind and hurries to catch up, or below 0: that it is ahead and takes its time. */
+  rush: number;
+  /** How much it had to catch up at first. */
+  lead: number;
+  /** Who can stop it on this screen, before the room says so. */
+  prey: Prey | null;
+  /** It hit you, and for so many more seconds nobody sees it: the room will say the same any moment now. */
+  spent: number;
+  /** From where it is to where it is drawn, in tiles. Gets smaller all the time. */
+  offX: number;
+  offY: number;
+}
+
+/** Your own shot, on the way before the room answered. */
+interface Early {
+  src: Source;
+  bullet: FlyingBullet;
+}
+
+/** Somebody that a shot can run into. */
+export interface Body {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export interface Prey {
+  /** Shots of others at you end where they touch you. Your own ones wait there for the answer. */
+  you: boolean;
+  bodies(): Body[];
+}
+
+/** What a screen knows better than the room about a shot. */
+export interface Timing {
+  /** Seconds that it has to catch up. */
+  rush?: number;
+  prey?: Prey | null;
 }
 
 interface FlyingLob {
@@ -49,11 +89,23 @@ interface FlyingLob {
   toY: number;
   tint: string;
   age: number;
-  seconds: number;
+  /** How much of the way is done, 0 to 1, and how many seconds are left. */
+  share: number;
+  left: number;
+  /** Lies there for so many seconds until the room says that it went off. */
+  rest: number;
 }
 
-/** Bullets fly at about the height of a hand. */
+/** Your own shots are this slow until the room answers, and until they are where everybody else sees them. */
+const EASY = 0.6;
+/** Nobody else saw a shot when there is no answer after so many seconds. */
+const NO_ANSWER = 0.6;
+/** An answer can come this much later than usual, in seconds. */
+const LATE = 0.14;
+
+/** Bullets leave at about the height of a hand, and then fly this high. Low, because then they are seen almost where they are. */
 export const HAND = 0.55;
+const LOW = 0.4;
 const SPINNING = new Set(['ball', 'football', 'star', 'bottle', 'bomb', 'card', 'pizza', 'book', 'note', 'headphones', 'shirt', 'jeans', 'sock', 'dumbbell', 'stone']);
 /** These kick and shake in the air. */
 const WOBBLING = new Set(['friend', 'jelly', 'snot']);
@@ -91,9 +143,6 @@ export function poolOf(def: BrawlerDef, src: Source): Pool | undefined {
 export const jumpOf = (def: BrawlerDef): DashAbility | undefined =>
   [def.super, def.attack].find((ability): ability is SuperAbility & DashAbility => ability.kind === 'dash' && !!ability.jump);
 
-/** Bullets that hurt more from far away start small and end big. */
-const growth = ({ spec, left }: FlyingBullet): number => (spec.farDamage ? 1.3 - 0.6 * (left / spec.range) : 1);
-
 /** How high something bouncy is above the floor. */
 const skipping = (b: FlyingBullet): number => {
   const hop = ((b.reach - b.left) / b.reach) * (b.spec.skips?.times ?? 1);
@@ -107,6 +156,13 @@ type Home = () => { x: number; y: number } | null;
 /** Finds the hands of somebody, or null when they had to let go. */
 type Hands = () => { x: number; y: number; z: number; heading: number } | null;
 
+/** A model that flies, half its width, and how far it sticks out in front. */
+interface Model {
+  batch: Batch;
+  wide: number;
+  nose: number;
+}
+
 export class Flights {
   private readonly grid: Grid;
   private readonly layer: Group;
@@ -114,11 +170,16 @@ export class Flights {
   private readonly bullets = new Map<number, FlyingBullet>();
   private lobs: FlyingLob[] = [];
   private held: { look: ProjectileLook; hands: Hands; heading: number; left: number; seconds?: number; shots: number; use?: 'drink' | 'type' | 'inflate' }[] = [];
-  private readonly batches = new Map<string, Batch>();
+  private readonly models = new Map<string, Model>();
+  /** Your own shots and throws that the room did not tell about yet. */
+  private early: Early[] = [];
+  private earlyLobs: { src: Source; lob: FlyingLob }[] = [];
   /** What comes down at which spot, for the explosion there. */
   private readonly landings = new Map<string, ProjectileLook>();
   /** Something bouncy touched the floor here. */
   onSplash: (x: number, y: number, radius: number, color: string) => void = () => {};
+  /** Something hit you on this screen. */
+  onTouch: (x: number, y: number, size: number, color: string) => void = () => {};
   /** 1, or -1 when the camera looks from the other end of the map. */
   side = 1;
 
@@ -142,10 +203,37 @@ export class Flights {
     }
   }
 
-  shoot(event: Shot, spec: Bullet, tint: string, home: Home = () => null): void {
+  shoot(event: Shot, spec: Bullet, tint: string, home: Home = () => null, timing: Timing = {}): void {
+    this.bullets.set(event.id, this.make(event, spec, tint, home, timing));
+  }
+
+  /** Your own shot, before the room knows about it. `src` and the way it flies tell later which one it was. */
+  expect(event: Omit<Shot, 't' | 'id' | 'by'>, spec: Bullet, tint: string, home: Home, prey: Prey): void {
+    this.early.push({ src: event.src, bullet: this.make({ ...event, t: 'shot', id: this.early.length, by: 0 }, spec, tint, home, { prey }) });
+  }
+
+  /** The room says that you shot. Returns false when that is news. */
+  answer(event: Shot, spec: Bullet): boolean {
+    if (event.bit) return false;
+    const heading = toRad(event.a);
+    const turned = ({ bullet }: Early) => bullet.flownFrom.dx * Math.cos(heading) + bullet.flownFrom.dy * Math.sin(heading);
+    const mine = this.early.filter((e) => e.src === event.src && turned(e) > 0.95);
+    if (mine.length === 0) return false;
+    // The oldest one that left in this direction.
+    const best = mine.reduce((a, b) => (b.bullet.age > a.bullet.age + 0.02 ? b : a.bullet.age > b.bullet.age + 0.02 || turned(a) >= turned(b) ? a : b));
+    this.early = this.early.filter((e) => e !== best);
+    const { x, y, offX, offY, flown, age, tint, home, prey } = best.bullet;
+    const bullet = this.make(event, spec, tint, home, { rush: DT - flown, prey });
+    this.fly(bullet, flown, true);
+    Object.assign(bullet, { age, offX: x + offX - bullet.x, offY: y + offY - bullet.y });
+    this.bullets.set(event.id, bullet);
+    return true;
+  }
+
+  private make(event: Shot, spec: Bullet, tint: string, home: Home, { rush = 0, prey = null }: Timing): FlyingBullet {
     const heading = toRad(event.a);
     const { others = [] } = spec.look;
-    this.bullets.set(event.id, {
+    return {
       spec,
       look: [spec.look, ...others][event.id % (others.length + 1)],
       x: event.x,
@@ -162,14 +250,23 @@ export class Flights {
       stays: spec.cloud?.stays ?? 0,
       home,
       back: false,
-    });
+      flown: 0,
+      rush,
+      lead: Math.max(0, rush),
+      // What flies on after a hit does not care who is in the way.
+      prey: spec.pierce || spec.cloud || spec.skips ? null : prey,
+      spent: 0,
+      offX: 0,
+      offY: 0,
+      flownFrom: { dx: Math.cos(heading), dy: Math.sin(heading) },
+    };
   }
 
   /** It hit something, or flew far enough: from here it goes back to its owner. */
   turnBack(id: number, x: number, y: number): Bullet | null {
     const b = this.bullets.get(id);
     if (!b) return null;
-    [b.x, b.y, b.back, b.stuck] = [x, y, true, 0];
+    [b.x, b.y, b.back, b.stuck, b.spent, b.rush] = [x, y, true, 0, 0, 0];
     return b.spec;
   }
 
@@ -179,21 +276,24 @@ export class Flights {
     if (b) this.onSplash(x, y, splashOf(b.spec, skipsDone(b)), b.look.color);
   }
 
-  throw(event: Lob, spec: Thrown, tint: string): void {
+  /** `rush`: it comes down so many seconds earlier here than in the room. */
+  throw(event: Lob, spec: Thrown, tint: string, rush = 0): void {
     const { others = [] } = spec.look;
     const look = [spec.look, ...others][event.id % (others.length + 1)];
     this.landings.set(`${event.tx} ${event.ty}`, look);
-    this.lobs.push({
-      spec,
-      look,
-      fromX: event.x,
-      fromY: event.y,
-      toX: event.tx,
-      toY: event.ty,
-      tint,
-      age: 0,
-      seconds: event.n * DT,
-    });
+    const [toX, toY, left] = [event.tx, event.ty, Math.max(0.1, event.n * DT - rush)];
+    const mine = this.earlyLobs.findIndex(({ src, lob }) => src === event.src && Math.hypot(lob.toX - toX, lob.toY - toY) < 1);
+    if (mine >= 0) {
+      const [{ lob }] = this.earlyLobs.splice(mine, 1);
+      this.lobs.push(Object.assign(lob, { look, toX, toY, left }));
+      return;
+    }
+    this.lobs.push({ spec, look, fromX: event.x, fromY: event.y, toX, toY, tint, age: 0, share: 0, left, rest: rush + LATE });
+  }
+
+  /** Your own throw, before the room knows about it. It takes `seconds`. */
+  expectThrow(src: Source, spec: Thrown, tint: string, from: { x: number; y: number }, to: { x: number; y: number }, seconds: number): void {
+    this.earlyLobs.push({ src, lob: { spec, look: spec.look, fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, tint, age: 0, share: 0, left: seconds, rest: LATE } });
   }
 
   /** What was thrown at this spot, now that it is there. */
@@ -201,6 +301,7 @@ export class Flights {
     const key = `${x} ${y}`;
     const look = this.landings.get(key);
     this.landings.delete(key);
+    this.lobs = this.lobs.filter((l) => l.toX !== x || l.toY !== y);
     return look;
   }
 
@@ -217,31 +318,46 @@ export class Flights {
 
   /** How many bullets are in the air. */
   get count(): number {
-    return this.bullets.size;
+    return this.bullets.size + this.early.length;
   }
 
-  /** Takes a bullet away. Returns what it was, for the splash. */
-  stop(id: number): Bullet | null {
+  /** Takes a bullet away. Returns what it was, for the splash, or null when you saw that already. */
+  stop(id: number): { spec: Bullet; size: number; dx: number; dy: number } | null {
     const bullet = this.bullets.get(id);
     this.bullets.delete(id);
-    if (bullet?.spec.skips) this.splash(bullet, skipsDone(bullet));
-    return bullet?.spec ?? null;
+    if (!bullet || bullet.spent > 0) return null;
+    if (bullet.spec.skips) this.splash(bullet, skipsDone(bullet));
+    return { spec: bullet.spec, size: sizeOf(bullet.spec, bullet.left), dx: bullet.dx, dy: bullet.dy };
   }
 
   update(dt: number): void {
-    for (const batch of this.batches.values()) batch.begin();
+    for (const { batch } of this.models.values()) batch.begin();
+    this.early = this.early.filter(({ bullet: b }) => {
+      if (b.age > NO_ANSWER) return false;
+      this.move(b, this.meets(b) ? 0 : dt * EASY, dt);
+      if (b.spec.cloud) this.drawHaze(b);
+      else this.draw(b);
+      return true;
+    });
     for (const [id, b] of this.bullets) {
+      const keep = Math.exp(-dt * 12);
+      b.offX *= keep;
+      b.offY *= keep;
       if (b.back) {
         if (this.flyHome(b, dt)) this.draw(b);
         else this.bullets.delete(id);
         continue;
       }
-      this.move(b, dt);
+      this.move(b, this.hurry(b, dt), dt);
+      if (b.spent > 0) {
+        b.spent -= dt;
+        if (b.left < 0.001 || b.stuck > 0.4) this.bullets.delete(id);
+        continue;
+      }
       if (b.spec.cloud) {
         if (b.left < 0.001 || b.stuck > 0) b.stays -= dt;
         if (b.stays <= 0) this.bullets.delete(id);
-        else if (b.look.shape === 'flame') this.drawFlame(b);
-        else this.drawCloud(b);
+        else this.drawHaze(b);
         continue;
       }
       // Not exactly 0: adding up many small steps leaves a tiny rest.
@@ -258,11 +374,8 @@ export class Flights {
       }
       this.draw(b);
     }
-    this.lobs = this.lobs.filter((l) => {
-      l.age += dt;
-      if (l.age < l.seconds) this.drawLob(l);
-      return l.age < l.seconds;
-    });
+    this.earlyLobs = this.earlyLobs.filter(({ lob }) => lob.age < NO_ANSWER && this.stepLob(lob, dt));
+    this.lobs = this.lobs.filter((l) => this.stepLob(l, dt));
     this.held = this.held.filter((held) => {
       held.left -= dt;
       const spot = held.left > 0 ? held.hands() : null;
@@ -292,7 +405,39 @@ export class Flights {
       else if (spot) this.batchFor(held.look).put({ ...spot, z: spot.z + 0.1, size: 0.17, heading: held.heading, roll: -1.35 + Math.sin(held.left * 34) * 0.25 });
       return spot !== null;
     });
-    for (const batch of this.batches.values()) batch.end();
+    for (const { batch } of this.models.values()) batch.end();
+  }
+
+  /** How long this step is for something that is behind or ahead. */
+  private hurry(b: FlyingBullet, dt: number): number {
+    if (b.rush >= 0) {
+      const more = Math.min(b.rush, dt * 1.3);
+      b.rush -= more;
+      return dt + more;
+    }
+    // Yours is there already, but the others are a moment behind: it waits for them right in front of whoever it hits.
+    const less = Math.min(-b.rush, this.meets(b) ? dt : dt * (1 - EASY));
+    b.rush += less;
+    return dt - less;
+  }
+
+  /** Does your own shot touch somebody right now? */
+  private meets(b: FlyingBullet): boolean {
+    if (!b.prey || b.prey.you) return false;
+    const size = sizeOf(b.spec, b.left);
+    return b.prey.bodies().some((o) => Math.hypot(o.x - b.x, o.y - b.y) <= touchOf(b.spec, size, o.radius));
+  }
+
+  /** One step of something thrown. Returns false when it is over. */
+  private stepLob(l: FlyingLob, dt: number): boolean {
+    l.age += dt;
+    if (l.left > 0) {
+      l.share += (1 - l.share) * Math.min(1, dt / l.left);
+      l.left -= dt;
+    } else l.rest -= dt;
+    if (l.rest <= 0) return false;
+    this.drawLob(l);
+    return true;
   }
 
   private splash({ x, y, spec, look }: FlyingBullet, done: number): void {
@@ -314,10 +459,18 @@ export class Flights {
     return true;
   }
 
-  private move(b: FlyingBullet, dt: number): void {
+  /** `seconds` in the air, while `dt` go by. */
+  private move(b: FlyingBullet, seconds: number, dt: number): void {
     b.age += dt;
+    b.flown += seconds;
+    this.fly(b, seconds);
+  }
+
+  /** `quiet`: on the way to where it is by now, so nobody sees this. */
+  private fly(b: FlyingBullet, seconds: number, quiet = false): void {
     if (b.spec.cloud && b.stuck > 0) return;
-    let travel = Math.min(b.left, paceOf(b.spec, b.left) * dt);
+    if (quiet) b.flown = seconds;
+    let travel = Math.min(b.left, paceOf(b.spec, b.left) * seconds);
     while (travel > 1e-6) {
       const hop = Math.min(travel, 0.2);
       travel -= hop;
@@ -329,56 +482,79 @@ export class Flights {
         if (b.bounces <= 0) {
           b.x = fromX;
           b.y = fromY;
-          b.stuck += dt;
+          b.stuck += seconds;
           return;
         }
         b.bounces--;
         bounce(this.grid, b, fromX, fromY);
       }
       b.left -= hop;
-      if (skipsDone(b) > touched) this.splash(b, touched);
+      if (!quiet && skipsDone(b) > touched) this.splash(b, touched);
+      if (!quiet && b.prey?.you && b.spent <= 0) this.touch(b, fromX, fromY);
     }
   }
 
+  /** Did it just run into you? */
+  private touch(b: FlyingBullet, fromX: number, fromY: number): void {
+    const size = sizeOf(b.spec, b.left);
+    const hit = b.prey?.bodies().some((o) => distanceToSegment(o.x, o.y, fromX, fromY, b.x, b.y) <= touchOf(b.spec, size, o.radius));
+    if (!hit) return;
+    b.prey = null;
+    b.spent = b.lead + LATE;
+    this.onTouch(b.x + b.dx * size * 0.7, b.y + b.dy * size * 0.7, size, b.look.color);
+  }
+
   private batchFor(look: ProjectileLook): Batch {
+    return this.modelFor(look).batch;
+  }
+
+  private modelFor(look: ProjectileLook): Model {
     const key = `${look.shape} ${look.friend ?? look.color}`;
-    let batch = this.batches.get(key);
-    if (!batch) {
-      batch = new Batch(flyingThing(look, FAR), { capacity: 64, outline: look.friend ? 0.1 : look.shape === 'cart' ? 0.05 : 0.16 });
-      this.batches.set(key, batch);
-      this.layer.add(batch.root);
-      batch.begin();
+    let model = this.models.get(key);
+    if (!model) {
+      const geometry = flyingThing(look, FAR);
+      const outline = look.friend ? 0.1 : look.shape === 'cart' ? 0.05 : 0.16;
+      model = { batch: new Batch(geometry, { capacity: 64, outline }), ...measure(geometry, outline) };
+      this.models.set(key, model);
+      this.layer.add(model.batch.root);
+      model.batch.begin();
     }
-    return batch;
+    return model;
   }
 
   private draw(b: FlyingBullet): void {
     const { spec, look } = b;
     const { friend, shape } = look;
-    const size = (spec.size ?? 0.18) * (friend ? 1.25 : 1.05) * growth(b);
+    // Exactly as wide as what it hits.
+    const size = sizeOf(spec, b.left);
+    const { batch, wide, nose } = this.modelFor(look);
     const heading = Math.atan2(b.dy, b.dx);
     // It grows out of the muzzle instead of popping up.
-    const scale = size * Math.min(1, 0.45 + b.age * 9);
+    const scale = (size / wide) * Math.min(1, 0.45 + b.age * 9);
+    // Something long touches with its tip, and the rest comes after it.
+    const behind = SPINNING.has(shape) ? 0 : Math.max(0, nose * scale - size);
+    const [x, y] = [b.x + b.offX - b.dx * behind, b.y + b.offY - b.dy * behind];
     const facing = FACING.has(shape);
     const rolls = ROLLING.has(shape);
+    const low = LOW + (HAND - LOW) * Math.max(0, 1 - (b.flown * spec.speed) / 1.6);
     // From 0 in the hands to 1 on the floor.
-    const down = TOSSED.has(shape) ? Math.min(1, (b.age * spec.speed) / (b.reach * 0.62)) : 0;
-    if ((rolls || down === 1) && Math.random() < 0.45) this.particles.emit({ shape: Shape.Puff, x: b.x - b.dx * size, y: b.y - b.dy * size, z: 0.1, size: 0.16, grow: 0.02, color: '#efe4cf', alpha: 0.8, life: 0.4, dz: 0.8 });
+    const down = TOSSED.has(shape) ? Math.min(1, (b.flown * spec.speed) / (b.reach * 0.62)) : 0;
+    if ((rolls || down === 1) && Math.random() < 0.45) this.particles.emit({ shape: Shape.Puff, x: x - b.dx * size, y: y - b.dy * size, z: 0.1, size: 0.16, grow: 0.02, color: '#efe4cf', alpha: 0.8, life: 0.4, dz: 0.8 });
     // The camera looks down at it, so it looks up a little.
     const roll = facing ? -0.75 : down ? down * Math.PI * 2 : SPINNING.has(shape) ? b.age * 14 : rolls ? (b.age * spec.speed) / size : 0;
     const tilt = facing ? Math.sin(b.age * 9) * 0.35 : WOBBLING.has(shape) ? Math.sin(b.age * (size < 0.5 ? 22 : 11)) * 0.5 : 0;
-    const z = down ? size + (1 - down) * 0.7 + Math.sin(down * Math.PI) * 0.75 : spec.skips ? size + skipping(b) : rolls ? size : HAND + (friend ? size * 0.5 : 0);
-    this.batchFor(look).put({ x: b.x, y: b.y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
+    const z = down ? size + (1 - down) * 0.3 + Math.sin(down * Math.PI) * 0.45 : spec.skips ? size + skipping(b) : rolls ? size : low + (friend ? size * 0.5 : 0);
+    batch.put({ x, y, z, size: scale, heading: facing ? (this.side * Math.PI) / 2 : heading, roll, tilt });
     // A straight line behind something that flies in a curve looks wrong when it is long.
     const length = Math.min(b.age * spec.speed, b.bend ? 0.7 : 0.5 + spec.speed * 0.085);
     if (!spec.skips) this.particles.draw({
       shape: Shape.Trail,
       flat: true,
-      x: b.x - (b.dx * length) / 2,
-      y: b.y - (b.dy * length) / 2,
-      z: HAND - 0.12,
-      size: size * 1.35,
-      stretch: length / 2 / (size * 1.35),
+      x: x - (b.dx * length) / 2,
+      y: y - (b.dy * length) / 2,
+      z: low - 0.12,
+      size,
+      stretch: length / 2 / size,
       turn: heading,
       color: b.tint,
       alpha: 0.75,
@@ -386,11 +562,17 @@ export class Flights {
     if (SLIMY.has(shape)) {
       // One drop flies along, and what falls down stays there for a moment.
       const [ox, oy] = [(Math.random() - 0.5) * size * 1.6, (Math.random() - 0.5) * size * 1.6];
-      if (Math.random() < 0.35) this.particles.emit({ shape: Shape.Puff, x: b.x + ox, y: b.y + oy, z: HAND, size: size * 0.3, grow: size * 0.12, color: look.color, life: 0.4, gravity: 7 });
-      if (Math.random() < 0.12 + size * 0.35) this.particles.emit({ shape: Shape.Puff, flat: true, x: b.x + ox, y: b.y + oy, z: 0.025, size: size * 0.2, grow: size * (0.35 + Math.random() * 0.4), color: look.color, alpha: 0.65, life: 1.4 });
+      if (Math.random() < 0.35) this.particles.emit({ shape: Shape.Puff, x: x + ox, y: y + oy, z: HAND, size: size * 0.3, grow: size * 0.12, color: look.color, life: 0.4, gravity: 7 });
+      if (Math.random() < 0.12 + size * 0.35) this.particles.emit({ shape: Shape.Puff, flat: true, x: x + ox, y: y + oy, z: 0.025, size: size * 0.2, grow: size * (0.35 + Math.random() * 0.4), color: look.color, alpha: 0.65, life: 1.4 });
     }
     // A soft spot on the floor shows where it really is.
-    this.particles.draw({ shape: Shape.Puff, flat: true, x: b.x, y: b.y, z: 0.03, size: size * 0.9, color: '#1b1430', alpha: 0.22 });
+    this.particles.draw({ shape: Shape.Puff, flat: true, x: b.x + b.offX, y: b.y + b.offY, z: 0.03, size, color: '#1b1430', alpha: 0.28 });
+  }
+
+  private drawHaze(b: FlyingBullet): void {
+    const at = { ...b, x: b.x + b.offX, y: b.y + b.offY };
+    if (b.look.shape === 'flame') this.drawFlame(at);
+    else this.drawCloud(at);
   }
 
   /** You can see who is inside. */
@@ -415,7 +597,7 @@ export class Flights {
   }
 
   private drawLob(l: FlyingLob): void {
-    const t = l.age / l.seconds;
+    const t = l.share;
     const x = l.fromX + (l.toX - l.fromX) * t;
     const y = l.fromY + (l.toY - l.fromY) * t;
     const away = Math.hypot(l.toX - l.fromX, l.toY - l.fromY);
@@ -431,7 +613,7 @@ export class Flights {
   }
 
   dispose(): void {
-    for (const batch of this.batches.values()) batch.dispose();
-    this.batches.clear();
+    for (const { batch } of this.models.values()) batch.dispose();
+    this.models.clear();
   }
 }

@@ -14,7 +14,7 @@ export const alon: BrawlerDef = {
     kind: 'throw',
     name: 'Cloud Sticks',
     description: 'Throws three little tubes over walls. Each one bursts into a cloud of another color.',
-    damage: 470,
+    damage: 420,
     range: 5.4,
     radius: 1.4,
     count: 3,

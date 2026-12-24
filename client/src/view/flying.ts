@@ -19,6 +19,21 @@ export function flyingThing({ shape, color, friend }: ProjectileLook, detail: nu
 }
 
 /**
+ * How big a model really is, with the line of this thickness around it: half its width, and how far it
+ * sticks out in front. Shots are drawn so that `wide` is exactly the size that hits.
+ */
+export function measure(geometry: BufferGeometry, line: number): { wide: number; nose: number } {
+  const { position, normal, aFinish } = geometry.attributes;
+  let [wide, nose] = [0.01, 0];
+  for (let i = 0; i < position.count; i++) {
+    const edge = line * (aFinish ? aFinish.getY(i) : 1);
+    wide = Math.max(wide, Math.abs(position.getX(i) + normal.getX(i) * edge));
+    nose = Math.max(nose, position.getZ(i) + normal.getZ(i) * edge);
+  }
+  return { wide, nose };
+}
+
+/**
  * Melts corners of the same color together when they are closer than `cell`. Several friends can be
  * in the air at once, and from far away nobody sees the difference.
  */

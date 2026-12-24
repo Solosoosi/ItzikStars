@@ -19,7 +19,7 @@ export const ili: BrawlerDef = {
     heal: 500,
     range: 5.3,
     speed: 10,
-    size: 0.6,
+    size: 0.7,
     look: { shape: 'hand', color: '#e3b08a' },
   },
   super: {

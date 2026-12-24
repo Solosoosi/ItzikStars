@@ -176,7 +176,7 @@ export interface Motion {
 }
 
 /** A weight on a spring: hair, capes and the bounce of the whole body. */
-class Spring {
+export class Spring {
   value = 0;
   private speed = 0;
   private readonly pull: number;
@@ -467,9 +467,10 @@ export class Character {
     return a.add(b).multiplyScalar(0.5);
   }
 
-  hurt(): void {
-    this.skin.flash.value = 0.7;
-    this.bounce.kick(4.5);
+  /** `hard`: 0 is a scratch, 1 is a lot. */
+  hurt(hard = 0.5): void {
+    this.skin.flash.value = 0.6 + hard * 0.35;
+    this.bounce.kick(3 + hard * 4);
   }
 
   /** A bounce, for landing or popping up. */

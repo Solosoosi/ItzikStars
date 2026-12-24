@@ -18,8 +18,8 @@ export const iftach: BrawlerDef = {
     damage: 1100,
     range: 5.6,
     speed: 10,
-    size: 0.44,
-    splits: { count: 2, damage: 480, range: 3, speed: 9, size: 0.28, look: { shape: 'melon', color: '#4caf50', others: [{ shape: 'carrot', color: '#ff8a2b' }] } },
+    size: 0.38,
+    splits: { count: 2, damage: 480, range: 3, speed: 9, size: 0.3, look: { shape: 'melon', color: '#4caf50', others: [{ shape: 'carrot', color: '#ff8a2b' }] } },
     look: { shape: 'cart', color: '#aab6c6' },
   },
   super: {

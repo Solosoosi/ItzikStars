@@ -135,6 +135,11 @@ const RECIPES = {
   dig: { hisses: Array.from({ length: 6 }, (_, i) => ({ from: 700 + (i % 2) * 300, to: 220, seconds: 0.09, volume: 0.5, delay: i * 0.13 })), beeps: [{ from: 70, to: 120, wave: 'triangle', seconds: 0.7, volume: 0.35 }] },
 
   hit: { beeps: [{ from: 420, to: 130, wave: 'triangle', seconds: 0.07, volume: 0.42 }], hisses: [{ from: 2400, to: 700, seconds: 0.05, volume: 0.32 }], vary: 0.14 },
+  /** Under the sound of a hit that takes a lot. */
+  smack: { beeps: [{ from: 210, to: 44, wave: 'sine', seconds: 0.16, volume: 0.75 }], hisses: [{ from: 3800, to: 420, seconds: 0.09, volume: 0.42 }], vary: 0.08 },
+  /** A shot against a wall. */
+  tock: { beeps: [{ from: 520, to: 210, wave: 'triangle', seconds: 0.045, volume: 0.3 }], hisses: [{ from: 2100, to: 500, seconds: 0.05, volume: 0.3 }], vary: 0.18 },
+  rustle: { hisses: [{ from: 2600, to: 4600, filter: 'bandpass', sharp: 0.9, seconds: 0.09, volume: 0.24 }, { from: 4200, to: 2200, filter: 'bandpass', sharp: 0.9, seconds: 0.12, volume: 0.2, delay: 0.06 }], vary: 0.2 },
   hurt: { beeps: [{ from: 260, to: 85, wave: 'square', seconds: 0.13, volume: 0.24 }], hisses: [{ from: 900, to: 260, seconds: 0.12, volume: 0.42 }], vary: 0.08 },
   thud: { hisses: [{ from: 1300, to: 320, seconds: 0.06, volume: 0.32 }], vary: 0.2 },
   boom: { beeps: [{ from: 165, to: 32, wave: 'sine', seconds: 0.42, volume: 0.75 }], hisses: [{ from: 1500, to: 70, seconds: 0.45, volume: 0.75 }], vary: 0.1 },
@@ -297,7 +302,7 @@ export class Sound {
     if (this.context.state !== 'running') this.context.resume().catch(() => {});
   }
 
-  play(name: SoundName, options: { volume?: number; side?: number } = {}): void {
+  play(name: SoundName, options: { volume?: number; side?: number; pitch?: number } = {}): void {
     const { context, output } = this;
     if (!this.on || !context || !output || context.state !== 'running') return;
     const now = context.currentTime;
@@ -315,7 +320,7 @@ export class Sound {
     }
     gain.connect(end);
     const vary = (RECIPES[name] as Recipe).vary ?? 0;
-    perform(context, gain, name, now, 1 + (Math.random() * 2 - 1) * vary);
+    perform(context, gain, name, now, (options.pitch ?? 1) * (1 + (Math.random() * 2 - 1) * vary));
     // Let go of the parts when the sound is over.
     setTimeout(() => {
       gain.disconnect();

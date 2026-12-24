@@ -9,6 +9,7 @@ import {
   DEFAULT_COOLDOWN,
   DIGGING,
   DT,
+  EDGE,
   FIRE_BUFFER,
   MAX_AMMO,
   PICKUP_RADIUS,
@@ -158,6 +159,14 @@ interface Scheduled {
   owner: Fighter;
   run: () => void;
 }
+
+/** What runs people over: from so far behind the middle to so far ahead, and this far to both sides. The same as what you see. */
+const BUMPER = {
+  scooter: { behind: 0.2, ahead: 0.25, wide: 0.42 },
+  snowboard: { behind: 0.4, ahead: 0.4, wide: 0.35 },
+  dribble: { behind: 0, ahead: 0.5, wide: 0.45 },
+  'cargo ship': { behind: 0.65, ahead: 0.85, wide: 0.65 },
+} as const;
 
 /** Pools and burns hurt this often. */
 const PULSE = ticks(0.5);
@@ -390,8 +399,11 @@ export class World {
       return;
     }
     if (!ride.damage) return;
+    const { ahead, behind, wide } = BUMPER[ride.as ?? 'scooter'];
+    const [cx, cy] = [Math.cos(toRad(f.facing)), Math.sin(toRad(f.facing))];
     for (const enemy of [...this.enemiesOf(f.team)]) {
-      if (this.tick < (ride.hit.get(enemy.id) ?? 0) || distance(f.x, f.y, enemy.x, enemy.y) > BODY_RADIUS + enemy.radius + 0.2) continue;
+      if (this.tick < (ride.hit.get(enemy.id) ?? 0)) continue;
+      if (distanceToSegment(enemy.x, enemy.y, f.x - cx * behind, f.y - cy * behind, f.x + cx * ahead, f.y + cy * ahead) > wide + enemy.radius) continue;
       ride.hit.set(enemy.id, this.tick + ticks(0.9));
       this.strike(f, ride.slot, enemy, ride.damage, ride.effects, enemy.x - f.x, enemy.y - f.y);
     }
@@ -758,7 +770,7 @@ export class World {
     for (const f of this.fighters) {
       if (!f.alive || f.team === by.team) continue;
       f.hackedUntil = this.tick + ticks(seconds);
-      const reached = stun && !isAirborne(f) && f.immuneUntil <= this.tick && distance(by.x, by.y, f.x, f.y) <= stun.radius + f.radius * 0.6;
+      const reached = stun && !isAirborne(f) && f.immuneUntil <= this.tick && distance(by.x, by.y, f.x, f.y) <= stun.radius + f.radius * EDGE;
       if (reached && f.edge.tough < 1) this.stun(f, stun.seconds * (1 - f.edge.tough));
     }
   }
@@ -778,7 +790,7 @@ export class World {
     if (breaksWalls) this.breakAround(x, y, radius, by);
     if (damage <= 0 && !effects) return;
     for (const enemy of [...this.enemiesOf(by.team)]) {
-      if (distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * 0.6) continue;
+      if (distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * EDGE) continue;
       this.strike(by, src, enemy, damage, effects, enemy.x - x, enemy.y - y);
     }
   }
@@ -797,7 +809,7 @@ export class World {
     const heading = toRad(angle);
     for (const enemy of [...this.enemiesOf(by.team)]) {
       const away = distance(by.x, by.y, enemy.x, enemy.y);
-      if (away > range + enemy.radius * 0.6) continue;
+      if (away > range + enemy.radius * EDGE) continue;
       const off = Math.abs(angleDelta(heading, Math.atan2(enemy.y - by.y, enemy.x - by.x)));
       // Up close the angle matters less: a body is wider than a point.
       const slack = Math.atan2(enemy.radius, Math.max(away, 0.3));
@@ -984,7 +996,7 @@ export class World {
   private splat(b: FlyingBullet, x: number, y: number, done: number): void {
     const radius = splashOf(b.spec, done);
     for (const enemy of [...this.enemiesOf(b.owner.team)]) {
-      if (b.hit.has(enemy.id) || distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * 0.6 || !this.grid.clearShot(x, y, enemy.x, enemy.y)) continue;
+      if (b.hit.has(enemy.id) || distance(x, y, enemy.x, enemy.y) > radius + enemy.radius * EDGE || !this.grid.clearShot(x, y, enemy.x, enemy.y)) continue;
       b.hit.set(enemy.id, Infinity);
       this.strike(b.owner, b.src, enemy, b.spec.damage, b.spec.effects, b.dx, b.dy);
     }
@@ -1038,7 +1050,7 @@ export class World {
     let touched = false;
     for (const enemy of [...this.enemiesOf(b.owner.team)]) {
       if ((b.hit.get(enemy.id) ?? 0) > this.tick) continue;
-      if (distanceToSegment(enemy.x, enemy.y, fromX, fromY, b.x, b.y) > enemy.radius + size) continue;
+      if (distanceToSegment(enemy.x, enemy.y, fromX, fromY, b.x, b.y) > touchOf(b.spec, size, enemy.radius)) continue;
       const { range, damage, farDamage = damage, cloud } = b.spec;
       b.hit.set(enemy.id, cloud ? this.tick + ticks(cloud.every) : Infinity);
       const flown = Math.min(1, 1 - (b.left + travel) / range);
@@ -1051,7 +1063,7 @@ export class World {
 
   throwAt(owner: Fighter, src: Source, spec: Thrown, x: number, y: number): void {
     const away = distance(owner.x, owner.y, x, y);
-    const flight = ticks(Math.max(0.4, 0.25 + away / (spec.speed ?? 9)));
+    const flight = throwTime(spec, away);
     const id = this.newId();
     this.lobs.push({ id, owner, src, spec, x, y, lands: this.tick + flight });
     this.events.push({
@@ -1435,14 +1447,21 @@ export class World {
 
   /** Where a throw, jump or summon ends up: at most `range` away. */
   aimedSpot(f: Fighter, angle: number, away: number, range: number): Point {
-    const reach = Math.min(away, range);
-    const heading = toRad(angle);
-    return {
-      x: clamp(f.x + Math.cos(heading) * reach, 0.5, this.grid.width - 0.5),
-      y: clamp(f.y + Math.sin(heading) * reach, 0.5, this.grid.height - 0.5),
-    };
+    return spotAt(this.grid, f, angle, Math.min(away, range));
   }
 }
+
+/** So far away in this direction, but not outside the map. Shared with the player's screen. */
+export function spotAt(grid: Grid, from: Point, angle: number, away: number): Point {
+  const heading = toRad(angle);
+  return {
+    x: clamp(from.x + Math.cos(heading) * away, 0.5, grid.width - 0.5),
+    y: clamp(from.y + Math.sin(heading) * away, 0.5, grid.height - 0.5),
+  };
+}
+
+/** Steps in the air of something that is thrown this far. Shared with the player's screen. */
+export const throwTime = (spec: Thrown, away: number): number => ticks(Math.max(0.4, 0.25 + away / (spec.speed ?? 9)));
 
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -1466,11 +1485,15 @@ function cornersOf({ soloSpawns }: GameMap, count: number, random: () => number)
 /** Tiles per second with `left` tiles to go. Clouds run out of breath. Shared with the player's screen. */
 export const paceOf = (spec: BulletSpec, left: number): number => spec.speed * (spec.cloud ? 0.3 + 0.7 * (left / spec.range) : 1);
 
-/** Radius with `left` tiles to go. Clouds grow. Shared with the player's screen. */
+/** Radius with `left` tiles to go. It is drawn exactly as big as this. Clouds grow, and so do shots that hurt more from far away. Shared with the player's screen. */
 export function sizeOf(spec: BulletSpec, left: number): number {
-  const { size = 0.18, cloud } = spec;
-  return cloud ? cloud.size + (size - cloud.size) * (left / spec.range) : size;
+  const { size = 0.18, cloud, farDamage } = spec;
+  if (cloud) return cloud.size + (size - cloud.size) * (left / spec.range);
+  return farDamage ? size * (1.3 - 0.6 * (left / spec.range)) : size;
 }
+
+/** How close a shot of this size has to come to the middle of somebody. A cloud only hurts whoever stands in it. */
+export const touchOf = (spec: BulletSpec, size: number, radius: number): number => size + radius * (spec.cloud ? EDGE : 1);
 
 /** Moves a bullet on by `hop` tiles, along its curve if it has one. Shared with the player's screen. */
 export function glide(b: { x: number; y: number; dx: number; dy: number; bend: number; reach: number }, hop: number): void {

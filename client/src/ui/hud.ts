@@ -43,6 +43,8 @@ export class Hud {
   readonly node = el('div', { class: 'hud' });
   /** Turns red for a moment when you are hit. */
   private readonly alarm = el('div', { class: 'alarm' });
+  /** Glows while there is little health left. */
+  private readonly danger = el('div', { class: 'danger' });
   private readonly feedList = el('div', { class: 'feed' });
   private readonly banner = el('div', { class: 'banner', attrs: { 'aria-live': 'polite' } });
   private readonly back = el('div', { class: 'comeback' });
@@ -128,6 +130,7 @@ export class Hud {
     }
     this.node.append(
       this.alarm,
+      this.danger,
       board,
       this.holding,
       this.feedList,
@@ -269,6 +272,11 @@ export class Hud {
     this.alarm.classList.remove('on');
     void this.alarm.offsetWidth;
     this.alarm.classList.add('on');
+  }
+
+  /** Little health left, or not. */
+  warn(on: boolean): void {
+    this.danger.classList.toggle('on', on);
   }
 
   /** Zeros and ones fall over the screen for a moment. */

@@ -7,7 +7,7 @@ export const tomi: BrawlerDef = {
   title: 'The kibbutznik',
   role: 'Builder',
   color: '#b8613c',
-  hp: 6100,
+  hp: 6300,
   speed: 'normal',
   reload: 1.5,
   attack: {
@@ -18,7 +18,7 @@ export const tomi: BrawlerDef = {
     damage: 1350,
     range: 5.2,
     speed: 14,
-    size: 0.3,
+    size: 0.28,
     effects: { slow: { percent: 35, seconds: 1 } },
     look: { shape: 'nail', color: '#aeb8cc' },
   },
@@ -31,7 +31,7 @@ export const tomi: BrawlerDef = {
     damage: 1470,
     range: 5.2,
     speed: 13,
-    size: 0.3,
+    size: 0.34,
     look: { shape: 'stone', color: '#9c9a94' },
   },
   super: {

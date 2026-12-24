@@ -18,7 +18,7 @@ export const heiblum: BrawlerDef = {
     damage: 2300,
     range: 8.6,
     speed: 13,
-    size: 0.34,
+    size: 0.36,
     misses: 40,
     look: { shape: 'headphones', color: '#e5484d' },
   },

@@ -86,6 +86,8 @@ Every attack and super can have a `shout`, like `shout: 'This is for democracy!'
 
 A bullet with `farDamage` hurts more the farther it flies: `damage: 1380, farDamage: 1850`.
 
+`size` is how wide a shot is, and it is drawn exactly that big: 0.2 is a thin arrow, 0.3 is normal, 0.45 is big, 0.7 is huge. It hits what it touches, so bigger is easier to hit with.
+
 A shot can be a cloud: `cloud: { size: 1.1, stays: 0.6, every: 0.4 }` grows on the way, hangs in the air and hurts everyone inside again and again. `burn` with `poison: true` bubbles green instead of burning, and with `smoke: true` it is grey.
 
 Too many brawlers who shoot the same way are boring. These make a shot special. Use one of them, not all:

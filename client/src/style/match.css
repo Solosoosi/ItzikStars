@@ -230,7 +230,7 @@
 .number span {
   position: absolute;
   transform: translate(-50%, -50%);
-  font-size: clamp(15px, calc(var(--tile) * 0.52), 28px);
+  font-size: calc(clamp(15px, var(--tile) * 0.52, 28px) * var(--size, 1));
   white-space: nowrap;
   animation: fly 0.8s ease-out both;
 }
@@ -238,7 +238,7 @@
 /* It was there already and only got bigger. */
 .number span.more { animation: grow 0.8s ease-out both; }
 
-.number.super span { font-size: clamp(20px, calc(var(--tile) * 0.72), 38px); color: var(--sun); }
+.number.super span { font-size: calc(clamp(18px, var(--tile) * 0.62, 34px) * var(--size, 1)); color: var(--sun); }
 .number.taken span { color: #ff8080; }
 .number.heal span { color: #8dff9b; }
 
@@ -712,6 +712,21 @@
 
 .alarm.on { animation: alarm 0.35s ease-out; }
 
+/* Little health left: the edges glow like a slow heartbeat. */
+.danger {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 66%, rgb(255 40 60 / 0.5));
+  transition: opacity 0.3s;
+}
+
+.danger.on { opacity: 0.55; animation: danger 1.1s ease-in-out infinite; }
+
+@keyframes danger {
+  50% { opacity: 0.95; }
+}
+
 @keyframes alarm {
   from { opacity: 0.85; }
 }
@@ -828,6 +843,16 @@
   color: #fff;
   font-size: calc(var(--stick) * 0.21);
 }
+
+.stick .ripple {
+  grid-area: 1 / 1;
+  width: 70%;
+  height: 70%;
+  border: 3px solid #fff;
+  border-radius: 50%;
+}
+
+.super .ripple { width: 100%; height: 100%; border-color: var(--sun); }
 
 .walk {
   left: calc(20px + var(--left));

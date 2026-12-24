@@ -19,7 +19,7 @@ export const asif: BrawlerDef = {
     damage: 680,
     range: 5.8,
     speed: 11.5,
-    size: 0.27,
+    size: 0.29,
     look: {
       shape: 'sandwich',
       color: '#e0a860',

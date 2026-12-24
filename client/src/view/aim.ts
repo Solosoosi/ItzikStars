@@ -1,11 +1,11 @@
 // Shows on the ground what an attack will hit, before you let go.
 
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, GreaterDepth, Mesh, MeshBasicMaterial } from 'three';
 import type { Ability, ShootAbility } from '../../../shared/brawlers/types.ts';
 import { WALL_AWAY } from '../../../shared/config.ts';
 import { toRad } from '../../../shared/math.ts';
 import { blocksShots, blocksWalking, type Grid, isBreakable } from '../../../shared/sim/grid.ts';
-import { bounce, glide, splashOf, wallTiles } from '../../../shared/sim/world.ts';
+import { bounce, glide, sizeOf, splashOf, wallTiles } from '../../../shared/sim/world.ts';
 import { type Particles, Shape } from './particles.ts';
 
 const TRIANGLES = 96;
@@ -32,6 +32,8 @@ export class AimView {
   private readonly places = new BufferAttribute(new Float32Array(TRIANGLES * 9), 3);
   private readonly colors = new BufferAttribute(new Float32Array(TRIANGLES * 12), 4);
   private readonly material = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2 });
+  /** The same, but only where a bush or a wall is in front of it. */
+  private readonly behind = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2, opacity: 0.85, depthFunc: GreaterDepth });
   private readonly color = new Color();
   private corners = 0;
 
@@ -45,6 +47,10 @@ export class AimView {
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 8;
+    const through = new Mesh(this.geometry, this.behind);
+    through.frustumCulled = false;
+    through.renderOrder = 8;
+    this.mesh.add(through);
     this.mesh.visible = false;
   }
 
@@ -56,7 +62,7 @@ export class AimView {
     const { ability, x, y, heading, distance, color, strength } = shot;
     this.corners = 0;
     this.color.set(color);
-    const near = 0.12 * strength;
+    const near = 0.2 * strength;
     const far = 0.62 * strength;
     if (!ability) this.lane(x, y, heading, 6, 0.3, near, far);
     else {
@@ -65,9 +71,11 @@ export class AimView {
           const wide = ability.spread ?? 0;
           if (ability.meets) this.meeting(x, y, heading, distance, ability, near, far, strength);
           else if ((ability.bullets ?? 1) > 1 && wide >= 8) {
-            this.fan(x, y, heading, toRad(wide >= 300 ? 360 : wide + 5), ability.range + 0.4, ability.breaksWalls ?? false, near, far);
+            this.fan(x, y, heading, toRad(wide >= 300 ? 360 : wide + 5), ability.range + (ability.size ?? 0.18), ability.breaksWalls ?? false, near, far);
           } else {
-            const end = this.path(x, y, heading, ability.range + 0.4, Math.max(0.2, ability.size ?? 0.18), ability, near, far);
+            // As wide as the shot itself, and until where its tip gets.
+            const size = ability.size ?? 0.18;
+            const end = this.path(x, y, heading, ability.range + size, (at) => (ability.farDamage ? sizeOf(ability, ability.range - at) : size), ability, near, far);
             const { splits, skips } = ability;
             for (let n = 0; skips && n < skips.times; n++) {
               const away = (ability.range * (n + 1)) / skips.times;
@@ -76,7 +84,7 @@ export class AimView {
             }
             if (splits?.count === 2) {
               // Two pieces roll off to the sides.
-              for (const side of [-1, 1]) this.path(end.x, end.y, end.heading + (side * Math.PI) / 2, splits.range, splits.size ?? 0.18, splits, far * 0.6, near);
+              for (const side of [-1, 1]) this.path(end.x, end.y, end.heading + (side * Math.PI) / 2, splits.range, () => splits.size ?? 0.18, splits, far * 0.6, near);
             } else if (splits) this.particles.draw({ shape: Shape.Area, flat: true, param: 0.05, x: end.x, y: end.y, z: FLOOR, size: splits.range, color, alpha: strength * 0.8 });
           }
           break;
@@ -128,15 +136,17 @@ export class AimView {
     this.corners++;
   }
 
-  private lane(x: number, y: number, heading: number, length: number, half: number, near: number, far: number): void {
+  /** `half` is how far it goes to both sides, and `end` the same at the other end. */
+  private lane(x: number, y: number, heading: number, length: number, half: number, near: number, far: number, end = half): void {
     const [cx, cy] = [Math.cos(heading), Math.sin(heading)];
     const [sx, sy] = [-cy * half, cx * half];
+    const [fx, fy] = [-cy * end, cx * end];
     const [ex, ey] = [x + cx * length, y + cy * length];
     this.corner(x + sx, y + sy, near);
-    this.corner(ex + sx, ey + sy, far);
-    this.corner(ex - sx, ey - sy, far);
+    this.corner(ex + fx, ey + fy, far);
+    this.corner(ex - fx, ey - fy, far);
     this.corner(x + sx, y + sy, near);
-    this.corner(ex - sx, ey - sy, far);
+    this.corner(ex - fx, ey - fy, far);
     this.corner(x - sx, y - sy, near);
   }
 
@@ -146,7 +156,7 @@ export class AimView {
     y: number,
     heading: number,
     range: number,
-    half: number,
+    half: (at: number) => number,
     bullet: { bounces?: number; breaksWalls?: boolean },
     near: number,
     far: number,
@@ -157,7 +167,7 @@ export class AimView {
     const alpha = (at: number) => near + (far - near) * (at / range);
     const finish = (at: number) => {
       const length = Math.hypot(b.x - start.x, b.y - start.y);
-      if (length > 0.05) this.lane(start.x, start.y, Math.atan2(b.y - start.y, b.x - start.x), length, half, alpha(start.at), alpha(at));
+      if (length > 0.05) this.lane(start.x, start.y, Math.atan2(b.y - start.y, b.x - start.x), length, half(start.at), alpha(start.at), alpha(at), half(at));
       start = { x: b.x, y: b.y, at };
     };
     for (let at = 0.1; at <= range; at += 0.1) {
@@ -189,7 +199,7 @@ export class AimView {
         glide(b, reach / pieces);
         if (this.grid.cast(fromX, fromY, b.x, b.y, blocksShots)) break;
         const alpha = near + (far - near) * (n / pieces);
-        this.lane(fromX, fromY, Math.atan2(b.y - fromY, b.x - fromX), Math.hypot(b.x - fromX, b.y - fromY), (ability.size ?? 0.18) * 0.8, alpha, alpha);
+        this.lane(fromX, fromY, Math.atan2(b.y - fromY, b.x - fromX), Math.hypot(b.x - fromX, b.y - fromY), ability.size ?? 0.18, alpha, alpha);
       }
     }
     this.particles.draw({ shape: Shape.Area, flat: true, param: 0.08, x: x + Math.cos(heading) * reach, y: y + Math.sin(heading) * reach, z: FLOOR, size: 0.6, color: this.color, alpha: strength });
@@ -239,5 +249,6 @@ export class AimView {
     this.mesh.removeFromParent();
     this.geometry.dispose();
     this.material.dispose();
+    this.behind.dispose();
   }
 }

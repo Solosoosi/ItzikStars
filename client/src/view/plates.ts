@@ -2,7 +2,7 @@
 // follow the 3D characters around, so text stays sharp on every screen.
 
 import { findGear } from '../../../shared/gears.ts';
-import { el, icon, nameOf } from '../ui/dom.ts';
+import { CALM, el, icon, nameOf } from '../ui/dom.ts';
 import type { Stage } from './stage.ts';
 
 /** What a whole blue shield holds. */
@@ -40,6 +40,10 @@ export class Plate {
   private readonly stars: Watched<number>;
   private readonly power: Watched<number>;
   private readonly ammo: Watched<number> | null = null;
+  private readonly bar: HTMLElement;
+  private readonly slots: HTMLElement[] = [];
+  /** The last health it showed, to notice a hit. */
+  private hp = -1;
 
   /** `magazine`: how many attacks fit in. Only shown for yourself. */
   constructor(name: string | null, relation: Relation, magazine: number) {
@@ -54,6 +58,7 @@ export class Plate {
     const starBadge = el('div', { class: 'badge stars' }, icon('star'), starCount);
     const powerBadge = el('div', { class: 'badge power' }, icon('power'), powerCount);
     starBadge.hidden = powerBadge.hidden = true;
+    this.bar = el('div', { class: 'bar' }, ghost, fill, number);
     this.node = el(
       'div',
       { class: `plate ${relation}` },
@@ -61,18 +66,22 @@ export class Plate {
       el('div', { class: 'badges' }, starBadge, powerBadge),
       name !== null && nameOf(name),
       shield,
-      el('div', { class: 'bar' }, ghost, fill, number),
+      this.bar,
     );
     if (relation === 'me') {
       // So many small ones that nobody can count them become one long bar.
       const count = magazine > MOST_SLOTS ? 1 : magazine;
       const slots = Array.from({ length: count }, () => el('i'));
-      this.node.append(el('div', { class: `ammo ${count > 4 ? 'many' : ''}` }, ...slots.map((slot) => el('span', {}, slot))));
+      this.slots = slots.map((slot) => el('span', {}, slot));
+      this.node.append(el('div', { class: `ammo ${count > 4 ? 'many' : ''}` }, ...this.slots));
       this.ammo = new Watched((hundredths) => {
         slots.forEach((slot, i) => {
           const full = Math.max(0, Math.min(1, (hundredths / 100) * (count / magazine) - i));
           slot.style.transform = `scaleX(${full})`;
-          slot.className = full >= 1 || (count === 1 && hundredths >= 100) ? 'full' : '';
+          const loaded = full >= 1 || (count === 1 && hundredths >= 100);
+          // One more attack is ready: a little hop.
+          if (loaded && slot.className !== 'full' && count > 1 && !CALM) this.slots[i].animate([{ transform: 'scale(1.18, 1.7)', filter: 'brightness(1.7)' }, { transform: 'none', filter: 'none' }], { duration: 230, easing: 'ease-out' });
+          slot.className = loaded ? 'full' : '';
         });
       });
     }
@@ -109,12 +118,27 @@ export class Plate {
   }
 
   set(facts: { hp: number; maxHp: number; shield?: number; stars?: number; power?: number; ammo?: number }): void {
+    if (facts.hp < this.hp) this.shiver((this.hp - facts.hp) / facts.maxHp);
+    this.hp = facts.hp;
     this.health.set(facts.hp);
     this.share.set(Math.round((facts.hp / facts.maxHp) * 200) / 200);
     this.shield.set(Math.ceil(((facts.shield ?? 0) / FULL_SHIELD) * 40) / 40);
     this.stars.set(facts.stars ?? 0);
     this.power.set(facts.power ?? 0);
     if (facts.ammo !== undefined) this.ammo?.set(Math.floor(facts.ammo * 20) * 5);
+  }
+
+  /** The bar shakes when health goes away, more for more of it. */
+  private shiver(share: number): void {
+    if (CALM) return;
+    const far = Math.min(0.32, 0.08 + share * 0.9);
+    const at = (x: number, y: number, size = 1) => ({ transform: `translate(${x * far}em, ${y * far}em) scale(${size})` });
+    this.bar.animate([at(0, 0, 1 + far * 0.5), at(-1, 0.4, 1 + far * 0.4), at(0.8, -0.4, 1 + far * 0.2), at(-0.4, 0.2), at(0, 0)], { duration: 220, easing: 'ease-out' });
+  }
+
+  /** Nothing is loaded yet. */
+  refuse(): void {
+    for (const slot of this.slots) slot.animate([{ transform: 'none', borderColor: '#ff4d4d', background: '#ff4d4d' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(2px)' }, { transform: 'none' }], { duration: 200 });
   }
 
   /** Yells a few words. False when they still hang in the air. */
@@ -159,6 +183,8 @@ interface Popped {
 const QUICK = 0.32;
 /** Damage from here on is shown big and yellow. */
 const BIG = 2000;
+/** How big a number is, from small hits to big ones. */
+const sizeOf = (amount: number): number => 0.82 + Math.min(0.4, amount / 3500);
 
 /** Everything that floats above the arena. */
 export class Plates {
@@ -190,9 +216,11 @@ export class Plates {
     if (inside) plate.move(at.x, at.y);
   }
 
-  number(x: number, y: number, text: string, kind: NumberKind): void {
+  /** `size`: 1 is normal, more damage is bigger. */
+  number(x: number, y: number, text: string, kind: NumberKind, size = 1): void {
     if (this.popped.length > 24) return;
     const node = el('div', { class: `number ${kind}` }, el('span', { text }));
+    if (size !== 1) node.style.setProperty('--size', size.toFixed(2));
     node.style.setProperty('--drift', `${Math.round(Math.random() * 40 - 20)}px`);
     this.layer.append(node);
     this.popped.push({ node, x: x + Math.random() * 0.4 - 0.2, y, left: 0.8 });
@@ -203,7 +231,7 @@ export class Plates {
     const sign = kind === 'taken' ? '-' : kind === 'heal' ? '+' : '';
     const last = this.popped.find((n) => n.sum?.id === id && n.sum.kind === kind && n.left > 0.8 - QUICK);
     if (!last?.sum) {
-      this.number(x, y, sign + amount, kind === 'dealt' && amount >= BIG ? 'super' : kind);
+      this.number(x, y, sign + amount, kind === 'dealt' && amount >= BIG ? 'super' : kind, sizeOf(amount));
       const added = this.popped.at(-1);
       if (added) added.sum = { id, kind, amount };
       return;
@@ -212,6 +240,7 @@ export class Plates {
     last.left = 0.8;
     const span = el('span', { text: sign + last.sum.amount, class: 'more' });
     last.node.replaceChildren(span);
+    last.node.style.setProperty('--size', sizeOf(last.sum.amount).toFixed(2));
     if (kind === 'dealt' && last.sum.amount >= BIG) last.node.className = 'number super';
   }
 
@@ -222,7 +251,7 @@ export class Plates {
         n.node.remove();
         return false;
       }
-      const at = this.stage.toScreen(n.x, 1.5, n.y);
+      const at = this.stage.toScreen(n.x, 1.8, n.y);
       n.node.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       return true;
     });

@@ -2,13 +2,13 @@
 // everybody is, and what is about to hurt.
 
 import type { Ability, DashAbility } from '../brawlers/types.ts';
-import { BODY_RADIUS, POWER_DAMAGE, TICK_RATE } from '../config.ts';
+import { BODY_RADIUS, EDGE, POWER_DAMAGE, TICK_RATE } from '../config.ts';
 import type { Point } from '../maps/types.ts';
 import { clamp, distance, headingTo, toRad, wrapDeg } from '../math.ts';
 import { abilityOf, type Fighter } from './fighter.ts';
 import type { Grid } from './grid.ts';
 import { TRAIN, trainComes } from './machines.ts';
-import { type FlyingBullet, type Lob, paceOf, sizeOf, skipsDone, splashOf, type Unit, type World } from './world.ts';
+import { type FlyingBullet, type Lob, paceOf, sizeOf, skipsDone, splashOf, touchOf, type Unit, type World } from './world.ts';
 
 /** A fan this wide is only good up close. */
 const WIDE = 15;
@@ -149,7 +149,7 @@ export function danger(world: World, f: Fighter, seen: Noticed, vx: number, vy: 
     // The moment when the two are closest to each other.
     const last = b.stopped ? AHEAD / 2 : Math.min(AHEAD, b.left / Math.max(1, speed));
     const t = square < 1e-6 ? 0 : clamp(-(x * wx + y * wy) / square, 0, last);
-    const gap = Math.hypot(x + wx * t, y + wy * t) - f.radius - (b.spec.skips ? splashOf(b.spec, skipsDone(b)) * 0.8 : sizeOf(b.spec, b.left - speed * t));
+    const gap = Math.hypot(x + wx * t, y + wy * t) - (b.spec.skips ? f.radius + splashOf(b.spec, skipsDone(b)) * 0.8 : touchOf(b.spec, sizeOf(b.spec, b.left - speed * t), f.radius));
     if (gap >= CLOSE) continue;
     const weight = b.spec.damage / 1100;
     // Deeper inside is worse, so there is always a better and a worse way to go.
@@ -157,7 +157,7 @@ export function danger(world: World, f: Fighter, seen: Noticed, vx: number, vy: 
   }
   for (const l of seen.lobs) {
     const t = Math.max(0, l.lands - world.tick) / TICK_RATE;
-    const gap = distance(f.x + vx * t, f.y + vy * t, l.x, l.y) - l.spec.radius - f.radius * 0.6;
+    const gap = distance(f.x + vx * t, f.y + vy * t, l.x, l.y) - l.spec.radius - f.radius * EDGE;
     if (gap < CLOSE) bad += (l.spec.damage / 1100) * (gap > 0 ? 1 - gap / CLOSE : 1 - gap * 0.5);
   }
   for (const p of world.pools) {

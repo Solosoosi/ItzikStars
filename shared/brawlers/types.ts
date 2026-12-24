@@ -126,7 +126,7 @@ export interface Bullet {
   range: number;
   /** Tiles per second. Slow is 8, normal is 11, very fast is 16. */
   speed: number;
-  /** How wide it is (radius in tiles). Default 0.18. */
+  /** How wide it is (radius in tiles). It is drawn exactly this big, and it hits what it touches. Default 0.18. */
   size?: number;
   /** Flies through enemies and hits all of them. */
   pierce?: boolean;

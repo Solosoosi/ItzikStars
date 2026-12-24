@@ -52,6 +52,11 @@ export class Self {
     this.ammo = ammo;
   }
 
+  /** Steps that you are ahead of what the room knows. */
+  get lead(): number {
+    return this.waiting.length;
+  }
+
   /** Starts counting again after a lost connection. */
   restart(): void {
     this.waiting = [];

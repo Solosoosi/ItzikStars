@@ -38,12 +38,14 @@ export const DIGGING = 0.9;
 export const WALL_AWAY = 1.9;
 
 /** Raise this when an old app can no longer talk to a new server, or when it would walk at another speed. */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 25;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;
-/** Slightly bigger than the walking size, so grazing shots count. */
-export const HIT_RADIUS = 0.5;
+/** Shots hit when they touch this circle around the feet. Not bigger than the body on the screen: nobody gets hit by something that flies past. */
+export const HIT_RADIUS = 0.4;
+/** Explosions, clouds and punches need more than a touch: this share of the circle has to be inside. */
+export const EDGE = 0.6;
 
 /** Walking speeds in tiles per second. */
 export const SPEEDS = { slow: 2.2, normal: 2.4, fast: 2.6, 'very fast': 2.8 } as const;

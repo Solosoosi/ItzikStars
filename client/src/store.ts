@@ -25,6 +25,8 @@ export interface Saved {
   /** How good the computer players are when you play alone. */
   bots: Exclude<BotSetting, 'off'>;
   sound: boolean;
+  /** The phone shakes a little when something hits you. */
+  buzz: boolean;
   /** Matches won on this device. */
   wins: number;
   /** Everything else that is counted, see `stats.ts`. */
@@ -56,6 +58,7 @@ function load(): Saved {
     drawings: [],
     bots: 'normal',
     sound: true,
+    buzz: true,
     wins: 0,
     stats: noStats(Date.now()),
     quality: 'auto',

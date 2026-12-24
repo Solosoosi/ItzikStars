@@ -1,5 +1,8 @@
 // Tiny helpers for building the menus.
 
+/** Somebody asked their phone or computer for less movement: then nothing shakes. */
+export const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 type Child = Node | string | number | null | undefined | false;
 
 interface Props {

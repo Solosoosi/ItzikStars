@@ -17,7 +17,7 @@ export const amon: BrawlerDef = {
     damage: 1080,
     range: 5.8,
     speed: 10.5,
-    size: 0.4,
+    size: 0.46,
     effects: { lifesteal: 0.2 },
     look: { shape: 'sunshine', color: '#ffc928' },
   },

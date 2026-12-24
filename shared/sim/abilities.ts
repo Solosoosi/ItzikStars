@@ -1,11 +1,11 @@
 // The building blocks every attack and super is made of. To invent a new kind of
 // ability: describe it in `brawlers/types.ts`, then teach the game what it does here.
 
-import type { Ability, DashAbility, ThrowAbility } from '../brawlers/types.ts';
+import type { Ability, DashAbility, ShootAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks, WALL_AWAY } from '../config.ts';
 import { distance, toDeg, toRad } from '../math.ts';
 import type { Fighter, Motion, Part } from './fighter.ts';
-import { blocksShots } from './grid.ts';
+import { blocksShots, type Grid } from './grid.ts';
 import type { World } from './world.ts';
 
 /** Seconds from the start of a jump until it lands this many tiles away. */
@@ -16,6 +16,47 @@ export const airTime = (jump: DashAbility, away: number): number =>
 const MUZZLE = 0.45;
 /** Shots that meet fly at least this far. */
 const MEETS_FROM = 2.2;
+
+/** Where one shot starts and which way it goes. */
+export interface Start {
+  x: number;
+  y: number;
+  /** Degrees. */
+  angle: number;
+  /** For those that meet: degrees of the curve, and how far away. */
+  bend?: number;
+  reach?: number;
+}
+
+/**
+ * All shots that leave together when somebody at this spot attacks. `n`: so many times before in this attack.
+ * Also used by the screen of whoever attacks, to show them right away. `stray` turns one that goes wrong.
+ */
+export function volleyOf(grid: Grid, from: { x: number; y: number }, ability: ShootAbility, angle: number, away: number, n = 0, twice = false, stray: () => number = () => 0): Start[] {
+  const count = (ability.bullets ?? 1) * (twice ? 2 : 1);
+  // Two next to each other stay so close that both can hit.
+  const spread = Math.max(ability.spread ?? 0, twice ? 8 : 0);
+  const { x, y } = from;
+  /** The edge of the body, but never the far side of a wall. */
+  const muzzle = (degrees: number): { x: number; y: number; clear: boolean } => {
+    const heading = toRad(degrees);
+    const [mx, my] = [x + Math.cos(heading) * MUZZLE, y + Math.sin(heading) * MUZZLE];
+    return grid.cast(x, y, mx, my, blocksShots) ? { x, y, clear: false } : { x: mx, y: my, clear: true };
+  };
+  const starts: Start[] = [];
+  for (let i = 0; i < count; i++) {
+    const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
+    if (ability.meets) {
+      const { clear, ...spot } = muzzle(angle);
+      starts.push({ ...spot, angle: angle + offset, bend: offset, reach: Math.min(ability.range, Math.max(MEETS_FROM, away - (clear ? MUZZLE : 0) + 0.35)) });
+      continue;
+    }
+    const aim = angle + offset + n * (ability.turns ?? 0) + stray();
+    const spot = muzzle(aim);
+    starts.push({ x: spot.x, y: spot.y, angle: aim });
+  }
+  return starts;
+}
 
 /** A jump that hunts looks this far around the chosen spot, in tiles. */
 const HUNTING = 3;
@@ -68,34 +109,11 @@ export function castAbility(world: World, f: Fighter, ability: Ability, slot: Pa
   switch (ability.kind) {
     case 'shoot': {
       const twice = f.doubleUntil > world.tick;
-      const count = (ability.bullets ?? 1) * (twice ? 2 : 1);
-      // Two next to each other stay so close that both can hit.
-      const spread = Math.max(ability.spread ?? 0, twice ? 8 : 0);
       // All clouds of one attack count as one, also when they leave one after the other.
       const hit = ability.cloud && new Map<number, number>();
+      const stray = () => (ability.misses && world.random() * 100 < ability.misses ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
       const volley = (n: number) => {
-        if (ability.meets) {
-          const ahead = toRad(angle);
-          const clear = !world.grid.cast(f.x, f.y, f.x + Math.cos(ahead) * MUZZLE, f.y + Math.sin(ahead) * MUZZLE, blocksShots);
-          const start = clear ? MUZZLE : 0;
-          const reach = Math.min(ability.range, Math.max(MEETS_FROM, away - start + 0.35));
-          for (let i = 0; i < count; i++) {
-            const bend = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
-            world.shoot(f, slot, ability, f.x + Math.cos(ahead) * start, f.y + Math.sin(ahead) * start, angle + bend, { bend, reach });
-          }
-          return;
-        }
-        for (let i = 0; i < count; i++) {
-          const offset = count === 1 ? 0 : (i / (count - 1) - 0.5) * spread;
-          const missed = ability.misses && world.random() * 100 < ability.misses;
-          const aim = angle + offset + n * (ability.turns ?? 0) + (missed ? (world.random() < 0.5 ? -1 : 1) * (20 + world.random() * 25) : 0);
-          const heading = toRad(aim);
-          // Start at the edge of the body, but never on the far side of a wall.
-          const x = f.x + Math.cos(heading) * MUZZLE;
-          const y = f.y + Math.sin(heading) * MUZZLE;
-          const clear = !world.grid.cast(f.x, f.y, x, y, blocksShots);
-          world.shoot(f, slot, ability, clear ? x : f.x, clear ? y : f.y, aim, { hit });
-        }
+        for (const { x, y, angle: aim, bend, reach } of volleyOf(world.grid, f, ability, angle, away, n, twice, stray)) world.shoot(f, slot, ability, x, y, aim, { hit, bend, reach });
       };
       volley(0);
       for (let n = 1; n < (ability.bursts ?? 1); n++) world.later(f, n * (ability.burstDelay ?? 0.1), () => volley(n));

@@ -21,7 +21,7 @@ export const goni: BrawlerDef = {
     meets: true,
     range: 6.2,
     speed: 12.5,
-    size: 0.28,
+    size: 0.3,
     effects: { slow: { percent: 25, seconds: 0.9 } },
     look: { shape: 'shirt', color: '#ff7ab8', others: [{ shape: 'jeans', color: '#4f7fc4' }, { shape: 'sock', color: '#ffd84a' }] },
   },
@@ -33,7 +33,7 @@ export const goni: BrawlerDef = {
     range: 2.4,
     hp: 900,
     walks: 2.7,
-    weapon: { damage: 150, every: 0.9, range: 4.2, speed: 10.5, size: 0.2, look: { shape: 'heart', color: '#2a2433' } },
+    weapon: { damage: 150, every: 0.9, range: 4.2, speed: 10.5, size: 0.23, look: { shape: 'heart', color: '#2a2433' } },
     house: { hp: 3000, most: 7, every: 1.5, sign: 'הסנטר' },
     body: {
       skin: '#f6f4f7',

@@ -23,7 +23,7 @@ export const dolev: BrawlerDef = {
   color: '#8a4fd0',
   hp: 5300,
   speed: 'normal',
-  reload: 1.55,
+  reload: 1.45,
   attack: {
     kind: 'shoot',
     name: 'Javelin',
@@ -31,10 +31,10 @@ export const dolev: BrawlerDef = {
     shout: "It's not you, it's me!",
     shoutsOften: 20,
     cooldown: 0.5,
-    damage: 1330,
+    damage: 1580,
     range: 6.4,
     speed: 12.5,
-    size: 0.3,
+    size: 0.24,
     look: { shape: 'javelin', color: '#6d3fc4' },
   },
   super: {
@@ -63,7 +63,7 @@ export const dolev: BrawlerDef = {
       name: 'Right Through',
       description: 'The javelin flies through everybody. Nobody is left out.',
       hebrew: { name: 'דרך כולם', description: 'הכידון עובר דרך כולם. אף אחד לא נשאר בחוץ.' },
-      change: { attack: { pierce: true, size: 0.33 } },
+      change: { attack: { pierce: true, size: 0.3 } },
     },
     {
       name: "Let's Take a Break",

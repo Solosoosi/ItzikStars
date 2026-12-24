@@ -5,14 +5,14 @@
 import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
-import type { Ability, BrawlerDef, Look, Pool, SummonAbility } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, Bullet, Look, Pool, SummonAbility } from '../../../shared/brawlers/types.ts';
 import { DIGGING, DT, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withStar } from '../../../shared/kit.ts';
 import { dress } from '../../../shared/skins.ts';
 import { buildDrawing } from '../../../shared/maps/drawn.ts';
 import { findMap, MAPS } from '../../../shared/maps/index.ts';
 import type { GameMap, Rail } from '../../../shared/maps/types.ts';
-import { clamp, distance, toDeg, toRad } from '../../../shared/math.ts';
+import { clamp, distance, distanceToSegment, toDeg, toRad } from '../../../shared/math.ts';
 import { findMode, MODES } from '../../../shared/modes/index.ts';
 import type { ModeDef, ModeState } from '../../../shared/modes/types.ts';
 import {
@@ -28,9 +28,12 @@ import {
   type WireStructure,
 } from '../../../shared/protocol.ts';
 import type { GameEvent, Source } from '../../../shared/sim/events.ts';
-import { abilityOf, type Slot } from '../../../shared/sim/fighter.ts';
+import { volleyOf } from '../../../shared/sim/abilities.ts';
+import { abilityOf, type Part, type Slot } from '../../../shared/sim/fighter.ts';
 import { PAD_REACH, TRAIN, trainOn } from '../../../shared/sim/machines.ts';
-import { Tile } from '../../../shared/sim/grid.ts';
+import { blocksShots, Tile } from '../../../shared/sim/grid.ts';
+import { spotAt, throwTime } from '../../../shared/sim/world.ts';
+import { buzz } from '../buzz.ts';
 import { modeGoal, modeName, ordinal, playerName, shoutOf, t } from '../lang/index.ts';
 import { type Sound, type SoundName, soundOf } from '../sound.ts';
 import { el, icon } from '../ui/dom.ts';
@@ -54,9 +57,12 @@ import { boxModel, BRICK, chillModel, engineModel, helperModel, houseModel, hous
 import { autoAim, type Target } from './autoaim.ts';
 import { Clock } from './clock.ts';
 import { Controls, type Request } from './controls.ts';
-import { bulletOf, Flights, jumpOf, poolOf, throwOf } from './flights.ts';
+import { type Body, bulletOf, Flights, jumpOf, poolOf, type Prey, throwOf } from './flights.ts';
 import { Self } from './self.ts';
 import { Track } from './track.ts';
+
+/** How far from the middle a shot touches a box, a helper, a house, a safe and a wall. */
+const BULK = [0.5, 0.45, 0.75, 0.8, 0.56];
 
 /** How many seconds you keep looking at the target. */
 const looksFor = (ability: Ability): number =>
@@ -160,6 +166,13 @@ export class Game {
   private look = { degrees: 0, until: 0 };
   /** Attacks shown right away, before the server said they happened. */
   private readonly early: [number[], number[]] = [[], []];
+  /** When you saw your own punches that the room did not tell about yet. */
+  private swung: number[] = [];
+  /** You, for shots of others that may hit you. */
+  private readonly myself: Prey = { you: true, bodies: () => (this.self.free && this.me.touchable ? [this.me] : []) };
+  /** Everything that your own shots can hit. */
+  private readonly others: Prey = { you: false, bodies: () => this.standing };
+  private standing: Body[] = [];
   /** When somebody whose attack keeps coming was heard for the last time. */
   private readonly heard = new WeakMap<FighterView, number>();
   private nextShot = 0;
@@ -210,6 +223,10 @@ export class Game {
     this.flights.onSplash = (x, y, radius, color) => {
       this.effects.splat(x, y, radius, color);
       this.noise('thud', x, y, 0.35 + radius * 0.25);
+    };
+    this.flights.onTouch = (x, y, size, color) => {
+      this.effects.splash(x, y, size, color);
+      this.noise('thud', x, y, 0.6);
     };
     this.aimView = new AimView(this.arena.grid, this.particles);
     this.stage.add(this.aimView.mesh);
@@ -498,11 +515,20 @@ export class Game {
     return this.me.has(Flag.HasBall);
   }
 
-  private abilityOf(slot: Slot): Ability {
-    if (slot === 1) return this.me.def.super;
+  private partOf(slot: Slot): Part {
+    if (slot === 1) return 1;
     // What you just did yourself is not in the news from the room yet.
     const waiting = this.unanswered(0).length % 2 === 1;
-    return abilityOf(this.me.def, this.me.has(Flag.Second) !== waiting ? 3 : 0);
+    return this.me.def.secondAttack && this.me.has(Flag.Second) !== waiting ? 3 : 0;
+  }
+
+  private abilityOf(slot: Slot): Ability {
+    return abilityOf(this.me.def, this.partOf(slot));
+  }
+
+  /** Seconds that your own screen is ahead: what you did in this time is still on its way to the room. */
+  private get lead(): number {
+    return clamp(this.self.lead * DT + this.waiting, 0, 0.35);
   }
 
   private attack({ slot, aim }: Request): void {
@@ -515,7 +541,10 @@ export class Game {
       shot = { angle: aim.angle, distance: aim.tiles ?? (aim.share ?? 1) * range };
     }
     this.wanted = { slot, ...shot };
-    if (slot === 0 && this.self.ammo < 1 && !this.hasBall && !this.stream) this.options.sound.play('empty');
+    if (slot === 0 && this.self.ammo < 1 && !this.hasBall && !this.stream) {
+      this.options.sound.play('empty');
+      this.me.plate.refuse();
+    }
   }
 
   /** What belongs to an ability besides the movement: something in the hands, and a shout. */
@@ -590,7 +619,7 @@ export class Game {
       const { slot, angle, distance: away } = this.wanted;
       const wire: WireCommand = [seq, move, slot, Math.round(angle * 10) % 3600, clamp(Math.round(away * 100), 0, 5000)];
       this.options.send({ t: 'in', c: [wire] });
-      this.showEarly(slot, angle);
+      this.showEarly(slot, angle, away);
       this.wanted = null;
       return;
     }
@@ -598,8 +627,9 @@ export class Game {
   }
 
   /** Shows your own attack without waiting for the server, when it will surely work. */
-  private showEarly(slot: Slot, angle: number): void {
-    const ability = this.abilityOf(slot);
+  private showEarly(slot: Slot, angle: number, away: number): void {
+    const part = this.partOf(slot);
+    const ability = abilityOf(this.me.def, part);
     const loaded = slot === 1 ? this.self.charge >= 1 && this.self.hacked <= 0 : this.self.ammo >= 1;
     if (!this.self.free || !loaded || this.now < this.nextShot || this.hasBall) return;
     const pump = this.me.has(Flag.Pumped) && this.me.def.super.kind === 'buff' ? this.me.def.super.pump : undefined;
@@ -607,8 +637,63 @@ export class Game {
     this.early[slot].push(this.now);
     this.look = { degrees: angle, until: this.now + looksFor(ability) };
     this.me.act(ability);
+    if (ability.kind !== 'shoot' || !ability.stream) this.controls.answer(slot);
+    if (slot === 1) buzz('super');
     this.perform(this.me, ability, angle);
     if (!this.goesOn(this.me, ability)) this.options.sound.play(slot === 1 ? 'super' : soundOf(ability));
+    this.launch(ability, part, angle, away);
+  }
+
+  /** Your own shots, throws and punches leave the moment you let go. The room still decides what they hit. */
+  private launch(ability: Ability, part: Part, angle: number, away: number): void {
+    const { me, self, flights } = this;
+    const { grid } = this.arena;
+    const again = (n: number, delay: number, run: (n: number) => void) => {
+      for (let i = 0; i < n; i++) {
+        const go = () => me.alive && self.free && run(i);
+        if (i === 0) go();
+        else this.soon(i * delay, go);
+      }
+    };
+    if (ability.kind === 'shoot') {
+      const spec = bulletOf(me.def, part);
+      // Nobody knows yet which ones go wrong.
+      if (!spec || ability.misses) return;
+      const special = me.def.super;
+      const twice = special.kind === 'buff' && !!special.double && me.has(Flag.Riding);
+      again(ability.bursts ?? 1, ability.burstDelay ?? 0.1, (n) => {
+        for (const { x, y, angle: a, bend, reach } of volleyOf(grid, { x: self.atX, y: self.atY }, ability, angle, away, n, twice)) {
+          flights.expect({ src: part, x, y, a, c: bend, r: reach }, spec, me.color, () => (me.alive ? me : null), this.others);
+          this.flash(x, y, a, spec);
+        }
+        // The more it hurts, the harder it kicks back.
+        const kick = clamp((ability.damage * (ability.bullets ?? 1)) / 2400, 0.12, 1);
+        me.jolt(toRad(angle + 180), kick * 0.8);
+        if (!ability.stream) this.stage.push(toRad(angle + 180), kick * 0.42);
+      });
+    } else if (ability.kind === 'throw' && !ability.shake) {
+      const from = { x: self.atX, y: self.atY };
+      const to = spotAt(grid, from, angle, Math.min(away, ability.range));
+      flights.expectThrow(part, ability, me.color, from, to, throwTime(ability, distance(from.x, from.y, to.x, to.y)) * DT + this.lead);
+    } else if (ability.kind === 'punch' && !ability.yell) {
+      again(ability.hits ?? 1, ability.hitDelay ?? 0.12, () => {
+        this.swung.push(this.now);
+        const wild = (Math.random() * 2 - 1) * (ability.wild ?? 0);
+        this.effects.swing(me.x, me.y, toRad(angle + wild), ability.range, toRad(ability.angle), ability.color);
+      });
+    }
+  }
+
+  /** The flash at the hand when a shot leaves. */
+  private flash(x: number, y: number, angle: number, { look }: Bullet): void {
+    const heading = toRad(angle);
+    if (look.shape !== 'flame') this.effects.muzzle(x - Math.cos(heading) * 0.4, y - Math.sin(heading) * 0.4, heading, look.color);
+  }
+
+  /** Does this one come close to you? */
+  private threatens({ x, y, a, r }: Extract<GameEvent, { t: 'shot' }>, spec: Bullet): boolean {
+    const [heading, reach] = [toRad(a), r ?? spec.range];
+    return distanceToSegment(this.me.x, this.me.y, x, y, x + Math.cos(heading) * reach, y + Math.sin(heading) * reach) < 2.4;
   }
 
   /** Does the last sound of this never-ending attack still cover this one? */
@@ -699,6 +784,10 @@ export class Game {
       }
       case 'swing': {
         const view = this.fighters[event.id];
+        if (view === this.me) {
+          this.swung = this.swung.filter((at) => this.now - at < 0.6);
+          if (this.swung.shift() !== undefined) return;
+        }
         const ability = abilityOf(view.def, event.slot);
         const spot = this.spotOf(event.id);
         if (spot && ability.kind === 'punch' && ability.yell) {
@@ -715,9 +804,12 @@ export class Game {
         const spec = bulletOf(view.def, event.src, event.bit === 1);
         if (!spec) return;
         if (event.src === 3 || event.src === 0) view.shot = spec.look.shape;
-        this.flights.shoot(event, spec, view.color, () => (view.alive ? view : null));
+        if (view === this.me && this.flights.answer(event, spec)) return;
+        // Where you are now, the room only hears in a moment. So what flies at you is shown where it will be by then: what you dodge here, you dodge there.
+        const threat = view.relation === 'enemy' && this.self.free && this.threatens(event, spec);
+        this.flights.shoot(event, spec, view.color, () => (view.alive ? view : null), { rush: DT + (threat ? this.lead : 0), prey: threat ? this.myself : null });
         if (event.bit) return;
-        if (spec.look.shape !== 'flame') effects.muzzle(event.x - Math.cos(toRad(event.a)) * 0.4, event.y - Math.sin(toRad(event.a)) * 0.4, toRad(event.a), spec.look.color);
+        this.flash(event.x, event.y, event.a, spec);
         if (event.src === 2) {
           this.noise('shoot', event.x, event.y, 0.5);
           if (view.def.super.kind === 'summon' && view.def.super.weapon) this.helperAt(event.x, event.y)?.act({ ...view.def.super.weapon, kind: 'shoot', name: '', description: '' });
@@ -733,16 +825,26 @@ export class Game {
         this.flights.splat(event.id, event.x, event.y);
         return;
       case 'gone': {
-        const spec = this.flights.stop(event.id);
-        if (!spec) return;
-        effects.splash(event.x, event.y, spec.size ?? 0.18, spec.look.color);
-        this.noise('thud', event.x, event.y, 0.6);
+        const shot = this.flights.stop(event.id);
+        if (!shot) return;
+        const { spec, size, dx, dy } = shot;
+        // At its tip, where it touched something.
+        const [tx, ty] = [event.x + dx * size * 0.7, event.y + dy * size * 0.7];
+        effects.splash(tx, ty, size, spec.look.color);
+        const wall = [size + 0.1, 0.12, 0.3].map((more) => this.arena.grid.tileAt(event.x + dx * more, event.y + dy * more)).find(blocksShots);
+        if (wall !== undefined) {
+          const { crate, wall: stone } = THEMES[this.map.theme];
+          const sides = wall === Tile.Crate ? crate : stone;
+          effects.chips(tx, ty, Math.atan2(dy, dx), [sides.top, sides.side]);
+          this.noise('tock', event.x, event.y, 0.75);
+        } else this.noise('thud', event.x, event.y, 0.6);
         return;
       }
       case 'lob': {
         const view = this.fighters[event.by];
         const spec = throwOf(view.def, event.src);
-        if (spec) this.flights.throw(event, spec, view.color);
+        const threat = view.relation === 'enemy' && this.self.free && distance(event.tx, event.ty, this.me.x, this.me.y) < (spec?.radius ?? 0) + 2.4;
+        if (spec) this.flights.throw(event, spec, view.color, threat ? this.lead : 0);
         return;
       }
       case 'boom': {
@@ -859,6 +961,8 @@ export class Game {
         if (spot) effects.confetti(spot.x, spot.y, 70);
         stage.bump(0.9);
         this.options.sound.play('goal');
+        stage.lunge(0.05);
+        buzz('goal');
         return;
       }
       case 'emote': {
@@ -892,7 +996,16 @@ export class Game {
     const byMe = event.by === this.match.you;
     const atMe = event.id === this.match.you;
     const view = this.fighters[event.id];
-    if (view) view.character.hurt();
+    const hard = clamp(event.n / 2600, 0, 1);
+    const from = event.by >= 0 ? this.spotOf(event.by) : null;
+    const spot = view ?? this.things.get(event.id)?.track.newest;
+    // Away from whoever did it. Fire and storms come from nowhere.
+    const push = from && spot && event.by !== event.id ? Math.atan2(spot.y - from.y, spot.x - from.x) : null;
+    view?.character.hurt(hard);
+    if (push !== null && spot && (!view || view.present) && event.n > 60) {
+      view?.jolt(push, 0.35 + hard * 0.9);
+      this.effects.impact(spot.x - Math.cos(push) * 0.2, spot.y - Math.sin(push) * 0.2, push, this.fighters[event.by]?.color ?? '#ffffff', hard);
+    }
     // Nobody can stay angry after that.
     const by = this.fighters[event.by];
     const shape = by && (by.shot ?? bulletOf(by.def, 0)?.look.shape);
@@ -922,12 +1035,15 @@ export class Game {
     if (atMe) {
       tally.taken += event.n;
       this.hud.hurt();
-      this.stage.bump(0.25 + Math.min(0.35, event.n / 5000));
-      this.options.sound.play('hurt');
+      this.stage.bump(0.2 + Math.min(0.35, event.n / 5000));
+      if (push !== null) this.stage.push(push, 0.25 + hard * 0.75);
+      this.options.sound.play('hurt', { pitch: 1.12 - hard * 0.24 });
+      buzz(hard > 0.5 ? 'heavy' : 'hurt');
     } else {
       tally.dealt += event.n;
       if (this.options.practice) this.measure(event.n);
       this.noise('hit', tally.x, tally.y, 1);
+      if (hard > 0.45) this.noise('smack', tally.x, tally.y, 0.5 + hard * 0.5);
     }
   }
 
@@ -967,7 +1083,9 @@ export class Game {
       this.diedAt = this.now;
       this.controls.dropAim();
       this.stage.bump(0.8);
+      this.stage.lunge(0.08);
       this.options.sound.play('defeated');
+      buzz('defeated');
     }
     // In a small team you are out when the last one is.
     const mine = view.relation !== 'enemy';
@@ -976,8 +1094,11 @@ export class Game {
     }
     if (view === this.me) return;
     if (event.by === this.match.you) {
-      if (spot) this.plates.number(spot.x, spot.y, t('K.O.!'), 'super');
-      this.stage.bump(0.3);
+      // Above the damage, not on top of it.
+      if (spot) this.plates.number(spot.x, spot.y - this.stage.side * 0.95, t('K.O.!'), 'super', 1.15);
+      this.stage.bump(0.35);
+      this.stage.lunge(0.045);
+      buzz('knockout');
     }
   }
 
@@ -1001,8 +1122,21 @@ export class Game {
       view.update(dt);
       view.plate.show(view.present);
       if (!view.present) continue;
+      const among = this.arena.grid.inBush(view.x, view.y);
+      if (among !== view.among && view.x + view.y > 0) {
+        view.among = among;
+        const { bush } = THEMES[this.map.theme];
+        this.effects.leaves(view.x, view.y, [bush[1], bush[2]]);
+        this.noise('rustle', view.x, view.y, view === me ? 0.8 : 0.5);
+      }
       const mine = view === me;
       view.plate.set({ hp: view.hp, maxHp: view.maxHp, shield: view.shield, stars: view.carry, power: view.power, ammo: mine ? self.ammo : undefined });
+    }
+
+    this.standing = this.fighters.filter((view) => view.relation === 'enemy' && view.touchable);
+    for (const { wire, track } of this.things.values()) {
+      const spot = track.newest;
+      if (spot && !(wire[1] && wire[2] === me.player.team)) this.standing.push({ x: spot.x, y: spot.y, radius: BULK[wire[1]] });
     }
 
     this.followWithCamera(dt);
@@ -1025,7 +1159,12 @@ export class Game {
     this.controls.setAmmo(self.ammo, this.magazine);
     this.controls.setHacked(me.alive && self.hacked > 0);
     const ready = self.charge >= 1;
-    if (ready && !this.wasReady && me.alive) this.options.sound.play('ready');
+    if (ready && !this.wasReady && me.alive) {
+      this.options.sound.play('ready');
+      this.controls.answer(1);
+      buzz('ready');
+    }
+    this.hud.warn(me.alive && !this.results && me.maxHp > 0 && me.hp / me.maxHp < 0.3);
     this.wasReady = ready;
 
     this.stage.render();
@@ -1109,9 +1248,15 @@ export class Game {
       this.hud.watching(null);
       this.controls.node.classList.remove('idle');
       this.hud.comeback('');
+      // Thumbs only: with a mouse the camera would run away from the pointer.
+      const aim = this.controls.touch && this.self.free ? this.controls.aim : null;
+      const ability = aim && !this.hasBall ? this.abilityOf(aim.slot) : null;
+      const far = ability && 'range' in ability ? clamp((ability.range - 4) * 0.22, 0, 1.3) * (aim?.share ?? 1) : 0;
+      this.stage.lookTo(aim ? Math.cos(toRad(aim.angle)) * far : 0, aim ? Math.sin(toRad(aim.angle)) * far : 0, dt);
       this.stage.follow(me.x, me.y, dt);
       return;
     }
+    this.stage.lookTo(0, 0, dt);
     const { partner } = this;
     if (this.mode.respawn !== null || partner) {
       const left = (this.self.returnsAt - this.clock.latest(this.now)) / TICK_RATE;

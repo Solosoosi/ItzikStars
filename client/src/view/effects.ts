@@ -57,6 +57,36 @@ export class Effects {
     this.scatter(5, x, y, 0.55, color, 3.2, 0.055);
   }
 
+  /** A shot meets a body: a white flash, and sparks that fly on in the direction of the shot. `hard` from 0 to 1. */
+  impact(x: number, y: number, heading: number, color: ColorRepresentation, hard: number): void {
+    const big = 0.7 + hard * 0.6;
+    this.particles.emit({ shape: Shape.Burst, param: 8, x, y, z: 0.62, size: 0.22 * big, grow: 0.72 * big, color: '#ffffff', life: 0.11, turn: Math.random() * 6 });
+    this.particles.emit({ shape: Shape.Ring, param: 0.12, x, y, z: 0.62, size: 0.18 * big, grow: 0.62 * big, color, alpha: 0.9, life: 0.17 });
+    for (let i = 0; i < 4 + hard * 5; i++) {
+      const turn = heading + between(-0.75, 0.75);
+      const pace = between(3, 6.5) * big;
+      this.particles.emit({ shape: Shape.Puff, x, y, z: 0.62, size: between(0.045, 0.085) * big, grow: 0.01, color: i % 2 ? color : '#ffffff', life: between(0.18, 0.32), dx: Math.cos(turn) * pace, dy: Math.sin(turn) * pace, dz: between(0.5, 2.6), gravity: 9 });
+    }
+  }
+
+  /** Small pieces of a wall jump off where a shot hits it. */
+  chips(x: number, y: number, heading: number, colors: ColorRepresentation[]): void {
+    this.smoke(2, x, y, 0.35, '#ffffff', 0.12, 0.35);
+    for (let i = 0; i < 5; i++) {
+      const turn = heading + Math.PI + between(-1.1, 1.1);
+      const pace = between(1.2, 3);
+      this.particles.emit({ shape: Shape.Puff, x, y, z: 0.55, size: between(0.05, 0.1), grow: 0.02, color: any(colors), life: between(0.3, 0.5), dx: Math.cos(turn) * pace, dy: Math.sin(turn) * pace, dz: between(1.4, 3), gravity: 11 });
+    }
+  }
+
+  /** Leaves fly up when somebody runs into a bush. */
+  leaves(x: number, y: number, colors: ColorRepresentation[]): void {
+    for (let i = 0; i < 5; i++) {
+      const turn = Math.random() * Math.PI * 2;
+      this.particles.emit({ shape: Shape.Puff, x: x + Math.cos(turn) * 0.3, y: y + Math.sin(turn) * 0.3, z: between(0.4, 0.8), size: between(0.06, 0.1), grow: 0.03, color: any(colors), life: between(0.35, 0.6), dx: Math.cos(turn) * between(0.5, 1.6), dy: Math.sin(turn) * between(0.5, 1.6), dz: between(0.8, 2), gravity: 6 });
+    }
+  }
+
   /** Something soft and wet hits the floor and spreads over a circle. */
   splat(x: number, y: number, radius: number, color: ColorRepresentation): void {
     this.particles.emit({ shape: Shape.Area, flat: true, param: 0.09, x, y, z: 0.05, size: radius * 0.45, grow: radius, color, alpha: 0.95, life: 0.32 });

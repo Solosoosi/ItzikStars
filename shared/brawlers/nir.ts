@@ -17,7 +17,7 @@ export const nir: BrawlerDef = {
     damage: 990,
     range: 6.3,
     speed: 9.5,
-    size: 0.38,
+    size: 0.42,
     pierce: true,
     skips: { times: 3, splash: 0.6, grows: 0.3 },
     effects: { slow: { percent: 25, seconds: 1 } },
@@ -48,7 +48,7 @@ export const nir: BrawlerDef = {
       shoes: '#4a3424',
       item: { style: 'none' },
     },
-    weapon: { damage: 290, every: 0.75, range: 4.5, speed: 11, size: 0.2, look: { shape: 'jelly', color: '#f0b340' } },
+    weapon: { damage: 290, every: 0.75, range: 4.5, speed: 11, size: 0.23, look: { shape: 'jelly', color: '#f0b340' } },
     color: '#e0a526',
   },
   stars: [

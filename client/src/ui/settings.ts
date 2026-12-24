@@ -1,5 +1,6 @@
 import type { App } from '../app.ts';
 import { canFill } from '../browser.ts';
+import { buzz, canBuzz } from '../buzz.ts';
 import { APP_DOWNLOAD } from '../../../shared/config.ts';
 import { language, t, type Language, type Text } from '../lang/index.ts';
 import { cleanAddress, previewOnly } from '../net/address.ts';
@@ -63,6 +64,12 @@ export function settingsWindow(app: App): HTMLElement {
       app.setSound(value === 'on');
       again();
     }),
+    canBuzz &&
+      choice(t('Vibration'), [['on', t('On')], ['off', t('Off')]], saved.buzz ? 'on' : 'off', (value) => {
+        save({ buzz: value === 'on' });
+        buzz('knockout');
+        again();
+      }),
     choice<Quality>(t('Graphics'), [['auto', t('Automatic')], ['high', t('Pretty')], ['low', t('Quick')]], saved.quality, (quality) => {
       app.setQuality(quality);
       again();

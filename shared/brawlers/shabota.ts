@@ -7,7 +7,7 @@ export const shabota: BrawlerDef = {
   title: 'The ball sticks to the foot',
   role: 'Fighter',
   color: '#1fa971',
-  hp: 6100,
+  hp: 5800,
   speed: 'fast',
   reload: 1.5,
   attack: {
@@ -20,7 +20,7 @@ export const shabota: BrawlerDef = {
     damage: 1200,
     range: 5,
     speed: 13,
-    size: 0.3,
+    size: 0.35,
     bounces: 1,
     look: { shape: 'football', color: '#7b3ff2' },
   },

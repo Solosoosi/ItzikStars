@@ -12,7 +12,7 @@
 
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { Ability, BrawlerDef, HitEffects } from '../shared/brawlers/types.ts';
-import { DEFAULT_COOLDOWN, DT, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
+import { DEFAULT_COOLDOWN, DT, EDGE, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../shared/config.ts';
 import { withStar } from '../shared/kit.ts';
 import { flightTime } from '../shared/sim/tactics.ts';
 
@@ -62,7 +62,8 @@ export function damageAt(ability: Ability, away: number, target: BrawlerDef): { 
       const spread = ability.meets ? 0 : (ability.spread ?? 0);
       const offsets = Array.from({ length: count }, (_, i) => (count === 1 ? 0 : (i / (count - 1) - 0.5) * spread)).filter((a) => abs(a) < 80).map((a) => tan((a * PI) / 180) * away);
       const { cloud, skips, burstDelay = 0.1, bursts = 1 } = ability;
-      const size = cloud ? (cloud.size + (ability.size ?? 0.18)) / 2 : skips ? skips.splash + skips.grows * 0.5 - body * 0.6 : (ability.size ?? 0.18);
+      // How wide it is on the way, more or less, and how much of a body has to be inside.
+      const size = cloud ? (cloud.size + (ability.size ?? 0.18)) / 2 - body * (1 - EDGE) : skips ? skips.splash + skips.grows * 0.5 - body * (1 - EDGE) : ability.farDamage ? (ability.size ?? 0.18) * (0.7 + 0.6 * (away / ability.range)) : (ability.size ?? 0.18);
       const landed = hits(offsets, size + body, seconds + ((bursts - 1) * burstDelay) / 2, away, target) * (1 - (ability.misses ?? 0) / 100) * (ability.meets ? 0.85 : 1);
       const once = min(1, landed);
       const each = ability.damage + ((ability.farDamage ?? ability.damage) - ability.damage) * (away / ability.range);
@@ -80,7 +81,7 @@ export function damageAt(ability: Ability, away: number, target: BrawlerDef): { 
       if (away > ability.range + ability.radius) return none;
       // The others land around the first one, in any direction.
       const offsets = Array.from({ length: ability.count ?? 1 }, (_, i) => (i === 0 ? 0 : (i % 2 ? 0.7 : -0.7) * (ability.scatter ?? 1.5)));
-      const landed = hits(offsets, ability.radius + body * 0.5, max(0, seconds - SURPRISE) / ZIGZAG, away, target);
+      const landed = hits(offsets, ability.radius + body * EDGE, max(0, seconds - SURPRISE) / ZIGZAG, away, target);
       const { pool } = ability;
       return {
         alone: landed * ability.damage + min(1, landed) * ((pool?.damage ?? 0) * min(pool?.seconds ?? 0, 0.8) + (ability.effects?.burn?.damage ?? 0) + extra(ability.effects)),
@@ -88,7 +89,7 @@ export function damageAt(ability: Ability, away: number, target: BrawlerDef): { 
       };
     }
     case 'punch': {
-      if (away > ability.range + body * 0.6) return none;
+      if (away > ability.range + body * EDGE) return none;
       // Whoever gets hit many times walks out of the last ones.
       const all = ability.damage * (ability.hits ?? 1) * (ability.wild ? 1 - max(0, (ability.wild - 30) / 25) * (0.3 + 0.25 * (away / ability.range)) : ability.hits ? 0.92 : 0.96);
       return { alone: all + extra(ability.effects), crowd: all * 0.12 };

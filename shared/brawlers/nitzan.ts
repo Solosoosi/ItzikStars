@@ -21,7 +21,7 @@ export const nitzan: BrawlerDef = {
     damage: 280,
     range: 5.8,
     speed: 11,
-    size: 0.36,
+    size: 0.4,
     look: { shape: 'wave', color: '#2f7bff', others: [{ shape: 'wave', color: '#ffffff' }] },
   },
   super: {

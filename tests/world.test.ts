@@ -6,7 +6,7 @@ import type { Point } from '../shared/maps/types.ts';
 import { Grid, slide, Tile } from '../shared/sim/grid.ts';
 import { createFighter } from '../shared/sim/fighter.ts';
 import { wayOut } from '../shared/sim/tactics.ts';
-import { World } from '../shared/sim/world.ts';
+import { sizeOf, World } from '../shared/sim/world.ts';
 import { attack, brawler, drawMap, duel, press, run, sandbox, superAttack } from './helpers.ts';
 
 const OPEN = ['..........', '..........', '.1...2....', '..........', '..........'];
@@ -137,13 +137,29 @@ describe('shooting', () => {
     expect(turns.sort((a, b) => a - b)).toEqual([90, 270]);
   });
 
+  test('a shot only hits what it touches', () => {
+    const hits = (side: number, shape: Partial<ReturnType<typeof shot>> = {}) => {
+      const { world, me, foe } = duel(['.........', '.1...2...', '.........'], { attack: shot({ range: 6, size: 0.2, ...shape }) });
+      foe.y += side;
+      world.command(me, attack(0));
+      run(world, 1);
+      return foe.hp < foe.maxHp;
+    };
+    // The circle around the feet is 0.4 wide and the shot 0.2, to both sides.
+    expect(hits(0.58)).toBe(true);
+    expect(hits(0.63)).toBe(false);
+    expect(hits(-0.63)).toBe(false);
+    // What hurts more from far away also gets bigger on the way.
+    expect(sizeOf({ damage: 1, farDamage: 2, range: 10, speed: 1, size: 0.2, look: { shape: 'ball', color: '#ffffff' } }, 0)).toBeCloseTo(0.26);
+  });
+
   test('something bouncy splashes three times, and every splash is bigger', () => {
     const skips = { times: 3, splash: 0.5, grows: 0.5 };
     // The foe stands a bit to the side: only a big splash gets there.
     const rows = ['............', '.1..........', '............', '............'];
     const hits = (x: number) => {
       const { world, me, foe } = duel(rows.map((row, y) => (y === 2 ? `${row.slice(0, x)}2${row.slice(x + 1)}` : row)), { attack: shot({ range: 6, skips }) });
-      foe.y += 0.2;
+      foe.y += 0.1;
       world.command(me, attack(0));
       run(world, 1.2);
       return foe.hp < foe.maxHp;

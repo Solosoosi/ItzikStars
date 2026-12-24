@@ -276,6 +276,7 @@ export const HEBREW = {
   // Settings
   Language: 'שפה',
   Sound: 'צלילים',
+  Vibration: 'רטט',
   On: 'פועל',
   Off: 'כבוי',
   Graphics: 'גרפיקה',

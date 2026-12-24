@@ -26,7 +26,7 @@ The server runs `.ts` files directly in Node 24. So: `.ts` in every import, `imp
 - `client/src/net/`: `peers.ts` finds other devices (WebRTC, PeerJS meeting point), `hosting.ts` runs a room for them, `link.ts` talks to a server or a host
 - `shared/config.ts`: numbers for the whole game, the addresses of the website and the server, and the app download
 - `server/`: HTTP files, `/ws`, `/health`
-- `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
+- `client/src/game/`: the match on screen. `self.ts` predicts your own movement, `track.ts` smooths everybody else, `flights.ts` draws bullets: your own leave at once (`expect`), before the room answers, and those of enemies near you are shown where they will be when the room hears about your step. So what you dodge on the screen is dodged in the room (`tests/dodge.test.ts`). `client/src/buzz.ts`: vibration. `client/src/browser.ts` keeps phone browsers from zooming, scrolling and going dark
 - `client/src/view/`: 3D models made from simple shapes, no model files. Looks are in `view/looks/`
 - `client/src/lang/`: Hebrew. `t('Play again')` says a text in the chosen language, `he.ts` has the Hebrew for it
 - `client/src/ui/`: menus. `party.ts` is a room of up to three friends on one stage, `lobby.ts` the list for more or for playing against each other. `matches.ts`: the screen where you choose mode and map. `draw.ts`: the map maker (`client/src/drawings.ts` keeps the drawings on the device). `practice.ts`: changing brawlers on the training ground. `client/src/stats.ts` counts your matches on the device, for the statistics page. `client/src/phone.ts`: the line to the Android app (`MainActivity.java` has the other end)
@@ -47,6 +47,7 @@ An `id` never changes later: players' saved choices use it.
 
 ## Rules that are easy to break
 
+- What you see is what hits. A shot is drawn exactly as wide as its `size` (`measure` in `client/src/view/flying.ts` finds out how big a model is), a body is a circle around the feet (`HIT_RADIUS`), and the aim on the ground is as wide and as long as the shot. Clouds, explosions and punches need a bit more than a touch (`EDGE`). Never make a hit bigger than the picture: change `size`, and both change.
 - Raise `PROTOCOL_VERSION` in `shared/config.ts` when the messages in `shared/protocol.ts` change in a way old pages cannot read.
 - Names can be Hebrew. Show them with `nameOf()` from `client/src/ui/dom.ts`, and check long names.
 - Everything has to work with thumbs on a small sideways phone (844 × 390) and upright (390 × 800).

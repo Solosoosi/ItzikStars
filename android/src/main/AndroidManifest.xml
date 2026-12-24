@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- For the little shakes when something hits you. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The 3D graphics need this. Every phone since about 2014 has it. -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 

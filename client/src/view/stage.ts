@@ -15,6 +15,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { clamp } from '../../../shared/math.ts';
+import { CALM } from '../ui/dom.ts';
 import type { Theme } from './themes.ts';
 
 /** 'auto' starts pretty and gets simpler when the phone cannot keep up. */
@@ -23,6 +24,8 @@ export type Quality = 'auto' | 'high' | 'low';
 /** A long lens from high up: near and far look the same size, and walls hide little. */
 const FOV = 20;
 const PITCH = (61 * Math.PI) / 180;
+/** Tiles the camera may look past the far edge, so a name and a health bar there are not cut off. */
+const EDGE_ABOVE = 3;
 /** Visible width × height in tiles. Keeps it fair: a wide screen does not simply see more. */
 const VISIBLE_AREA = 292;
 
@@ -163,6 +166,13 @@ export class Stage {
   /** How many pixels wide one tile is on the page. */
   tile = 32;
   private shake = 0;
+  /** Pushed away for a moment, and back. In tiles. */
+  private readonly shove = { x: 0, y: 0, dx: 0, dy: 0 };
+  /** How much closer it is for a moment: 0.05 is 5 percent. */
+  private near = 0;
+  private nearGoal = 0;
+  /** How far it looks towards what you aim at. */
+  private readonly ahead = { x: 0, y: 0 };
   private time = 0;
   private readonly stopListening: () => void;
   /** How many tiles the camera may look past the edges: left and right, and at the bottom. */
@@ -222,17 +232,37 @@ export class Stage {
 
   /** Something big happened nearby. 1 is a lot. */
   bump(amount: number): void {
-    this.shake = Math.min(1, Math.max(this.shake, amount));
+    if (!CALM) this.shake = Math.min(1, Math.max(this.shake, amount));
+  }
+
+  /** One push in a direction: a hit, or the kick of your own shot. 1 is a lot. */
+  push(heading: number, amount: number): void {
+    if (CALM) return;
+    this.shove.dx += Math.cos(heading) * amount * 7;
+    this.shove.dy += Math.sin(heading) * amount * 7;
+  }
+
+  /** A short look from closer by, for the moments that count. */
+  lunge(amount = 0.05): void {
+    if (!CALM) this.nearGoal = Math.max(this.nearGoal, amount);
+  }
+
+  /** Shows more of where you aim, this many tiles. Zeros bring it back. */
+  lookTo(x: number, y: number, dt: number): void {
+    const pull = 1 - Math.exp(-dt * 5);
+    this.ahead.x += (x - this.ahead.x) * pull;
+    this.ahead.y += (y - this.ahead.y) * pull;
   }
 
   /** Looks at a spot in the arena, but never far past its edges. */
-  follow(x: number, y: number, dt: number, instantly = false): void {
+  follow(spotX: number, spotY: number, dt: number, instantly = false): void {
+    const [x, y] = [spotX + this.ahead.x, spotY + this.ahead.y];
     const { width: wide, up, down } = this.reach;
     const keep = (value: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(value, min, max));
     const targetX = keep(x, wide - this.overlook.side, this.mapWidth - wide + this.overlook.side);
     const [before, after] = this.side === 1 ? [up, down] : [down, up];
     // You stand a bit below the middle, so you see more of where the enemies come from.
-    const [top, bottom] = this.side === 1 ? [2.2, this.overlook.near] : [this.overlook.near, 2.2];
+    const [top, bottom] = this.side === 1 ? [EDGE_ABOVE, this.overlook.near] : [this.overlook.near, EDGE_ABOVE];
     const targetZ = keep(y - this.side * 0.3, before - top, this.mapHeight - after + bottom);
     const pull = instantly ? 1 : 1 - Math.exp(-dt * 9);
     this.focus.x += (targetX - this.focus.x) * pull;
@@ -241,12 +271,24 @@ export class Stage {
     this.time += dt;
     this.shake = Math.max(0, this.shake - dt * 2.6);
     const wobble = this.shake * this.shake * 0.45;
-    const x0 = this.focus.x + Math.sin(this.time * 47) * wobble;
-    const z0 = this.focus.z + Math.cos(this.time * 39) * wobble;
+    const { shove } = this;
+    for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) {
+      const part = Math.min(left, 1 / 120);
+      shove.dx += (-shove.x * 520 - shove.dx * 34) * part;
+      shove.dy += (-shove.y * 520 - shove.dy * 34) * part;
+      shove.x += shove.dx * part;
+      shove.y += shove.dy * part;
+    }
+    // In quickly, and out slowly.
+    this.near += (this.nearGoal - this.near) * (1 - Math.exp(-dt * 24));
+    this.nearGoal *= Math.exp(-dt * 6);
+    const distance = this.distance * (1 - this.near);
+    const x0 = this.focus.x + shove.x + Math.sin(this.time * 47) * wobble;
+    const z0 = this.focus.z + shove.y + Math.cos(this.time * 39) * wobble;
     this.camera.position.set(
       x0,
-      Math.sin(PITCH) * this.distance,
-      z0 + this.side * Math.cos(PITCH) * this.distance,
+      Math.sin(PITCH) * distance,
+      z0 + this.side * Math.cos(PITCH) * distance,
     );
     this.camera.lookAt(x0, 0, z0);
 

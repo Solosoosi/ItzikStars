@@ -2,10 +2,10 @@
 // plate and everything that shows what state they are in.
 
 import type { Ability, BrawlerDef, DashAbility, ProjectileShape } from '../../../shared/brawlers/types.ts';
-import { DT, TICK_RATE } from '../../../shared/config.ts';
+import { DT, HIT_RADIUS, TICK_RATE } from '../../../shared/config.ts';
 import { Flag, type PlayerView, type WireFighter } from '../../../shared/protocol.ts';
 import { Track } from '../game/track.ts';
-import { Character } from './character.ts';
+import { Character, Spring } from './character.ts';
 import type { Effects } from './effects.ts';
 import { type Particles, Shape } from './particles.ts';
 import type { Plate, Relation } from './plates.ts';
@@ -85,7 +85,11 @@ export class FighterView {
   /** Tiles that the ball at their feet rolled. */
   rolled = 0;
   /** Seconds left of flickering, right after a hack. */
+  /** Stood in a bush in the last picture. */
+  among = false;
   private glitch = 0;
+  private readonly swayX = new Spring(460, 26);
+  private readonly swayY = new Spring(460, 26);
 
   constructor(options: {
     player: PlayerView;
@@ -139,6 +143,16 @@ export class FighterView {
     return this.seen && this.alive;
   }
 
+  /** How far from the middle a shot touches them, in tiles. */
+  get radius(): number {
+    return HIT_RADIUS * this.size;
+  }
+
+  /** Shots can hit them: here, not in the air, and not safe after coming back. */
+  get touchable(): boolean {
+    return this.present && !this.hop && !this.has(Flag.Immune);
+  }
+
   learn(step: number, wire: WireFighter): void {
     const [, x, y, facing, hp, maxHp, flags, carry, power, shield] = wire;
     this.track.push(step, x / 100, y / 100, facing);
@@ -174,6 +188,12 @@ export class FighterView {
   /** Very angry, thanks to the super. */
   private get raging(): boolean {
     return this.has(Flag.Pumped) && this.def.super.kind === 'buff' && !!this.def.super.rage;
+  }
+
+  /** The body gives way a little: from a hit, or from its own shot. Only what you see moves. */
+  jolt(heading: number, amount: number): void {
+    this.swayX.kick(Math.cos(heading) * amount * 6);
+    this.swayY.kick(Math.sin(heading) * amount * 6);
   }
 
   /** A hack got them. */
@@ -256,7 +276,7 @@ export class FighterView {
     this.glitch -= dt;
     // Jumps to the side and back, like a bad picture.
     const jump = this.glitch > 0 ? Math.sign(Math.sin(this.time * 55)) * 0.07 * Math.min(1, this.glitch * 3) : 0;
-    character.root.position.set(this.x + jump, 0, this.y);
+    character.root.position.set(this.x + jump + this.swayX.update(0, dt), 0, this.y + this.swayY.update(0, dt));
     character.fade = this.fade;
     character.update(dt, {
       speed: this.hop || (this.has(Flag.Riding) && !this.dribbling) ? 0 : speed,
@@ -290,7 +310,7 @@ export class FighterView {
       particles.draw({ shape: Shape.Dashes, flat: true, param: 0.16, x, y, z: 0.03, size: 0.76 * this.size + pulse * 0.03, color: '#ffd23f', alpha: fade });
     }
     particles.draw({ shape: Shape.Puff, flat: true, x, y, z: 0.03, size: 0.42 * this.size, color: '#1b1430', alpha: 0.26 * fade });
-    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.55 * this.size, color: this.color, alpha: 0.95 * fade });
+    particles.draw({ shape: Shape.Ring, flat: true, param: 0.17, x, y, z: 0.035, size: 0.52 * this.size, color: this.color, alpha: 0.95 * fade });
 
     const aura = this.def.stars[this.player.star].perk?.aura;
     if (aura) {

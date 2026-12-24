@@ -14,7 +14,7 @@ export const avinoam: BrawlerDef = {
     kind: 'throw',
     name: 'Flying Flip-Flop',
     description: 'Throws a flip-flop over walls. The smell stays where it lands.',
-    damage: 950,
+    damage: 850,
     range: 5.6,
     radius: 1.4,
     pool: { radius: 1.5, seconds: 2, damage: 450, color: '#a7c957' },

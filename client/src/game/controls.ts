@@ -7,7 +7,7 @@
 
 import { toDeg, wrapDeg } from '../../../shared/math.ts';
 import type { Slot } from '../../../shared/sim/fighter.ts';
-import { el, icon } from '../ui/dom.ts';
+import { CALM, el, icon } from '../ui/dom.ts';
 
 /** How far a stick can be pulled, compared to its size. */
 const PULL = 0.44;
@@ -94,6 +94,15 @@ class Stick {
     if (this.strength > DEAD * 1.3) this.pulled = true;
     this.knob.style.transform = `translate(${this.x * this.reach}px, ${this.y * this.reach}px)`;
     this.node.classList.toggle('cancel', this.pulled && this.strength < DEAD);
+  }
+
+  /** A ring jumps out of the button. */
+  ripple(): void {
+    if (CALM || !this.node.offsetWidth) return;
+    const ring = el('i', { class: 'ripple' });
+    this.node.append(ring);
+    ring.animate([{ transform: 'scale(0.5)', opacity: 0.9 }, { transform: 'scale(1.25)', opacity: 0 }], { duration: 320, easing: 'ease-out' }).onfinish = () => ring.remove();
+    this.knob.animate([{ scale: '0.78' }, { scale: '1.12', offset: 0.55 }, { scale: '1' }], { duration: 260, easing: 'ease-out' });
   }
 
   release(): void {
@@ -186,6 +195,11 @@ export class Controls {
     node.dataset.ammo = String(percent);
     node.style.setProperty('--ammo', `${percent}%`);
     node.classList.toggle('empty', ammo < 1);
+  }
+
+  /** Something left your hands, or the super just got ready: the button shows that it heard you. */
+  answer(slot: Slot): void {
+    (slot === 1 ? this.special : this.attack).ripple();
   }
 
   /** Locks the super. */
