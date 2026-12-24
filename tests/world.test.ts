@@ -153,6 +153,19 @@ describe('shooting', () => {
     expect(sizeOf({ damage: 1, farDamage: 2, range: 10, speed: 1, size: 0.2, look: { shape: 'ball', color: '#ffffff' } }, 0)).toBeCloseTo(0.26);
   });
 
+  test('only a real hit counts as one, and not the fire after it', () => {
+    const { world, me } = duel(['.....', '.1.2.', '.....'], { attack: shot({ effects: { burn: { damage: 400, seconds: 2 } } }) });
+    const hits: (1 | undefined)[] = [];
+    world.command(me, attack(0));
+    run(world, 2.5, () => {
+      for (const e of world.events) if (e.t === 'hit') hits.push(e.struck);
+      world.events.length = 0;
+    });
+    expect(hits[0]).toBe(1);
+    expect(hits.length).toBeGreaterThan(2);
+    expect(hits.slice(1).every((struck) => struck === undefined)).toBe(true);
+  });
+
   test('something bouncy splashes three times, and every splash is bigger', () => {
     const skips = { times: 3, splash: 0.5, grows: 0.5 };
     // The foe stands a bit to the side: only a big splash gets there.

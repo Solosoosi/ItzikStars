@@ -33,7 +33,8 @@ export type GameEvent =
   | { t: 'buff'; id: number; slot: Part }
   /** Nobody in the other teams can use a super for a while. */
   | { t: 'hack'; id: number }
-  | { t: 'hit'; id: number; n: number; by: number }
+  /** `struck`: something really hit them. Without it, it is fire, poison, a puddle or the storm. */
+  | { t: 'hit'; id: number; n: number; by: number; struck?: 1 }
   | { t: 'heal'; id: number; n: number }
   /** `train`: it was the train. */
   | { t: 'ko'; id: number; by: number; train?: 1 }

@@ -1002,8 +1002,8 @@ export class Game {
     // Away from whoever did it. Fire and storms come from nowhere.
     const push = from && spot && event.by !== event.id ? Math.atan2(spot.y - from.y, spot.x - from.x) : null;
     view?.character.hurt(hard);
-    if (push !== null && spot && (!view || view.present) && event.n > 60) {
-      view?.jolt(push, 0.35 + hard * 0.9);
+    if (push !== null && spot && (!view || view.present) && event.struck) {
+      view?.jolt(push, 0.2 + hard);
       this.effects.impact(spot.x - Math.cos(push) * 0.2, spot.y - Math.sin(push) * 0.2, push, this.fighters[event.by]?.color ?? '#ffffff', hard);
     }
     // Nobody can stay angry after that.
@@ -1035,8 +1035,8 @@ export class Game {
     if (atMe) {
       tally.taken += event.n;
       this.hud.hurt();
-      this.stage.bump(0.2 + Math.min(0.35, event.n / 5000));
-      if (push !== null) this.stage.push(push, 0.25 + hard * 0.75);
+      this.stage.bump((event.struck ? 0.2 : 0.1) + Math.min(0.35, event.n / 5000));
+      if (push !== null && event.struck) this.stage.push(push, 0.1 + hard * 0.9);
       this.options.sound.play('hurt', { pitch: 1.12 - hard * 0.24 });
       buzz(hard > 0.5 ? 'heavy' : 'hurt');
     } else {

@@ -640,8 +640,8 @@ export class World {
     for (const s of this.structures) if (s.alive && s.team !== team) yield s;
   }
 
-  /** Takes health away. `charges` tells whether it fills the attacker's super. */
-  hurt(target: Unit, amount: number, by: Fighter | null, charges: boolean): number {
+  /** Takes health away. `charges` tells whether it fills the attacker's super, `struck` whether something really hit them. */
+  hurt(target: Unit, amount: number, by: Fighter | null, charges: boolean, struck = false): number {
     if (!target.alive || this.rules.result) return 0;
     if (target.kind === 'fighter') {
       if (target.immuneUntil > this.tick || isAirborne(target)) return 0;
@@ -666,7 +666,7 @@ export class World {
     const taken = Math.min(Math.round(amount - shielded), target.hp);
     const dealt = Math.round(shielded + taken);
     target.hp -= taken;
-    this.events.push({ t: 'hit', id: target.id, n: amount, by: by?.id ?? -1 });
+    this.events.push({ t: 'hit', id: target.id, n: amount, by: by?.id ?? -1, ...(struck && { struck: 1 as const }) });
     if (by && by !== target) {
       if (target.kind === 'fighter') by.stats.damage += dealt;
       by.foe = { unit: target, at: this.tick };
@@ -718,7 +718,7 @@ export class World {
     if (target.kind === 'fighter' && this.dodges(target)) return;
     const { grudge } = by.def;
     if (grudge && target.kind === 'fighter' && target.def.id === grudge.against) damage *= 1 + grudge.percent / 100;
-    const dealt = this.hurt(target, damage * this.strength(by), by, src === 0 || src === 3);
+    const dealt = this.hurt(target, damage * this.strength(by), by, src === 0 || src === 3, true);
     if (target.kind === 'fighter' && target.alive && !wasImmune) {
       for (const { sight } of by.perks) if (sight) target.revealedUntil = Math.max(target.revealedUntil, this.tick + ticks(REVEAL_SECONDS + sight));
     }
