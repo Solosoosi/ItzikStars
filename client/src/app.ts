@@ -136,6 +136,8 @@ export class App {
   private resultsTimer = 0;
   /** Until then somebody may be doing something. Work that can wait waits. In seconds. */
   private calmFrom = performance.now() / 1000 + 1.5;
+  /** So many more seconds a new page slides in. Small pictures wait for that, so it does not stutter. */
+  private settling = 0;
   /** A finger is on the screen, so the buttons must stay where they are. */
   private pressing = false;
   private stale = false;
@@ -278,7 +280,8 @@ export class App {
     game?.act(dt, at);
     this.link?.tick(dt);
     this.practice?.link.tick(dt);
-    if (this.portraits.work(this.screen, !game && at > this.calmFrom)) {
+    if (this.settling > 0) this.settling -= Math.min(dt, 0.05);
+    else if (this.portraits.work(this.screen, !game && at > this.calmFrom)) {
       this.showcase.redraw();
       this.calmFrom = Math.max(this.calmFrom, at + 0.15);
     }
@@ -330,6 +333,7 @@ export class App {
   }
 
   private draw(entering: boolean): void {
+    if (entering) this.settling = 0.35;
     this.stale = false;
     if (this.place === 'match') {
       if (this.game && this.page !== this.game.node) {

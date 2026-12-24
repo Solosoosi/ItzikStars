@@ -26,6 +26,9 @@ const until = (page, code, seconds) =>
     () => false,
   );
 
+/** Everything that slides in has arrived. That takes a moment on a computer that draws without a graphics card. */
+const arrived = (page) => until(page, () => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity), 20);
+
 /** Buttons that stick out of the part of the page you can see. */
 const outside = () =>
   [...document.querySelectorAll('.screen button, .screen input, .hud > button')]
@@ -59,11 +62,13 @@ async function tour(browser, shape, phone, brawler) {
   await page.goto(SITE);
   check(`${shape}: the game starts`, await until(page, () => document.body.dataset.ready, 90));
   await page.waitForTimeout(1000);
+  await arrived(page);
   await picture('1-start');
   check(`${shape}: every button is on the screen`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
 
   await page.tap('.tools .chip.words');
   check(`${shape}: Hebrew runs from right to left`, await until(page, () => document.documentElement.dir === 'rtl', 20));
+  await arrived(page);
   check(`${shape}: every button is on the screen in Hebrew`, (await page.evaluate(outside)) === '', await page.evaluate(outside));
 
   await page.tap('.sign');
