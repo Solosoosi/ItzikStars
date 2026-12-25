@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { Self } from '../client/src/game/self.ts';
 import { BRAWLERS } from '../shared/brawlers/index.ts';
 import type { GadgetAbility } from '../shared/brawlers/types.ts';
-import { DT, GADGET_USES, GADGET_WAIT, MAX_AMMO } from '../shared/config.ts';
+import { DT, MAX_AMMO, ticks } from '../shared/config.ts';
 import { gadgetsOf, readKit, withKit } from '../shared/kit.ts';
 import { distance } from '../shared/math.ts';
 import type { WireSelf } from '../shared/protocol.ts';
@@ -18,39 +18,46 @@ const OPEN = ['..........', '..........', '.1.2......', '..........', '.........
 const FAR = ['..............', '..............', '.1..........2.', '..............', '..............'];
 const WALL = ['..............', '.1..###.....2.', '..............'];
 
-const words = { name: 'Gadget', description: '', color: '#ffffff', logo: 'sandwich' as const };
+/** Seconds until a gadget of these tests works again. */
+const WAIT = 4;
+const words = { name: 'Gadget', description: '', color: '#ffffff', logo: 'sandwich' as const, recharge: WAIT };
 const fist: GadgetAbility = { ...words, kind: 'punch', damage: 500, range: 3, angle: 360 };
 const climb: GadgetAbility = { ...words, kind: 'buff', climbs: { seconds: 1 } };
 const blink: GadgetAbility = { ...words, kind: 'dash', damage: 0, range: 4, speed: 20, teleport: true };
 const gadget = (angle = 0, away = 3) => press({ fire: { slot: 4, angle, distance: away } });
 
 describe('the green button', () => {
-  test('works three times in a match, and needs a break in between', () => {
+  test('works again and again, but needs some time to recharge in between', () => {
     const { world, me, foe } = duel(OPEN, { gadget: { ...fist, damage: 100 } });
     const before = foe.hp;
     world.command(me, gadget());
     run(world, 1);
     expect(foe.hp).toBe(before - 100);
-    expect(me.gadgets).toBe(GADGET_USES - 1);
-    // Too early: nothing happens, and nothing is lost.
+    // Too early: nothing happens, and it does not take longer because of that.
     world.command(me, gadget());
     run(world, 1);
-    expect(me.gadgets).toBe(GADGET_USES - 1);
-    for (let i = 0; i < 6; i++) {
-      run(world, GADGET_WAIT);
+    expect(foe.hp).toBe(before - 100);
+    run(world, WAIT - 2);
+    for (let i = 1; i <= 6; i++) {
       world.command(me, gadget());
+      expect(me.gadgetsUsed).toBe(1 + i);
+      run(world, WAIT);
     }
-    expect(me.gadgets).toBe(0);
-    expect(me.gadgetsUsed).toBe(GADGET_USES);
   });
 
-  test('is not new again after a knockout', () => {
+  test('every gadget has its own time', () => {
+    const { world, me } = duel(OPEN, { gadget: { ...climb, recharge: 7 } });
+    world.command(me, gadget());
+    expect(me.gadgetAt - world.tick).toBe(ticks(7));
+  });
+
+  test('goes on recharging after a knockout', () => {
     const { world, me, foe } = duel(OPEN, { gadget: fist }, {}, sandbox({ respawn: 1 }));
     world.command(me, gadget());
     world.hurt(me, 99999, foe, true);
     run(world, 1.5);
     expect(me.alive).toBe(true);
-    expect(me.gadgets).toBe(GADGET_USES - 1);
+    expect(me.gadgetAt - world.tick).toBe(ticks(WAIT) - ticks(1.5));
   });
 
   test('works right after an attack, needs no ammo and fills no super', () => {
@@ -68,11 +75,11 @@ describe('the green button', () => {
     world.hack(foe, 1);
     expect(isHacked(me, world.tick)).toBe(true);
     world.command(me, gadget());
-    expect(me.gadgets).toBe(GADGET_USES);
+    expect(me.gadgetsUsed).toBe(0);
     run(world, 1.2);
     me.stunUntil = world.tick + 10;
     world.command(me, gadget());
-    expect(me.gadgets).toBe(GADGET_USES);
+    expect(me.gadgetsUsed).toBe(0);
   });
 
   test('everybody can use both of theirs, in every direction, without breaking anything', () => {
@@ -80,7 +87,7 @@ describe('the green button', () => {
       for (const angle of [0, 135, 270]) {
         const { world, me } = duel(WALL, def);
         world.command(me, gadget(angle, 4));
-        expect(me.gadgets, def.id).toBe((def.gadget?.uses ?? GADGET_USES) - 1);
+        expect(me.gadgetsUsed, def.id).toBe(1);
         run(world, 8, () => world.command(me, press({ move: (world.tick * 3) % 360 })));
         expect(world.grid.fits(me.x, me.y, 0.3), def.id).toBe(true);
       }
@@ -126,7 +133,7 @@ describe('kinds of gadgets', () => {
     // Three and a half tiles away is inside of the wall.
     expect(world.grid.fits(me.x, me.y, 0.35)).toBe(true);
     world.command(me, press({ move: -1 }));
-    run(world, GADGET_WAIT);
+    run(world, WAIT);
     world.command(me, gadget(0, 6));
     expect(me.x).toBeGreaterThan(7);
   });
@@ -146,7 +153,7 @@ describe('kinds of gadgets', () => {
     me.hp = 1000;
     run(world, 2.5);
     me.hp = 3000;
-    run(world, GADGET_WAIT - 2.4);
+    run(world, WAIT - 2.4);
     me.hp = 4000;
     world.command(me, gadget());
     expect(me.hp).toBeGreaterThanOrEqual(4000);
@@ -193,13 +200,17 @@ describe('kinds of gadgets', () => {
     }
   });
 
-  test('training pays off: the second time does more', () => {
-    const { world, me } = duel(FAR, { gadget: { ...words, kind: 'buff', pump: { damage: 20, rate: 0, seconds: 2, grows: true } } });
+  test('training pays off: every time does more, up to the third, and a knockout ends it', () => {
+    const { world, me, foe } = duel(FAR, { gadget: { ...words, kind: 'buff', pump: { damage: 20, rate: 0, seconds: 2, grows: true } } }, {}, sandbox({ respawn: 1 }));
+    for (const damage of [0.2, 0.4, 0.6, 0.6]) {
+      world.command(me, gadget());
+      expect(me.pump?.damage).toBeCloseTo(damage);
+      run(world, WAIT + 0.1);
+    }
+    world.hurt(me, 99999, foe, true);
+    run(world, 1.5);
     world.command(me, gadget());
     expect(me.pump?.damage).toBeCloseTo(0.2);
-    run(world, GADGET_WAIT + 0.1);
-    world.command(me, gadget());
-    expect(me.pump?.damage).toBeCloseTo(0.4);
   });
 
   test('an anchor pulls the first one all the way, but never past whoever threw it', () => {
@@ -316,7 +327,7 @@ test.each([
   const self = new Self(new Grid(map.width, map.height, map.tiles), MAX_AMMO);
   const facts = (): WireSelf => [
     300, 0, Math.round(walkingSpeed(me, world.tick) * 1000), 1, -1, 0, Math.round(me.vx * 1000), Math.round(me.vy * 1000),
-    me.gadgets, Math.max(0, me.gadgetAt - world.tick), Math.max(0, me.climbUntil - world.tick), 1,
+    Math.max(0, me.gadgetAt - world.tick), Math.max(0, me.climbUntil - world.tick), 1,
   ];
   world.step();
   self.update(world.tick, me.x, me.y, 0, 0, facts());
@@ -334,7 +345,8 @@ test.each([
     self.place(DT, 0, 0, world.tick);
     worst = Math.max(worst, distance(self.x, self.y, me.x, me.y));
     if (world.grid.tileAt(me.x, me.y) === Tile.Wall) onWall++;
-    expect(self.gadgets).toBe(i < 20 ? GADGET_USES : GADGET_USES - 1);
+    // Your own screen knows at once that it recharges.
+    expect(self.resting > 0).toBe(i >= 20);
   }
   if (kind === 'climbing') expect(onWall).toBeGreaterThan(5);
   expect(me.x, 'behind the wall').toBeGreaterThan(7);

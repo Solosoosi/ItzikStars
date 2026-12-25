@@ -11,7 +11,6 @@ import {
   DT,
   EDGE,
   FIRE_BUFFER,
-  GADGET_WAIT,
   MAX_AMMO,
   PICKUP_RADIUS,
   POWER_DAMAGE,
@@ -293,12 +292,11 @@ export class World {
   /** The green button. It works at any moment, also right after an attack, but not in the air and not while somebody holds them. */
   private useGadget(f: Fighter, { angle, distance: away }: Fire): boolean {
     const { gadget } = f.def;
-    if (!gadget || !f.alive || f.motion || f.gadgets < 1 || this.tick < f.gadgetAt || isStunned(f, this.tick) || isHacked(f, this.tick)) return false;
+    if (!gadget || !f.alive || f.motion || this.tick < f.gadgetAt || isStunned(f, this.tick) || isHacked(f, this.tick)) return false;
     // The football stays behind: it would get stuck on a wall, and a teleport into the goal is no fun.
     this.rules.dropBall?.(f);
-    f.gadgets--;
     f.gadgetsUsed++;
-    f.gadgetAt = this.tick + ticks(GADGET_WAIT);
+    f.gadgetAt = this.tick + ticks(gadget.recharge);
     const heading = wrapDeg(angle);
     // Whoever only does something good does not show up in a bush, and does not turn around.
     if (gadget.kind === 'buff') f.queued = null;
@@ -681,6 +679,8 @@ export class World {
     f.doubleUntil = 0;
     f.climbUntil = 0;
     f.standsUntil = 0;
+    // The gadget goes on recharging, but whoever got stronger with every one starts again.
+    f.gadgetsUsed = 0;
     f.past = [];
     f.upcoming = this.anySuper(f);
     f.respawnAt = -1;

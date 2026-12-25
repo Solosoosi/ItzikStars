@@ -7,7 +7,7 @@ export const omrezi: BrawlerDef = {
   title: 'The Israeli Marlon',
   role: 'Tank',
   color: '#e8485f',
-  hp: 8200,
+  hp: 8000,
   speed: 'fast',
   reload: 1.3,
   attack: {
@@ -44,6 +44,7 @@ export const omrezi: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'pull',
+    recharge: 14,
     name: 'Come Here!',
     description: 'Grabs everybody around him and pulls them close.',
     shout: 'Come here!',
@@ -57,6 +58,7 @@ export const omrezi: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'guitar',
+    recharge: 14,
     name: 'Guitar Solo',
     description: 'Three notes at once, four times. Loud, and they get much farther than his fists.',
     cooldown: 0.7,

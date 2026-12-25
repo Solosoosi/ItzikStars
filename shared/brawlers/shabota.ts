@@ -37,6 +37,7 @@ export const shabota: BrawlerDef = {
   gadget: {
     kind: 'shoot',
     logo: 'bowling',
+    recharge: 14,
     name: 'Strike!',
     description: 'Rolls a bowling ball that knocks everybody over like pins.',
     shout: 'Hayda Shabota!',
@@ -51,6 +52,7 @@ export const shabota: BrawlerDef = {
   secondGadget: {
     kind: 'dash',
     logo: 'tackle',
+    recharge: 16,
     name: 'Sliding Tackle',
     description: 'Slides over the grass and takes everybody off their feet.',
     damage: 850,

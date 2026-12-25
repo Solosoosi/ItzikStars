@@ -54,6 +54,7 @@ export const nir: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'lightning',
+    recharge: 18,
     name: 'Lightning',
     description: 'Lightning strikes everybody close by, and they freeze for a moment.',
     damage: 700,
@@ -66,6 +67,7 @@ export const nir: BrawlerDef = {
   secondGadget: {
     kind: 'punch',
     logo: 'hammer',
+    recharge: 18,
     name: 'Hammer',
     description: 'A really big hammer. That is all, and it is enough.',
     damage: 1150,

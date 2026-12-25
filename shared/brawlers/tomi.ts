@@ -49,6 +49,7 @@ export const tomi: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'melon',
+    recharge: 18,
     name: 'Watermelon',
     description: 'Straight from the field. A little one for everybody close by, and it heals.',
     radius: 4,
@@ -59,6 +60,7 @@ export const tomi: BrawlerDef = {
   secondGadget: {
     kind: 'buff',
     logo: 'tractor',
+    recharge: 18,
     name: 'Tractor',
     description: 'Drives a tractor for 3 seconds, right over everybody in the way.',
     speed: { percent: 40, seconds: 3 },

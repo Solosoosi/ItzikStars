@@ -142,15 +142,16 @@ async function tour(browser, shape, phone, brawler) {
   await picture('7-match');
   check(`${shape}: there is one button for a super and one for the gadget`, (await page.locator('.match .super').count()) === 1 && (await page.locator('.match .stick.gadget').count()) === 1);
   // Somebody who was just knocked out has to wait for a moment, so it tries more than once.
-  const left = () => page.evaluate(() => parseInt(document.querySelector('.stick.gadget')?.textContent ?? '', 10));
-  const all = await left();
-  for (let i = 0; i < 12 && (await left()) === all; i++) {
+  // While it recharges, the button shows how many seconds are left.
+  const left = () => page.evaluate(() => parseInt(document.querySelector('.stick.gadget b')?.textContent || '0', 10));
+  const resting = await left();
+  for (let i = 0; i < 12 && (await left()) === 0; i++) {
     const { x, y, width, height } = await page.locator('.stick.gadget').boundingBox();
     await thumb(page, 13, 'down', x + width / 2, y + height / 2);
     await thumb(page, 13, 'up', x + width / 2, y + height / 2);
     await page.waitForTimeout(1000);
   }
-  check(`${shape}: a tap uses the gadget`, (await left()) === all - 1, `${all} -> ${await left()}`);
+  check(`${shape}: a tap uses the gadget, and it recharges`, resting === 0 && (await left()) > 8, `${resting} -> ${await left()} s`);
   await picture('8-gadget');
 
   await page.tap('.exit');

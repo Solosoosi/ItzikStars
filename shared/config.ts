@@ -38,7 +38,7 @@ export const DIGGING = 0.9;
 export const WALL_AWAY = 1.9;
 
 /** Raise this when an old app can no longer talk to a new server, or when it would walk at another speed. */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 /** One tile is one unit, so every distance below is in tiles. */
 export const BODY_RADIUS = 0.4;
@@ -53,9 +53,6 @@ export const SPEEDS = { slow: 2.2, normal: 2.4, fast: 2.6, 'very fast': 2.8 } as
 export const MAX_AMMO = 3;
 /** Seconds between two attacks when an ability does not say otherwise. */
 export const DEFAULT_COOLDOWN = 0.45;
-/** How many times a gadget works in one match, and the seconds from one time to the next. */
-export const GADGET_USES = 3;
-export const GADGET_WAIT = 4;
 /** An attack pressed a moment too early still goes off when it can. */
 export const FIRE_BUFFER = 0.3;
 

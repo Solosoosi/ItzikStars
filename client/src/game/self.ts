@@ -2,7 +2,7 @@
 // server. When the server's answer arrives, small differences are smoothed out.
 
 import type { GadgetAbility } from '../../../shared/brawlers/types.ts';
-import { BODY_RADIUS, DT, GADGET_WAIT, ticks } from '../../../shared/config.ts';
+import { BODY_RADIUS, DT, ticks } from '../../../shared/config.ts';
 import type { WireSelf } from '../../../shared/protocol.ts';
 import { teleportSpot } from '../../../shared/sim/abilities.ts';
 import type { SuperPart } from '../../../shared/sim/fighter.ts';
@@ -37,8 +37,7 @@ export class Self {
   charge = 0;
   /** Steps until the super and the gadget work again. */
   hacked = 0;
-  /** How many times the gadget still works, and steps until it does again. */
-  gadgets = 0;
+  /** Steps until the gadget works again. */
   resting = 0;
   /** Steps left on top of the walls. */
   climbing = 0;
@@ -111,13 +110,12 @@ export class Self {
   }
 
   get gadgetReady(): boolean {
-    return this.free && this.gadgets > 0 && this.resting <= 0 && this.hacked <= 0;
+    return this.free && this.resting <= 0 && this.hacked <= 0;
   }
 
   /** What the gadget does to where you are happens on your screen at once. */
   private useGadget({ gadget, angle, away }: Use): void {
-    this.gadgets--;
-    this.resting = ticks(GADGET_WAIT);
+    this.resting = ticks(gadget.recharge);
     if (gadget.kind === 'buff' && gadget.climbs) this.climbing = ticks(gadget.climbs.seconds) - 1;
     if (gadget.kind !== 'dash' || !gadget.teleport) return;
     ({ x: this.atX, y: this.atY } = teleportSpot(this.grid, { x: this.atX, y: this.atY }, gadget, angle, away));
@@ -146,8 +144,8 @@ export class Self {
 
   /** The server says where you were after command number `ack`. */
   update(step: number, x: number, y: number, facing: number, ack: number, facts: WireSelf): void {
-    const [ammo, charge, speed, free, returnsAt, hacked, vx, vy, gadgets, resting, climbing, upcoming] = facts;
-    Object.assign(this, { hacked, gadgets, resting, climbing, upcoming });
+    const [ammo, charge, speed, free, returnsAt, hacked, vx, vy, resting, climbing, upcoming] = facts;
+    Object.assign(this, { hacked, resting, climbing, upcoming });
     this.ammo = ammo / 100;
     this.charge = charge / 100;
     this.speed = speed / 1000;

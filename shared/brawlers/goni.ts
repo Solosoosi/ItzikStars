@@ -7,7 +7,7 @@ export const goni: BrawlerDef = {
   title: 'The mall kid',
   role: 'Builder',
   color: '#4cc9f0',
-  hp: 4700,
+  hp: 4800,
   speed: 'normal',
   reload: 1.7,
   attack: {
@@ -54,8 +54,9 @@ export const goni: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'muscle',
+    recharge: 14,
     name: 'Push-ups',
-    description: 'Hits harder for 6 seconds. Every time he trains, he gets even stronger.',
+    description: 'Hits harder for 6 seconds, and every time even more. After a knockout he starts over.',
     cooldown: 0.9,
     pump: { damage: 20, rate: 0, seconds: 6, grows: true },
     pushups: true,
@@ -64,6 +65,7 @@ export const goni: BrawlerDef = {
   secondGadget: {
     kind: 'throw',
     logo: 'clothes',
+    recharge: 18,
     name: 'Pile of Clothes',
     description: 'A whole shelf comes down. Nobody runs fast under five sweaters.',
     damage: 300,
@@ -135,7 +137,7 @@ export const goni: BrawlerDef = {
     title: 'הילד סנטר',
     attack: { name: 'בגדים יד שנייה', description: "חולצה, ג'ינס וגרב עפים רחוק זה מזה ונפגשים בנקודה אחת. כדאי לכוון גם את המרחק!" },
     super: { name: 'הסנטר', description: 'מקים את הבית של הסנטר. ילדי סנטר יוצאים ממנו בלי הפסקה, עד שמישהו שובר אותו.' },
-    gadget: { name: 'שכיבות סמיכה', description: 'מכה חזק יותר ל־6 שניות. בכל פעם שהוא מתאמן הוא נהיה עוד יותר חזק.' },
+    gadget: { name: 'שכיבות סמיכה', description: 'מכה חזק יותר ל־6 שניות, ובכל פעם עוד יותר. אחרי שמפילים אותו מתחילים מהתחלה.' },
     secondGadget: { name: 'ערימת בגדים', description: 'מדף שלם נופל על כולם. קשה לרוץ מתחת לחמישה סוודרים.' },
   },
 };

@@ -333,7 +333,7 @@ export interface BuffAbility extends AbilityText {
   shield?: { percent: number; seconds: number };
   /** Walk faster. `percent: 30` means 30% faster. */
   speed?: { percent: number; seconds: number };
-  /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. With `grows` the second gadget does twice as much, and so on. */
+  /** Hits harder and attacks faster. `damage: 30` means 30% more, `rate: 50` means 50% faster. With `grows` the second gadget does twice as much and the third one three times, until a knockout. */
   pump?: { damage: number; rate: number; seconds: number; grows?: boolean };
   /** Gets red with anger for as long as `pump` lasts. */
   rage?: boolean;
@@ -434,12 +434,12 @@ export type GadgetLogo =
   | 'avner' | 'boycott' | 'rocket' | 'shake' | 'life' | 'tractor' | 'firewall' | 'avalanche' | 'tackle' | 'pouch' | 'listen' | 'helium' | 'pocket'
   | 'water' | 'jump';
 
-/** The green button. Any ability, but only a few times in a match. It does not fill the super. */
+/** The green button. Any ability, as often as it recharges. It does not fill the super. */
 export type GadgetAbility = Ability & {
   /** Players know what it does from this picture. Everybody has their own. */
   logo: GadgetLogo;
-  /** How many times in a match. Default 3. */
-  uses?: number;
+  /** Seconds until it works again. 12 to 20: the better it is, the longer it takes. */
+  recharge: number;
 };
 
 // -------------------------------------------------- star powers and add-ons

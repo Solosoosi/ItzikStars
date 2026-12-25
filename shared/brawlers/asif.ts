@@ -46,6 +46,7 @@ export const asif: BrawlerDef = {
   gadget: {
     kind: 'shoot',
     logo: 'boomerang',
+    recharge: 15,
     name: 'Boomerang',
     description: 'Goes through everybody, and hits them again on the way back.',
     damage: 850,
@@ -59,6 +60,7 @@ export const asif: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'pouch',
+    recharge: 12,
     name: 'Pouch Upside Down',
     description: 'Everything falls out of the pouch at once, and flies everywhere.',
     damage: 560,

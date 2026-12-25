@@ -61,6 +61,7 @@ export const dolev: BrawlerDef = {
   gadget: {
     kind: 'dash',
     logo: 'parkour',
+    recharge: 14,
     name: 'Parkour',
     description: 'A somersault over any wall.',
     damage: 0,
@@ -73,6 +74,7 @@ export const dolev: BrawlerDef = {
   secondGadget: {
     kind: 'punch',
     logo: 'listen',
+    recharge: 18,
     name: 'Listen Up!',
     description: 'Everybody around him has to stop for a moment and listen.',
     shout: 'Listen up!',

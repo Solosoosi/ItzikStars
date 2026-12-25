@@ -210,7 +210,6 @@ export class Match {
         Math.max(0, self.hackedUntil - world.tick),
         Math.round(self.vx * 1000),
         Math.round(self.vy * 1000),
-        self.gadgets,
         Math.max(0, self.gadgetAt - world.tick),
         Math.max(0, self.climbUntil - world.tick),
         self.upcoming,

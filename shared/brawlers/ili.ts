@@ -40,6 +40,7 @@ export const ili: BrawlerDef = {
   gadget: {
     kind: 'dash',
     logo: 'teleport',
+    recharge: 14,
     name: 'Teleport',
     description: 'Gone, and there again. Right through walls.',
     damage: 0,
@@ -51,6 +52,7 @@ export const ili: BrawlerDef = {
   secondGadget: {
     kind: 'buff',
     logo: 'life',
+    recharge: 20,
     name: 'Extra Life',
     description: 'A bit of health, and for 3 seconds nothing can knock him out.',
     heal: 400,

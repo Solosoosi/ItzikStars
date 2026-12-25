@@ -37,6 +37,7 @@ export const rotem: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'undo',
+    recharge: 18,
     name: 'Ctrl + Z',
     description: 'Takes back the last 2.5 seconds: the same place, and the same health.',
     rewinds: { seconds: 2.5 },
@@ -45,6 +46,7 @@ export const rotem: BrawlerDef = {
   secondGadget: {
     kind: 'throw',
     logo: 'firewall',
+    recharge: 19,
     name: 'Firewall',
     description: 'A row of fire right across the way. Good code, and very hot.',
     damage: 250,

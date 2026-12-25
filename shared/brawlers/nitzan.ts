@@ -41,6 +41,7 @@ export const nitzan: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'crown',
+    recharge: 17,
     name: 'King! Prince!',
     description: 'Cheers for the whole team. Everybody close by hits harder and faster.',
     shout: 'King! Prince!',
@@ -53,6 +54,7 @@ export const nitzan: BrawlerDef = {
   secondGadget: {
     kind: 'punch',
     logo: 'boycott',
+    recharge: 15,
     name: 'Boycott!',
     description: 'Shouts at everybody around him, and they can only walk very slowly for a while.',
     shout: 'Boycott!',

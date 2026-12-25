@@ -1,7 +1,7 @@
 // Pick your brawler and read what they can do.
 
 import { BRAWLERS } from '../../../shared/brawlers/index.ts';
-import type { Ability, BrawlerDef } from '../../../shared/brawlers/types.ts';
+import type { Ability, BrawlerDef, GadgetAbility } from '../../../shared/brawlers/types.ts';
 import { MAX_AMMO, SPEEDS } from '../../../shared/config.ts';
 import { findGear, type GearId, GEARS } from '../../../shared/gears.ts';
 import { gadgetsOf, withKit } from '../../../shared/kit.ts';
@@ -20,13 +20,16 @@ const SPEED_WORDS: Record<BrawlerDef['speed'], Text> = { slow: 'Slow', normal: '
 const fact = (name: IconName, label: string, value: string, share: number): HTMLElement =>
   el('div', { class: `fact is-${name}`, vars: { share: Math.max(0.08, Math.min(1, share)).toFixed(2) } }, icon(name), el('dt', { text: label }), el('dd', { text: value }), el('i'));
 
+/** How long a gadget takes to come back. */
+const recharge = ({ recharge: seconds }: GadgetAbility): HTMLElement => el('span', { class: 'recharge' }, icon('clock'), t('{n} s', { n: seconds }));
+
 const move = (def: BrawlerDef, ability: Ability, sign: HTMLElement, kind: string): HTMLElement => {
   const words = abilityWords(def, ability);
   return el(
     'div',
     { class: `move ${kind}` },
     sign,
-    el('div', {}, el('h3', { text: words.name, attrs: { dir: 'auto' } }), el('p', { text: words.description, attrs: { dir: 'auto' } })),
+    el('div', {}, el('h3', {}, el('bdi', { text: words.name }), 'recharge' in ability && recharge(ability as GadgetAbility)), el('p', { text: words.description, attrs: { dir: 'auto' } })),
   );
 };
 
@@ -63,12 +66,12 @@ function facts(def: BrawlerDef): HTMLElement[] {
 }
 
 /** A big button for one of two. A tap counts at once. */
-const oneOfTwo = (sign: HTMLElement, look: string, words: { name: string; description: string }, on: boolean, pick: () => void): HTMLElement =>
+const oneOfTwo = (sign: HTMLElement, look: string, words: { name: string; description: string }, on: boolean, pick: () => void, more?: HTMLElement): HTMLElement =>
   el(
     'button',
     { class: `star-power ${look}`, attrs: { 'aria-pressed': String(on) }, tap: pick },
     sign,
-    el('span', {}, el('b', { text: words.name, attrs: { dir: 'auto' } }), el('small', { text: words.description, attrs: { dir: 'auto' } })),
+    el('span', {}, el('b', {}, el('bdi', { text: words.name }), more), el('small', { text: words.description, attrs: { dir: 'auto' } })),
   );
 
 function starPowers(app: App, def: BrawlerDef, again: () => void): HTMLElement[] {
@@ -89,7 +92,7 @@ function gadgets(app: App, def: BrawlerDef, again: () => void): HTMLElement[] {
     app.click('pick');
     again();
   };
-  return [el('h4', { text: t('Your gadget: pick one') }), ...gadgetsOf(def).map((ability, i) => oneOfTwo(gadgetLogo(ability.logo), 'green', abilityWords(def, ability), kit.gadget === i, pick(i as 0 | 1)))];
+  return [el('h4', { text: t('Your gadget: pick one') }), ...gadgetsOf(def).map((ability, i) => oneOfTwo(gadgetLogo(ability.logo), 'green', abilityWords(def, ability), kit.gadget === i, pick(i as 0 | 1), recharge(ability)))];
 }
 
 /** The blue add-ons. `latest` is the one whose words are shown. */

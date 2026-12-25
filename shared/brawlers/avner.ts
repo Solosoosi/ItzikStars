@@ -39,6 +39,7 @@ export const avner: BrawlerDef = {
   gadget: {
     kind: 'summon',
     logo: 'wall',
+    recharge: 16,
     name: 'Sensei',
     description: 'Builds a little wall and ducks behind it. For a second nobody can hurt him.',
     range: 2,
@@ -53,6 +54,7 @@ export const avner: BrawlerDef = {
   secondGadget: {
     kind: 'punch',
     logo: 'stomp',
+    recharge: 17,
     name: 'Angry Foot',
     description: 'Stamps his foot so hard that the whole floor shakes.',
     cooldown: 0.5,

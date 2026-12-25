@@ -83,7 +83,12 @@ describe.each([...BRAWLERS, template].map((b) => [b.name, b] as [string, Brawler
     const both = gadgetsOf(b);
     expect(both.length, 'every brawler needs two gadgets').toBe(2);
     for (const gadget of both) {
-      expect(gadget.uses ?? 3).toBeLessThanOrEqual(5);
+      expect(gadget.recharge, 'the worst ones take 12 seconds, the best ones 20').toBeGreaterThanOrEqual(12);
+      expect(gadget.recharge, 'the worst ones take 12 seconds, the best ones 20').toBeLessThanOrEqual(20);
+      // A better one never comes back faster than one that is clearly worse.
+      for (const other of BRAWLERS.flatMap((o) => gadgetsOf(o).map((g) => ({ g, value: worthOf(o, g) })))) {
+        if (worthOf(b, gadget) > other.value + 400) expect(gadget.recharge, `${gadget.name} is better than ${other.g.name}`).toBeGreaterThanOrEqual(other.g.recharge);
+      }
       // One that throws and hurts does a bit more than half of a health bar at most.
       expect(fullDamage(gadget), `${gadget.name} is too strong for a gadget`).toBeLessThanOrEqual(3000);
       const worth = worthOf(b, gadget);

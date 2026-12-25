@@ -38,6 +38,7 @@ export const yotkay: BrawlerDef = {
   gadget: {
     kind: 'dash',
     logo: 'kick',
+    recharge: 16,
     name: 'Two-Legged Kick',
     description: 'Flies feet first and kicks everybody on the way.',
     damage: 900,
@@ -50,6 +51,7 @@ export const yotkay: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'garland',
+    recharge: 13,
     name: 'Flower Garland',
     description: 'Throws his garland. It jumps on to two more enemies.',
     damage: 800,

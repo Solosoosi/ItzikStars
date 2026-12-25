@@ -122,7 +122,7 @@ And `ammo`, next to `reload`, says how many attacks they carry. 3 is normal. Wit
 
 ## Gadgets
 
-`gadget` and `secondGadget` are for the green button. Players choose one of the two. It works three times in a match and does not fill the super. Take something small from the life of the friend: what they always do, say or eat. All kinds from above work, and these were made for gadgets:
+`gadget` and `secondGadget` are for the green button. Players choose one of the two. It does not fill the super, and it recharges by itself: `recharge: 15` is 15 seconds. The better a gadget is, the longer it takes, from 12 seconds to 20. Take something small from the life of the friend: what they always do, say or eat. All kinds from above work, and these were made for gadgets:
 
 ```ts
 { kind: 'dash', teleport: true, range: 4.5, … }              // gone here, back there. Also through walls

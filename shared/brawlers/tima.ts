@@ -7,7 +7,7 @@ export const tima: BrawlerDef = {
   title: 'The tank',
   role: 'Tank',
   color: '#6f8f4a',
-  hp: 7900,
+  hp: 7500,
   size: 1.15,
   speed: 'fast',
   reload: 1.4,
@@ -39,6 +39,7 @@ export const tima: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'bat',
+    recharge: 15,
     name: 'Cricket Bat',
     description: 'One big swing, and they fly far away.',
     damage: 600,
@@ -51,6 +52,7 @@ export const tima: BrawlerDef = {
   secondGadget: {
     kind: 'throw',
     logo: 'cake',
+    recharge: 17,
     name: 'Biscuit Cake',
     description: 'A whole cake in the face. It is hard to run with cream in your eyes.',
     damage: 850,

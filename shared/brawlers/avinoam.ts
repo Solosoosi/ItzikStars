@@ -9,7 +9,7 @@ export const avinoam: BrawlerDef = {
   color: '#a8325a',
   hp: 4900,
   speed: 'fast',
-  reload: 2.1,
+  reload: 2,
   attack: {
     kind: 'throw',
     name: 'Flying Flip-Flop',
@@ -37,6 +37,7 @@ export const avinoam: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'music',
+    recharge: 17,
     name: 'His Playlist',
     description: 'Turns the music up. Everybody close by runs faster and gets some health.',
     radius: 4,
@@ -48,6 +49,7 @@ export const avinoam: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'cancel',
+    recharge: 18,
     name: 'Cancelled!',
     description: 'One loud word, and everybody in front of him stops for a moment.',
     shout: 'Cancelled!',

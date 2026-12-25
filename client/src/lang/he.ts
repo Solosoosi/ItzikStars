@@ -224,6 +224,7 @@ export const HEBREW = {
   'On the training ground you can try every brawler.': 'במגרש האימונים אפשר לנסות את כל הדמויות.',
   'A power cube makes your whole team stronger.': 'קוביית כוח מחזקת את כל הקבוצה.',
   'Every brawler has two star powers and two gadgets. Try them all!': 'לכל דמות יש שני כוחות כוכב ושני גאדג׳טים. נסו את כולם!',
+  'Gadgets recharge by themselves. The strongest ones take a bit longer.': 'גאדג׳טים נטענים מחדש לבד. החזקים ביותר נטענים קצת יותר לאט.',
   'Tap the red button to shoot at the closest enemy, or pull it to aim.': 'לחיצה על הכפתור האדום יורה ביריב הקרוב. אפשר גם למשוך ולכוון.',
 
   // During a match
@@ -298,7 +299,7 @@ export const HEBREW = {
   'Tap to attack, or pull to aim and let go': 'לחיצה תוקפת. אפשר גם למשוך, לכוון ולעזוב',
   'Yellow stick': 'הכפתור הצהוב',
   'Green button': 'הכפתור הירוק',
-  'Your gadget, 3 times in a match': 'הגאדג׳ט שלך, 3 פעמים במשחק',
+  'Your gadget. It recharges by itself': 'הגאדג׳ט שלך. הוא נטען מחדש לבד',
   'Your super, when it is charged': 'האולטי, כשהוא טעון',
   'Walk (arrow keys work too)': 'הולכים (גם החצים עובדים)',
   Mouse: 'עכבר',

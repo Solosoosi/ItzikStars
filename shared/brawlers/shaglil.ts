@@ -47,6 +47,7 @@ export const shaglil: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'climb',
+    recharge: 14,
     name: 'Wall Walker',
     description: 'Walks on top of the walls for 3 seconds, and shoots from up there.',
     climbs: { seconds: 3 },
@@ -55,6 +56,7 @@ export const shaglil: BrawlerDef = {
   secondGadget: {
     kind: 'throw',
     logo: 'rocket',
+    recharge: 17,
     name: 'Rocket!',
     description: 'A giant firework that also blows up walls. Nothing left to hide behind.',
     shout: 'Rocket!',

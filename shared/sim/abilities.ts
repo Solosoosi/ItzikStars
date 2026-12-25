@@ -3,7 +3,7 @@
 
 import type { Ability, BuffAbility, DashAbility, ShootAbility, ThrowAbility } from '../brawlers/types.ts';
 import { BODY_RADIUS, DT, POWER_DAMAGE, ticks, WALL_AWAY } from '../config.ts';
-import { distance, toDeg, toRad } from '../math.ts';
+import { clamp, distance, toDeg, toRad } from '../math.ts';
 import type { Fighter, Motion, Part } from './fighter.ts';
 import { blocksShots, type Grid } from './grid.ts';
 import { spotAt, type World } from './world.ts';
@@ -14,6 +14,8 @@ export const airTime = (jump: DashAbility, away: number): number =>
 
 /** Shots start this far from the middle of the body, in tiles. */
 const MUZZLE = 0.45;
+/** Whoever trains gets stronger so many times. */
+const MOST_TRAINED = 3;
 /** Shots that meet fly at least this far. */
 const MEETS_FROM = 2.2;
 
@@ -239,7 +241,7 @@ function help(world: World, f: Fighter, ability: BuffAbility, slot: Part): void 
     }
     if (ability.pump) {
       const { damage, rate, seconds, grows } = ability.pump;
-      mate.pump = better(mate.pump, { damage: (damage / 100) * (grows ? Math.max(1, f.gadgetsUsed) : 1), rate: rate / 100, until: tick + ticks(seconds) }, tick, (p) => p.damage + p.rate);
+      mate.pump = better(mate.pump, { damage: (damage / 100) * (grows ? clamp(f.gadgetsUsed, 1, MOST_TRAINED) : 1), rate: rate / 100, until: tick + ticks(seconds) }, tick, (p) => p.damage + p.rate);
     }
     if (ability.speed) {
       mate.haste = better(mate.haste, { share: ability.speed.percent / 100, until: tick + ticks(ability.speed.seconds) }, tick, (h) => h.share);

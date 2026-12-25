@@ -52,6 +52,7 @@ export const halias: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'sandwich',
+    recharge: 19,
     name: "Heiblum's Sandwich",
     description: 'Eats it all by himself, and gets a lot of health back.',
     heal: 1900,
@@ -62,6 +63,7 @@ export const halias: BrawlerDef = {
   secondGadget: {
     kind: 'dash',
     logo: 'fart',
+    recharge: 15,
     name: 'Turbo Fart',
     description: 'Shoots off with a giant fart. Whoever is behind him gets all of it.',
     damage: 0,

@@ -1470,6 +1470,23 @@ input::placeholder { color: #6d6585; }
   font-synthesis: none;
 }
 
+/* How long a gadget takes to come back. */
+.recharge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+  margin-inline-start: 0.45em;
+  padding: 0.05em 0.45em;
+  border-radius: 999px;
+  background: rgb(27 20 48 / 0.55);
+  color: #a9f5b0;
+  font-size: 0.78em;
+  vertical-align: 0.05em;
+  white-space: nowrap;
+}
+
+.recharge .icon { width: 1em; height: 1em; }
+
 .star-power small {
   display: block;
   color: var(--pale);

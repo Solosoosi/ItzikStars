@@ -17,14 +17,14 @@ const HELP: [string, Text][] = touch
       ['Left thumb', 'Walk'],
       ['Red stick', 'Tap to attack, or pull to aim and let go'],
       ['Yellow stick', 'Your super, when it is charged'],
-      ['Green button', 'Your gadget, 3 times in a match'],
+      ['Green button', 'Your gadget. It recharges by itself'],
     ]
   : [
       ['W A S D', 'Walk (arrow keys work too)'],
       ['Mouse', 'Aim, and click to attack'],
       ['Space', 'Attack the closest enemy'],
       ['E', 'Your super, when it is charged'],
-      ['F', 'Your gadget, 3 times in a match'],
+      ['F', 'Your gadget. It recharges by itself'],
     ];
 const KEYS = ['W A S D', 'E', 'F'];
 

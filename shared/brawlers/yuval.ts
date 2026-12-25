@@ -33,6 +33,7 @@ export const yuval: BrawlerDef = {
   gadget: {
     kind: 'shoot',
     logo: 'pistol',
+    recharge: 18,
     name: 'For Democracy',
     description: 'Three shots from a pistol, and a very loud shout.',
     shout: 'This is for democracy!',
@@ -49,6 +50,7 @@ export const yuval: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'foam',
+    recharge: 12,
     name: 'Shaken Bottle',
     description: 'Shakes a ginger beer and opens it. The foam pushes everybody back.',
     damage: 210,

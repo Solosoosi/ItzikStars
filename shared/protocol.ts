@@ -158,8 +158,8 @@ export type WirePickup = [number, PickupKind, number, number, number, number];
 /** [id, owner, source, x × 100, y × 100, step at which it is gone] */
 export type WirePool = [number, number, Source, number, number, number];
 /** [ammo × 100, super × 100, speed × 1000, can walk, step of return or -1, steps without super and gadget, on ice the speed × 1000 to the right and down,
- * gadgets left, steps until the gadget works again, steps left on top of the walls, the super that comes next] */
-export type WireSelf = [number, number, number, 0 | 1, number, number, number, number, number, number, number, SuperPart];
+ * steps until the gadget works again, steps left on top of the walls, the super that comes next] */
+export type WireSelf = [number, number, number, 0 | 1, number, number, number, number, number, number, SuperPart];
 
 export interface Snapshot {
   t: 's';

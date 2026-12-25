@@ -14,7 +14,7 @@
 //   summon  nir, goni, yuval (heals), tomi (a wall)
 //
 // `gadget` and `secondGadget` are for the green button: something small from the life of the friend,
-// of any kind, 3 times in a match. Players choose one of the two. Look at a few of them. `hillel` has several supers.
+// of any kind, and it comes back after `recharge` seconds. Players choose one of the two. Look at a few of them. `hillel` has several supers.
 //
 // Hair, clothes and faces are in docs/add-a-friend.md, with pictures. `head` makes the
 // face somebody's own: a long or round face, big ears, thick eyebrows...
@@ -57,6 +57,7 @@ export const template: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'water',
+    recharge: 15,
     name: 'Water Break',
     description: 'Drinks some water, and feels better.',
     cooldown: 0.6,
@@ -67,6 +68,7 @@ export const template: BrawlerDef = {
   secondGadget: {
     kind: 'dash',
     logo: 'jump',
+    recharge: 15,
     name: 'Quick Jump',
     description: 'Over the wall and away.',
     damage: 0,

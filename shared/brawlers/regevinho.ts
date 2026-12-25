@@ -42,6 +42,7 @@ export const regevinho: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'reload',
+    recharge: 15,
     name: 'The Loader',
     description: 'Loads himself up: all attacks are back at once.',
     reloads: true,
@@ -50,6 +51,7 @@ export const regevinho: BrawlerDef = {
   secondGadget: {
     kind: 'summon',
     logo: 'avner',
+    recharge: 18,
     name: 'Avner, Go!',
     description: 'Sends a real Avner. He runs after enemies and hits them.',
     shout: 'Avner, go!',

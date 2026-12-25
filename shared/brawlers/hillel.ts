@@ -77,6 +77,7 @@ export const hillel: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'hands',
+    recharge: 16,
     name: 'Fast Hands',
     description: 'Nobody has faster hands: runs and attacks a lot faster for 3 seconds.',
     pump: { damage: 0, rate: 60, seconds: 3 },
@@ -86,6 +87,7 @@ export const hillel: BrawlerDef = {
   secondGadget: {
     kind: 'buff',
     logo: 'pocket',
+    recharge: 18,
     name: 'Surprise Pocket',
     description: 'Health, all attacks back, or a strong shield. Even he does not know which.',
     oneOf: [

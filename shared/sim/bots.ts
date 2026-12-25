@@ -483,11 +483,11 @@ export class Bot {
     return undefined;
   }
 
-  /** The green button. It works only a few times, so not for everybody who walks by. */
+  /** The green button. It takes a while to come back, so not for everybody who walks by. */
   private gadget(): Fire | undefined {
     const { world, fighter: f, foes, target } = this;
     const ability = f.def.gadget;
-    if (!ability || f.gadgets < 1 || world.tick < f.gadgetAt || (world.tick + f.id) % 5 > 0 || f.hasBall || f.motion || f.ride || f.dance) return undefined;
+    if (!ability || world.tick < f.gadgetAt || (world.tick + f.id) % 5 > 0 || f.hasBall || f.motion || f.ride || f.dance) return undefined;
     if (isHacked(f, world.tick) || isStunned(f, world.tick)) return undefined;
     // Somebody who is new at this forgets that it is there.
     if (this.skill.dodge === 0 && world.random() < 0.9) return undefined;

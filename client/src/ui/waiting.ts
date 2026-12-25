@@ -19,6 +19,7 @@ const TIPS: Text[] = [
   'On the training ground you can try every brawler.',
   'A power cube makes your whole team stronger.',
   'Every brawler has two star powers and two gadgets. Try them all!',
+  'Gadgets recharge by themselves. The strongest ones take a bit longer.',
 ];
 /** Seconds for one of them. */
 const READ = 5;

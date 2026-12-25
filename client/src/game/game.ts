@@ -6,7 +6,7 @@ import { Group, type Mesh, type MeshBasicMaterial } from 'three';
 import { findFighter } from '../../../shared/brawlers/_dummy.ts';
 import { template } from '../../../shared/brawlers/_template.ts';
 import type { Ability, BrawlerDef, Bullet, GadgetAbility, Look, Pool, PunchAbility, SummonAbility } from '../../../shared/brawlers/types.ts';
-import { DIGGING, DT, FIRE_BUFFER, GADGET_WAIT, MAX_AMMO, TICK_RATE, ticks } from '../../../shared/config.ts';
+import { DIGGING, DT, FIRE_BUFFER, MAX_AMMO, TICK_RATE } from '../../../shared/config.ts';
 import { withKit } from '../../../shared/kit.ts';
 import { dress } from '../../../shared/skins.ts';
 import { buildDrawing } from '../../../shared/maps/drawn.ts';
@@ -191,6 +191,8 @@ export class Game {
   /** Who is knocked out right now, also those we cannot see. */
   private readonly down = new Set<number>();
   private wasReady = false;
+  /** Seconds since the gadget started to recharge. */
+  private rested = 0;
   private numbers = new Map<number, Tally>();
   /** On the training ground: what you did without a longer break. */
   private spree = { damage: 0, since: 0, last: -9 };
@@ -1283,7 +1285,16 @@ export class Game {
     this.controls.setCharge(self.charge);
     this.controls.setAmmo(self.ammo, this.magazine);
     this.controls.setHacked(me.alive && self.hacked > 0);
-    this.controls.setGadget(self.gadgets, me.alive ? clamp(self.resting / ticks(GADGET_WAIT), 0, 1) : 0);
+    this.controls.setGadget(self.resting * DT, me.def.gadget?.recharge ?? 1);
+    if (self.resting > 0) this.rested += dt;
+    else {
+      // On the training ground it is back at once, and nobody has to hear about that.
+      if (this.rested > 2 && me.alive && !this.results) {
+        this.options.sound.play('ready', { volume: 0.55, pitch: 1.35 });
+        this.controls.answer(4);
+      }
+      this.rested = 0;
+    }
     this.controls.setBadge(abilityOf(me.def, self.upcoming).badge);
     const ready = self.charge >= 1;
     if (ready && !this.wasReady && me.alive) {

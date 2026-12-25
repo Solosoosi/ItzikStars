@@ -7,7 +7,7 @@ A fast arena game for you and your friends, in the browser and on Android. Two t
 - **26 brawlers**, all of them friends, and [yours can be next](docs/add-a-friend.md)
 - **11 game modes**: Safe Breakers, King of the Hill, Star Grab, Football and Team Fight (the last three also 5 against 5), and Last One Standing alone, in duos or in trios
 - A **training ground** with wooden dummies, to try every brawler before a match
-- **2 gadgets for everybody**: the green button, three times in a match. A teleport, a tractor, a snowman, a balloon twin, a guitar solo... Choose one of the two on the page of a brawler
+- **2 gadgets for everybody**: the green button. They recharge by themselves, and the best ones take a bit longer. A teleport, a tractor, a snowman, a balloon twin, a guitar solo... Choose one of the two on the page of a brawler
 - **2 star powers for everybody** and **8 blue add-ons**, like a shield that grows back. Choose them on the page of a brawler
 - **3 outfits for everybody**, from a teddy bear to a pirate. Win with a brawler to unlock them (3, 8 and 20 wins)
 - **51 maps**, some with ice, jump pads, teleporters or a train, and a **map maker** in the game: draw your own map with your finger and play it with your friends

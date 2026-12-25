@@ -34,6 +34,7 @@ export const nine: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'dreidel',
+    recharge: 17,
     name: 'Spinning Top',
     description: 'Arms out, and around and around. It hurts to stand close.',
     damage: 260,
@@ -48,6 +49,7 @@ export const nine: BrawlerDef = {
   secondGadget: {
     kind: 'buff',
     logo: 'shake',
+    recharge: 19,
     name: 'Protein Shake',
     description: 'Gives him health, and he hits harder for 4 seconds.',
     cooldown: 0.8,

@@ -7,9 +7,9 @@ export const alon: BrawlerDef = {
   title: 'Always up in the air',
   role: 'Thrower',
   color: '#f0568f',
-  hp: 5200,
+  hp: 5300,
   speed: 'normal',
-  reload: 2,
+  reload: 1.95,
   attack: {
     kind: 'throw',
     name: 'Cloud Sticks',
@@ -47,6 +47,7 @@ export const alon: BrawlerDef = {
   gadget: {
     kind: 'summon',
     logo: 'twin',
+    recharge: 17,
     name: 'Balloon Twin',
     description: 'A balloon that looks just like him. Whoever pops it gets hurt.',
     range: 3,
@@ -59,6 +60,7 @@ export const alon: BrawlerDef = {
   secondGadget: {
     kind: 'dash',
     logo: 'helium',
+    recharge: 15,
     name: 'Helium',
     description: 'Floats over walls with a balloon. It goes off with a bang when he lands.',
     damage: 500,

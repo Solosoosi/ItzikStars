@@ -157,7 +157,7 @@ export class Controls {
   private readonly attack = new Stick('attack', icon('target'));
   private readonly badge = el('span', { class: 'which' });
   private readonly special = new Stick('super', icon('bolt'), this.badge);
-  private readonly uses = el('b');
+  private readonly rest = el('b');
   private readonly gadget: Stick;
   private readonly keys = new Set<string>();
   private readonly mouse = { x: 0, y: 0, known: false, down: false, next: 0 };
@@ -174,7 +174,7 @@ export class Controls {
     this.options = options;
     this.gadget = new Stick('gadget', options.logo ? gadgetLogo(options.logo) : icon('gadget'));
     this.attack.node.append(el('div', { class: 'ring' }));
-    this.gadget.node.append(this.uses);
+    this.gadget.node.append(this.rest);
     this.node.append(this.walk.node, this.attack.node, this.special.node, this.gadget.node);
     this.node.classList.toggle('touch', this.touch);
 
@@ -243,17 +243,16 @@ export class Controls {
     this.special.node.classList.toggle('varies', badge !== '');
   }
 
-  /** Shows how often the gadget still works. `wait` runs from 1 to 0 until it does. */
-  setGadget(uses: number, wait: number): void {
+  /** Shows how many seconds the gadget still recharges, out of how many. */
+  setGadget(left: number, all: number): void {
     const { node } = this.gadget;
-    const percent = Math.round((1 - wait) * 50) * 2;
-    const state = `${uses} ${percent}`;
+    const percent = Math.round((1 - Math.min(1, left / all)) * 100);
+    const state = `${Math.ceil(left)} ${percent}`;
     if (node.dataset.state === state) return;
     node.dataset.state = state;
-    this.uses.textContent = String(uses);
+    this.rest.textContent = left > 0 ? String(Math.ceil(left)) : '';
     node.style.setProperty('--wait', `${percent}%`);
-    node.classList.toggle('ready', uses > 0 && wait <= 0);
-    node.classList.toggle('empty', uses < 1);
+    node.classList.toggle('ready', left <= 0);
   }
 
   /** Something left your hands, or the super just got ready: the button shows that it heard you. */

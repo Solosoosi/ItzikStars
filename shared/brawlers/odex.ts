@@ -39,6 +39,7 @@ export const odex: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'confetti',
+    recharge: 17,
     name: 'Fun Attack',
     description: 'Confetti everywhere! Everybody close by flies away.',
     damage: 1000,
@@ -51,6 +52,7 @@ export const odex: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'smash',
+    recharge: 14,
     name: 'Smash!',
     description: 'A smash from table tennis. The ball is very fast and bounces off walls twice.',
     shout: 'Smash!',

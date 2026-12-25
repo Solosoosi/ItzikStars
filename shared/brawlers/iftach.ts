@@ -34,6 +34,7 @@ export const iftach: BrawlerDef = {
   gadget: {
     kind: 'buff',
     logo: 'shield',
+    recharge: 14,
     name: 'Prove It!',
     description: 'For 3 seconds hardly anything hurts him.',
     shout: 'Prove it!',
@@ -43,6 +44,7 @@ export const iftach: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'anchor',
+    recharge: 14,
     name: 'Anchor',
     description: 'Throws an anchor and pulls the first one it catches all the way to him.',
     damage: 600,

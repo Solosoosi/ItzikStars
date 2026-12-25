@@ -936,7 +936,7 @@
 .super.varies .knob .icon { display: none; }
 .super .which { font-size: 1.15em; line-height: 1; }
 
-/* The green one: a gadget works a few times in every match. The number says how often. */
+/* The green one. While the gadget recharges, the ring fills up and the number says how many seconds are left. */
 .gadget {
   --size: clamp(48px, 13.5vmin, 66px);
   right: calc(var(--stick) + 36px + var(--right));
@@ -964,21 +964,17 @@
 .gadget.held .knob .icon { width: 100%; height: 100%; }
 .gadget.ready { opacity: 1; }
 .gadget.ready .knob { width: 82%; height: 82%; background: radial-gradient(circle at 50% 28%, #b9f7a5, #2fb457 74%); color: var(--ink); }
-.gadget.empty { opacity: 0.5; }
-.gadget.empty .knob { background: #7b7199; }
+.gadget:not(.ready):not(.held) .knob .icon { opacity: 0.4; }
 
 .gadget b {
   position: absolute;
-  right: -4%;
-  bottom: -4%;
-  min-width: 1.55em;
-  padding: 0 0.3em;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
-  font: 900 max(11px, calc(var(--size) * 0.24)) / 1.35 var(--display);
-  text-align: center;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font: 900 calc(var(--size) * 0.42) / 1 var(--display);
+  text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink), 0 0 4px var(--ink);
+  pointer-events: none;
 }
 
 .gadget.held {

@@ -112,10 +112,10 @@ const superWorth = (def: BrawlerDef): number => {
   return all.reduce((sum, special) => sum + worthOf(def, special), 0) / all.length;
 };
 
-/** So many gadgets does somebody use in one fight. There are only a few for the whole match. */
-const PER_FIGHT = 0.35;
+/** A fight, and the way to it, takes about so many seconds. A gadget that recharges longer is not there every time. */
+const FIGHT = 10;
 /** What the gadget brings to every fight, as extra health. */
-const helped = (def: BrawlerDef): number => def.hp + (def.gadget ? worthOf(def, def.gadget) * PER_FIGHT : 0);
+const helped = (def: BrawlerDef): number => def.hp + (def.gadget ? worthOf(def, def.gadget) * (FIGHT / def.gadget.recharge) : 0);
 
 /** What a super or a gadget is worth, in damage, in a fight of three against three. */
 export function worthOf(def: BrawlerDef, special: Ability = def.super): number {

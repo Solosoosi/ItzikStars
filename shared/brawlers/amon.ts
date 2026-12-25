@@ -35,6 +35,7 @@ export const amon: BrawlerDef = {
   gadget: {
     kind: 'punch',
     logo: 'aura',
+    recharge: 14,
     name: 'Aura',
     description: 'So much aura that everybody close by walks in slow motion.',
     damage: 300,
@@ -47,6 +48,7 @@ export const amon: BrawlerDef = {
   secondGadget: {
     kind: 'summon',
     logo: 'snowman',
+    recharge: 16,
     name: 'Snowman',
     description: 'Builds a snowman that throws snowballs.',
     range: 3,

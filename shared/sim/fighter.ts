@@ -1,5 +1,5 @@
 import type { Ability, BrawlerDef, DashAbility, HitEffects, Perk } from '../brawlers/types.ts';
-import { GADGET_USES, HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
+import { HIT_RADIUS, MAX_AMMO, SPEEDS } from '../config.ts';
 import { type Kit, perksOf, withKit } from '../kit.ts';
 import type { Unit } from './world.ts';
 
@@ -24,8 +24,6 @@ export function abilityOf(def: BrawlerDef, part: Part | 2): Ability {
 /** Everything a brawler can do. */
 export const abilitiesOf = (def: BrawlerDef): Ability[] =>
   [def.attack, def.secondAttack, def.super, ...(def.otherSupers ?? []), def.gadget].filter((ability) => ability !== undefined);
-
-export const gadgetUses = (def: BrawlerDef): number => (def.gadget ? (def.gadget.uses ?? GADGET_USES) : 0);
 
 export interface Fire {
   slot: Slot;
@@ -142,8 +140,7 @@ export interface Fighter {
   upcoming: SuperPart;
   /** No super and no gadget until then. */
   hackedUntil: number;
-  /** How many times the gadget still works in this match, how many times it did, and the step from which it works again. */
-  gadgets: number;
+  /** How many gadgets since the last knockout, and the step from which the next one works. */
   gadgetsUsed: number;
   gadgetAt: number;
   /** Walks on top of walls until then. */
@@ -224,7 +221,6 @@ export function createFighter(id: number, name: string, plain: BrawlerDef, team:
     next: 0,
     upcoming: 1,
     hackedUntil: 0,
-    gadgets: gadgetUses(def),
     gadgetsUsed: 0,
     gadgetAt: 0,
     climbUntil: 0,

@@ -2,7 +2,6 @@
 
 import { ticks } from '../config.ts';
 import { distance } from '../math.ts';
-import { gadgetUses } from '../sim/fighter.ts';
 import type { ModeDef, Practice } from './types.ts';
 
 /** Seconds after the last hit until a dummy is as good as new. */
@@ -31,8 +30,6 @@ export const training: ModeDef = {
         for (const f of world.fighters) {
           if (!f.alive) continue;
           if (f.team === 0) {
-            // Here the gadget never runs out.
-            f.gadgets = gadgetUses(f.def);
             if (wishes.super) {
               f.charge = 1;
               f.gadgetAt = 0;

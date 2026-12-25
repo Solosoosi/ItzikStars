@@ -43,6 +43,7 @@ export const yam: BrawlerDef = {
   gadget: {
     kind: 'dash',
     logo: 'leap',
+    recharge: 16,
     name: 'Psycho Jump',
     description: 'A crazy jump that lands in a pile of snow. Everybody there gets cold.',
     damage: 700,
@@ -56,6 +57,7 @@ export const yam: BrawlerDef = {
   secondGadget: {
     kind: 'shoot',
     logo: 'avalanche',
+    recharge: 16,
     name: 'Avalanche',
     description: 'A giant snowball. The farther it rolls, the bigger and stronger it gets.',
     cooldown: 0.6,

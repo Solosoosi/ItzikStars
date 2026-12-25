@@ -33,6 +33,7 @@ export const heiblum: BrawlerDef = {
   gadget: {
     kind: 'throw',
     logo: 'head',
+    recharge: 20,
     name: 'Head Over Walls',
     description: 'Takes off his own head and throws it. This one never misses.',
     damage: 1300,
@@ -44,6 +45,7 @@ export const heiblum: BrawlerDef = {
   secondGadget: {
     kind: 'buff',
     logo: 'disguise',
+    recharge: 14,
     name: 'Disguise',
     description: 'A mustache and glasses, and no enemy sees that it is him. For 3.5 seconds.',
     hides: { seconds: 3.5 },
